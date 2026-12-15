@@ -50,6 +50,7 @@ namespace kc::game {
     constexpr uintptr_t SceneOpened = 0x281af34;        // SeqOneShotOpenScenery execute
     constexpr uintptr_t ScreenOpen = 0x2a69044;         // every screen's vt+0x28 (screen, mode)
     constexpr uintptr_t ScreenClose = 0x2a6908c;        // every screen's vt+0x30 (screen, mode)
+    constexpr uintptr_t ScreenUpdate = 0x11e5d68;       // vt+0x2a8 of 81 screen classes; calls the screen's own vt+0x2b0
     constexpr uintptr_t ScreenMgr = 0x471ae40;
     constexpr uintptr_t PouchAdd = 0xce0eec;            // (pouch, const char** name, x2, category, count, ...), stack arguments too
     constexpr uintptr_t Pouch = 0x46cbc98;

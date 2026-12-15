@@ -14,6 +14,7 @@ namespace {
     constinit Callbacks<kc_damage_fn, MaxCallbacks> damage;
     constinit Callbacks<kc_scene_fn, MaxCallbacks> scene;
     constinit Callbacks<kc_screen_fn, MaxCallbacks> screenOpen, screenClose;
+    constinit Callbacks<kc_screen_update_fn, MaxCallbacks> screenUpdate;
     constinit Callbacks<kc_item_fn, MaxCallbacks> pouchAdd;
 
     uint64_t (*CreatedNext)(void*, void*, void*);
@@ -111,6 +112,14 @@ namespace {
         return r;
     }
 
+    // the base screen update, which calls the screen's own (vt+0x2b0) and then its animations
+    uint64_t (*UpdateScreenNext)(void*);
+    uint64_t UpdateScreen(void* screen) {
+        const uint64_t r = UpdateScreenNext(screen);
+        screenUpdate.Run(screen);
+        return r;
+    }
+
     uint64_t (*NewGameNext)(void*);
     uint64_t NewGame(void* world) {
         const uint64_t r = NewGameNext(world);
@@ -188,4 +197,8 @@ int kc_on_pouch_add(kc_plugin* p, kc_item_fn fn, void* user) {
     if (r == KC_OK && kc::pouchAdd.count == 1 && (r = kc::AddInline(&kc::core, game::PouchAdd, kc::CoreOrder, kc::PouchAdd, nullptr)) != KC_OK)
         kc::pouchAdd.count = 0;
     return r;
+}
+
+int kc_on_screen_update(kc_plugin* p, kc_screen_update_fn fn, void* user) {
+    return kc::On(p, kc::screenUpdate, 0, fn, user, game::ScreenUpdate, Fn(kc::UpdateScreen), Next(&kc::UpdateScreenNext));
 }

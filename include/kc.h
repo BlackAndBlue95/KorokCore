@@ -213,6 +213,7 @@ typedef void (*kc_damage_fn)(void *actor, int32_t before, int32_t after, void *a
 typedef void (*kc_scene_fn)(int what, void *user);
 typedef void (*kc_screen_fn)(void *screen, int mode, void *user);
 typedef void (*kc_item_fn)(const char *name, int32_t count, void *user);
+typedef void (*kc_screen_update_fn)(void *screen, void *user);
 
 // Actor events run on the thread doing the work, which is often a worker.
 // an actor has finished initialising
@@ -227,6 +228,8 @@ KC_API int kc_on_scene(kc_plugin *p, kc_scene_fn fn, void *user);
 // a screen's requested state rose (open) or fell (close); mode is the game's request
 KC_API int kc_on_screen_open(kc_plugin *p, kc_screen_fn fn, void *user);
 KC_API int kc_on_screen_close(kc_plugin *p, kc_screen_fn fn, void *user);
+// after a screen's own update, each time the game updates it (screens that keep the base update, which is most)
+KC_API int kc_on_screen_update(kc_plugin *p, kc_screen_update_fn fn, void *user);
 // something asks the pouch to add count of an item (pickups, rewards, shops), on the asking thread, before the pouch has it
 KC_API int kc_on_pouch_add(kc_plugin *p, kc_item_fn fn, void *user);
 
@@ -309,7 +312,7 @@ KC_API bool kc_pouch_remove(const char *name, int32_t count, kc_pouch_reason rea
 KC_API int32_t kc_pouch_count(const char *name);
 
 // Screens and their nn::ui2d layouts. A screen's own update may set the same pane values again;
-// to come after it, hook that screen's update (its vtable +0x2b0) with kc_hook_func.
+// set them from kc_on_screen_update to come after it.
 // a screen by its class name (as the screen manager registers it), NULL before the game has it
 KC_API void *kc_screen_find(const char *name);
 KC_API void *kc_screen_layout(void *screen);
