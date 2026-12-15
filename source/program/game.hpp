@@ -25,6 +25,7 @@ namespace kc::game {
 
     // gmd::GameDataMgr; every accessor is (mgr, value or out, hash, index) unless noted
     constexpr uintptr_t GameDataMgr = 0x4721b98;
+    constexpr uintptr_t GameDataCalc = 0xee96cc;   // module calc; commits the frame's writes under the game lock
     constexpr uintptr_t GetBool = 0x126dd10, SetBool = 0x126dcb8;
     constexpr uintptr_t GetInt = 0xdb4598, SetInt = 0x18e9cfc, AddInt = 0x1901e08;
     constexpr uintptr_t GetUInt = 0x19da89c, SetUInt = 0xe5d2f8;
