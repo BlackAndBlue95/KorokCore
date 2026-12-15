@@ -38,6 +38,12 @@ void* kc_module_find(const char* name) {
     }
     return nullptr;
 }
+// TotK's VFR counter step on a {0, 0, 1} counter returns this thread's deltaFrame
+float kc_delta(void) {
+    float c[3] = {0, 0, 1};
+    return kc::At<float (*)(float*)>(kc::game::VfrStep)(c);
+}
+
 
 // newlib's formatter keeps state of its own, so one thread at a time
 void kc_log(const char* fmt, ...) {

@@ -3,6 +3,7 @@
 extern "C" void exl_main(void*, void*) {
     exl::hook::Initialize();
     kc::StartModule();
+    kc::StartSites();
     kc::ArmHooks();
 }
 

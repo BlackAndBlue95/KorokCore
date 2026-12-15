@@ -14,4 +14,9 @@ namespace kc::game {
     constexpr uint32_t ModuleCount = 77;
     constexpr uint8_t ActorModule = 9;
     constexpr uint8_t JobKey = 0x4f;   // graph A uses keys up to 0x4e
+
+    constexpr uintptr_t PlayerStep = 0x68a00c;     // x19 graph, x20 equipment, x21 player, x25 slots
+    constexpr uintptr_t CameraUpdate = 0xa6ebbc;   // entry, x0 the player camera component
+    constexpr uintptr_t ActorStep = 0x63c050;      // (comp, ctx), after the actor's animation
+    constexpr uintptr_t VfrStep = 0xec98cc;
 }

@@ -76,6 +76,33 @@ KC_API uint32_t kc_module_count(void);
 KC_API void *kc_module(uint32_t index);
 KC_API void *kc_module_find(const char *name);
 
+typedef struct {
+    void *actor;
+    void *graph;
+    void *equipment;
+    void *slots;
+} kc_player;
+
+typedef void (*kc_player_fn)(const kc_player *p, void *user);
+typedef void (*kc_camera_fn)(void *camera, void *user);
+typedef void (*kc_step_fn)(void *comp, void *ctx, void *user);
+
+// each player step, on the player's update thread
+KC_API int kc_on_player(kc_plugin *p, int order, kc_player_fn fn, void *user);
+// each player camera update, before the game's own
+KC_API int kc_on_camera(kc_plugin *p, int order, kc_camera_fn fn, void *user);
+// after each actor's animation step; comp is the actor's +0x228 -> +0x50 -> +0x20 object
+KC_API int kc_on_actor_step(kc_plugin *p, int order, kc_step_fn fn, void *user);
+
+// player steps run
+KC_API uint64_t kc_step(void);
+// game seconds: player steps times their delta, so pause and slow motion hold or slow it
+KC_API double kc_time(void);
+// the latest player step's delta in 30 fps frames
+KC_API float kc_step_delta(void);
+// this thread's game delta in 30 fps frames (TotK's VFR)
+KC_API float kc_delta(void);
+
 #ifdef __cplusplus
 }
 #endif
