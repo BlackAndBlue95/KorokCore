@@ -39,4 +39,15 @@ namespace kc::game {
     constexpr uintptr_t InitWorldSaveData = 0x19b32b0;   // (world mgr), new games only
     constexpr uintptr_t WorldOnLoad = 0x110f210;         // (world mgr), the end of every save load
     constexpr uintptr_t PackSaveSlot = 0x241469c;        // (game data mgr, slot), GameData thread
+
+    constexpr uintptr_t ActorInit = 0x7fd750;           // (actor, heap, create arg) -> 1 when the actor is ready
+    constexpr uintptr_t ActorRequestDelete = 0x83aa68;  // (actor, reason)
+    constexpr uintptr_t LifeUpdate = 0xf1187c;          // Life component vt+0x50 (life, ctx)
+    constexpr uintptr_t DeathRequest = 0x64cc14;        // (death component, reason hash, ptr, int)
+    constexpr uintptr_t SceneLoadStart = 0x124ce64;     // SeqOneShotNotifyLoadStart execute
+    constexpr uintptr_t SceneLoaded = 0x2816c34;        // SeqOneShotDoneLoadingWorldMgr execute
+    constexpr uintptr_t SceneOpened = 0x281af34;        // SeqOneShotOpenScenery execute
+    constexpr uintptr_t ScreenOpen = 0x2a69044;         // every screen's vt+0x28 (screen, mode)
+    constexpr uintptr_t ScreenClose = 0x2a6908c;        // every screen's vt+0x30 (screen, mode)
+    constexpr uintptr_t ScreenMgr = 0x471ae40;
 }

@@ -1,4 +1,7 @@
+#include <atomic>
+
 #include "core.hpp"
+#include "hash.hpp"
 
 namespace kc {
 namespace {
@@ -6,6 +9,97 @@ namespace {
 
     constinit Callbacks<kc_fn, MaxCallbacks> newGame, loaded;
     constinit Callbacks<kc_slot_fn, MaxCallbacks> save;
+
+    constinit Callbacks<kc_actor_fn, MaxCallbacks> created;
+    constinit Callbacks<kc_actor_reason_fn, MaxCallbacks> deleting, death;
+    constinit Callbacks<kc_damage_fn, MaxCallbacks> damage;
+    constinit Callbacks<kc_scene_fn, MaxCallbacks> scene;
+    constinit Callbacks<kc_screen_fn, MaxCallbacks> screenOpen, screenClose;
+
+    uint64_t (*CreatedNext)(void*, void*, void*);
+    uint64_t Created(void* actor, void* heap, void* arg) {
+        const uint64_t r = CreatedNext(actor, heap, arg);
+        if (r & 1) created.Run(actor);
+        return r;
+    }
+
+    // the game sets this flag once, when it queues the actor
+    constexpr uint32_t DeleteRequested = 0x20000;
+    uint32_t ActorFlags(void* actor) { return __atomic_load_n(&Field<uint32_t>(actor, 0x28), __ATOMIC_RELAXED); }
+
+    uint64_t (*DeletingNext)(void*, uint32_t);
+    uint64_t Deleting(void* actor, uint32_t reason) {
+        const bool before = ActorFlags(actor) & DeleteRequested;
+        const uint64_t r = DeletingNext(actor, reason);
+        if (!before && (ActorFlags(actor) & DeleteRequested)) deleting.Run(actor, reason);
+        return r;
+    }
+
+    int32_t Life(void* life) {
+        void* v = Field<void*>(life, 0x1830);
+        return v ? Field<int32_t>(v, 8) : 0;
+    }
+
+    // the component keeps its actor at +0x18 once it has run, else takes it from the update's context
+    uint64_t (*LifeNext)(void*, void**);
+    uint64_t LifeUpdate(void* life, void** ctx) {
+        const int32_t before = Life(life);
+        const uint64_t r = LifeNext(life, ctx);
+        const int32_t after = Life(life);
+        void* actor = Field<void*>(life, 0x18);
+        if (!actor && ctx) actor = *ctx;
+        if (after < before && actor) damage.Run(actor, before, after, static_cast<void*>(static_cast<char*>(life) + 0x1170));
+        return r;
+    }
+
+    uint64_t (*DeathNext)(void*, uint32_t, void*, uint32_t);
+    uint64_t Death(void* comp, uint32_t reason, void* a, uint32_t b) {
+        const uint64_t r = DeathNext(comp, reason, a, b);
+        if (void* actor = comp ? Field<void*>(comp, 0x18) : nullptr) death.Run(actor, reason);
+        return r;
+    }
+
+    // the world manager's done-loading step runs more than once per load
+    constinit std::atomic<bool> loading = true;
+
+    uint64_t (*LoadStartNext)(void*, void*);
+    uint64_t LoadStart(void* node, void* arg) {
+        loading = true;
+        scene.Run(int(KC_SCENE_LOAD_START));
+        return LoadStartNext(node, arg);
+    }
+
+    uint64_t (*LoadDoneNext)(void*, void*);
+    uint64_t LoadDone(void* node, void* arg) {
+        const uint64_t r = LoadDoneNext(node, arg);
+        if (loading.exchange(false)) scene.Run(int(KC_SCENE_LOADED));
+        return r;
+    }
+
+    uint64_t (*OpenedNext)(void*, void*);
+    uint64_t Opened(void* node, void* arg) {
+        const uint64_t r = OpenedNext(node, arg);
+        scene.Run(int(KC_SCENE_OPENED));
+        return r;
+    }
+
+    int8_t ScreenState(void* screen) { return Field<int8_t>(screen, 0x16d); }
+
+    uint64_t (*OpenScreenNext)(void*, int);
+    uint64_t OpenScreen(void* screen, int mode) {
+        const int8_t before = ScreenState(screen);
+        const uint64_t r = OpenScreenNext(screen, mode);
+        if (ScreenState(screen) != before) screenOpen.Run(screen, mode);
+        return r;
+    }
+
+    uint64_t (*CloseScreenNext)(void*, int);
+    uint64_t CloseScreen(void* screen, int mode) {
+        const int8_t before = ScreenState(screen);
+        const uint64_t r = CloseScreenNext(screen, mode);
+        if (ScreenState(screen) != before) screenClose.Run(screen, mode);
+        return r;
+    }
 
     uint64_t (*NewGameNext)(void*);
     uint64_t NewGame(void* world) {
@@ -46,4 +140,47 @@ int kc_on_loaded(kc_plugin* p, kc_fn fn, void* user) {
 
 int kc_on_save(kc_plugin* p, kc_slot_fn fn, void* user) {
     return kc::On(p, kc::save, 0, fn, user, game::PackSaveSlot, Fn(kc::Save), Next(&kc::SaveNext));
+}
+
+int kc_on_actor_created(kc_plugin* p, kc_actor_fn fn, void* user) {
+    return kc::On(p, kc::created, 0, fn, user, game::ActorInit, Fn(kc::Created), Next(&kc::CreatedNext));
+}
+
+int kc_on_actor_deleting(kc_plugin* p, kc_actor_reason_fn fn, void* user) {
+    return kc::On(p, kc::deleting, 0, fn, user, game::ActorRequestDelete, Fn(kc::Deleting), Next(&kc::DeletingNext));
+}
+
+int kc_on_damage(kc_plugin* p, kc_damage_fn fn, void* user) {
+    return kc::On(p, kc::damage, 0, fn, user, game::LifeUpdate, Fn(kc::LifeUpdate), Next(&kc::LifeNext));
+}
+
+int kc_on_death(kc_plugin* p, kc_actor_reason_fn fn, void* user) {
+    return kc::On(p, kc::death, 0, fn, user, game::DeathRequest, Fn(kc::Death), Next(&kc::DeathNext));
+}
+
+int kc_on_scene(kc_plugin* p, kc_scene_fn fn, void* user) {
+    int r = kc::On(p, kc::scene, 0, fn, user);
+    if (r != KC_OK || kc::scene.count > 1) return r;
+    if ((r = kc::AddFunc(&kc::core, game::SceneLoadStart, kc::CoreOrder, Fn(kc::LoadStart), Next(&kc::LoadStartNext))) != KC_OK ||
+        (r = kc::AddFunc(&kc::core, game::SceneLoaded, kc::CoreOrder, Fn(kc::LoadDone), Next(&kc::LoadDoneNext))) != KC_OK ||
+        (r = kc::AddFunc(&kc::core, game::SceneOpened, kc::CoreOrder, Fn(kc::Opened), Next(&kc::OpenedNext))) != KC_OK)
+        kc::scene.count = 0;
+    return r;
+}
+
+int kc_on_screen_open(kc_plugin* p, kc_screen_fn fn, void* user) {
+    return kc::On(p, kc::screenOpen, 0, fn, user, game::ScreenOpen, Fn(kc::OpenScreen), Next(&kc::OpenScreenNext));
+}
+
+int kc_on_screen_close(kc_plugin* p, kc_screen_fn fn, void* user) {
+    return kc::On(p, kc::screenClose, 0, fn, user, game::ScreenClose, Fn(kc::CloseScreen), Next(&kc::CloseScreenNext));
+}
+
+void* kc_screen_find(const char* name) {
+    void* mgr = name ? *kc::At<void**>(game::ScreenMgr) : nullptr;
+    void* names = mgr ? kc::Field<void*>(mgr, 0x28) : nullptr;
+    if (!names) return nullptr;
+    void** vt = *static_cast<void***>(names);
+    const uint32_t i = reinterpret_cast<uint32_t (*)(void*, uint32_t)>(vt[0x48 / 8])(names, kc::Hash(name));
+    return i < kc::Field<uint32_t>(mgr, 8) ? kc::Field<void**>(mgr, 0x10)[i] : nullptr;
 }

@@ -65,17 +65,19 @@ bool kc_has_tag(void* actor, const char* tag) {
     return actor && tag && (At<uint32_t (*)(void*, const char**)>(kc::game::HasTag)(actor, &tag) & 1);
 }
 
-// rider component (+0x228 -> +0x410), its link at +0x20, read as the game's own rider query does (main+0x20fa89c)
-void kc_with_ridden(void* rider, kc_actor_fn fn, void* user) {
-    if (!rider || !fn) return;
-    void* comp = Field<void*>(rider, 0x228);
-    void* r = comp ? Field<void*>(comp, 0x410) : nullptr;
-    if (!r) return;
-    void* link = static_cast<char*>(r) + 0x20;
-    if (!(At<uint32_t (*)(void*)>(kc::game::LinkValid)(link) & 1)) return;
+bool kc_with_link(void* link, kc_actor_fn fn, void* user) {
+    if (!link || !fn || !(At<uint32_t (*)(void*)>(kc::game::LinkValid)(link) & 1)) return false;
     const kc::Locked l = At<kc::Locked (*)(void*, uintptr_t, uint32_t)>(kc::game::LinkLock)(link, 0, 1);
     if (l.actor) fn(l.actor, user);
     if (l.held && l.lock) At<void (*)(void*)>(kc::game::LinkUnlock)(static_cast<char*>(l.lock) + 0x20);
+    return l.actor != nullptr;
+}
+
+// the rider component (+0x228 -> +0x410) links its mount at +0x20, as the game's own rider query reads it (main+0x20fa89c)
+void kc_with_ridden(void* rider, kc_actor_fn fn, void* user) {
+    void* comp = rider ? Field<void*>(rider, 0x228) : nullptr;
+    void* r = comp ? Field<void*>(comp, 0x410) : nullptr;
+    if (r) kc_with_link(static_cast<char*>(r) + 0x20, fn, user);
 }
 
 bool kc_graph_set_bool(void* graph, const char* name, bool value) { return kc::SetGraph(graph, name, value, 0x298, 0x78); }

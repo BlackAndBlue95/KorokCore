@@ -202,6 +202,36 @@ KC_API int kc_send(kc_plugin *p, const char *name, const void *data, uint32_t si
 // run fn once on the frame job, before that frame's kc_on_frame callbacks; any thread may queue
 KC_API int kc_task(kc_fn fn, void *user);
 
+enum {
+    KC_SCENE_LOAD_START,   // a map load begins (LoadBanc)
+    KC_SCENE_LOADED,       // the world manager has finished loading it
+    KC_SCENE_OPENED,       // the scenery opens to the player
+};
+
+typedef void (*kc_actor_reason_fn)(void *actor, uint32_t reason, void *user);
+typedef void (*kc_damage_fn)(void *actor, int32_t before, int32_t after, void *attacker_link, void *user);
+typedef void (*kc_scene_fn)(int what, void *user);
+typedef void (*kc_screen_fn)(void *screen, int mode, void *user);
+
+// Actor events run on the thread doing the work, which is often a worker.
+// an actor has finished initialising
+KC_API int kc_on_actor_created(kc_plugin *p, kc_actor_fn fn, void *user);
+// an actor has been queued for deletion; it stays valid until the game deletes it
+KC_API int kc_on_actor_deleting(kc_plugin *p, kc_actor_reason_fn fn, void *user);
+// an actor's life went down in its Life update; attacker_link is the game's link to the last attacker (kc_with_link)
+KC_API int kc_on_damage(kc_plugin *p, kc_damage_fn fn, void *user);
+// each death request for an actor; reason is the request's hash
+KC_API int kc_on_death(kc_plugin *p, kc_actor_reason_fn fn, void *user);
+KC_API int kc_on_scene(kc_plugin *p, kc_scene_fn fn, void *user);
+// a screen's requested state rose (open) or fell (close); mode is the game's request
+KC_API int kc_on_screen_open(kc_plugin *p, kc_screen_fn fn, void *user);
+KC_API int kc_on_screen_close(kc_plugin *p, kc_screen_fn fn, void *user);
+
+// runs fn with the actor behind one of the game's actor links, under the game's lock; false if the link is empty
+KC_API bool kc_with_link(void *link, kc_actor_fn fn, void *user);
+// a screen by its class name (as the screen manager registers it), NULL before the game has it
+KC_API void *kc_screen_find(const char *name);
+
 #ifdef __cplusplus
 }
 #endif
