@@ -285,6 +285,17 @@ KC_API void *kc_spawned(kc_handle *handle);
 // let go of the actor (the game deletes it)
 KC_API void kc_release(kc_handle *handle);
 
+// Save sections: a plugin's own bytes, kept in korokcore.sav beside every progress.sav the game writes (and
+// TemporaryKorokCore.sav beside TemporaryGame.sav), committed with it, and handed back when that file loads.
+#define KC_SAVE_MAX 0x20000   // the whole file
+// on the game's save thread, while the game writes its file: fill buf with at most size bytes and return how many
+typedef uint32_t (*kc_save_write_fn)(void *buf, uint32_t size, void *user);
+// on the game thread when a load or a new game finishes, before kc_on_loaded and kc_on_new_game; data is NULL and
+// size 0 after a new game or for a save made without the section. data is gone once read returns.
+typedef void (*kc_save_read_fn)(const void *data, uint32_t size, void *user);
+// one section per plugin, keyed by its name
+KC_API int kc_save_section(kc_plugin *p, kc_save_write_fn write, kc_save_read_fn read, void *user);
+
 // Pouch. These do what the game's OneShotAddOrRemovePouchContent node does, on the game thread like it.
 // why the item comes or goes, as the node names it (it picks the game's messages and sounds)
 typedef enum {

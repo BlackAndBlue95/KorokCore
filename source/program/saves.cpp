@@ -1,0 +1,230 @@
+#include <atomic>
+#include <cstddef>
+#include <cstring>
+
+#include "core.hpp"
+
+namespace kc {
+namespace {
+    // korokcore.sav: magic, version, section count, then for each section its name length, data size, name and data,
+    // the name and the data each padded to 4 bytes
+    constexpr uint32_t Magic = 0x5653434b;   // "KCSV"
+    constexpr uint32_t Version = 1;
+    constexpr uint32_t Header = 12;
+    constexpr const char* FileName = "korokcore.sav";
+    constexpr const char* TemporaryName = "TemporaryKorokCore.sav";
+    constexpr uint32_t Read = 0x72656164;   // 'read'
+
+    // SaveDataMgr's file device, and what its thread hands it
+    constexpr uintptr_t Device = 0x70, OwnDevice = 0x8, Mounted = 0x58, Path = 0xb0, Busy = 0x2d8;
+    constexpr uint32_t ShuttingDown = 0x40;
+    constexpr uintptr_t LoadSlot = 0x58, SizeSlot = 0xb0;
+
+    struct SaveArg {
+        const char* path;
+        const void* data;
+        uint32_t size;
+        uint32_t pad;
+    };
+
+    // filled the way the save thread fills its own
+    struct LoadArg {
+        const char* path;
+        void* buffer;
+        uint32_t bufferSize;
+        uint8_t zero[0x18];
+        uint16_t flags;
+        uint32_t size;
+        uint32_t pad;
+        uint8_t last;
+    };
+    static_assert(offsetof(LoadArg, flags) == 0x2c && offsetof(LoadArg, size) == 0x30 && offsetof(LoadArg, last) == 0x38);
+
+    struct FilePath {
+        const char* path;
+        int32_t size;
+    };
+
+    struct Section {
+        const kc_plugin* plugin;
+        kc_save_write_fn write;
+        kc_save_read_fn read;
+        void* user;
+    };
+
+    constinit Section sections[MaxPlugins];
+    constinit size_t sectionCount;
+
+    // out belongs to the save thread; in passes from it to the load
+    enum { Empty, Reading, Ready, Taking };
+    alignas(8) constinit uint8_t out[KC_SAVE_MAX];
+    alignas(8) constinit uint8_t in[KC_SAVE_MAX];
+    constinit uint32_t inSize;
+    constinit std::atomic<int> inState{Empty};
+
+    uint32_t Pad(uint32_t n) { return (n + 3) & ~3u; }
+    void Put(uint8_t* at, uint32_t v) { memcpy(at, &v, 4); }
+    uint32_t Get(const uint8_t* at) {
+        uint32_t v;
+        memcpy(&v, at, 4);
+        return v;
+    }
+
+    template <typename F> F Virtual(void* object, uintptr_t slot) { return reinterpret_cast<F>((*static_cast<void***>(object))[slot / 8]); }
+
+    // the game's own file 0 name (progress.sav), from the save file table
+    const char* ProgressName() {
+        void* mgr = *At<void**>(game::GameDataMgr);
+        if (!mgr || Field<int32_t>(mgr, game::SaveFileCount) < 1) return nullptr;
+        const char* format = Field<const char*>(Field<void*>(mgr, game::SaveFiles), 0);
+        if (!format) return nullptr;
+        const char* slash = strrchr(format, '/');
+        return slash ? slash + 1 : format;
+    }
+
+    // our file beside the game's file 0, or false if path is another file
+    bool OwnPath(const char* path, char* own, size_t size) {
+        if (!path) return false;
+        const char* name = nullptr;
+        size_t dir = 0;
+        if (!strcmp(path, game::TemporarySave)) {
+            name = TemporaryName;
+        } else {
+            const char* progress = ProgressName();
+            const char* slash = strrchr(path, '/');
+            const char* file = slash ? slash + 1 : path;
+            if (!progress || strcmp(file, progress)) return false;
+            name = FileName;
+            dir = file - path;
+        }
+        const size_t length = strlen(name);
+        if (dir + length >= size) return false;
+        memcpy(own, path, dir);
+        memcpy(own + dir, name, length + 1);
+        return true;
+    }
+
+    uint32_t Pack() {
+        uint32_t at = Header, count = 0;
+        for (size_t i = 0; i < sectionCount; i++) {
+            const Section& s = sections[i];
+            const uint32_t length = strlen(s.plugin->name);
+            const uint32_t head = 8 + Pad(length);
+            if (at + head > KC_SAVE_MAX) break;
+            const uint32_t room = KC_SAVE_MAX - at - head;
+            uint32_t used = s.write(out + at + head, room & ~3u, s.user);
+            if (used > (room & ~3u)) {
+                kc_log("korokcore: %s wrote more than it had room for; its section is left out", s.plugin->name);
+                used = 0;
+            }
+            Put(out + at, length);
+            Put(out + at + 4, used);
+            memset(out + at + 8, 0, Pad(length));
+            memcpy(out + at + 8, s.plugin->name, length);
+            memset(out + at + head + used, 0, Pad(used) - used);
+            at += head + Pad(used);
+            count++;
+        }
+        Put(out, Magic);
+        Put(out + 4, Version);
+        Put(out + 8, count);
+        return at;
+    }
+
+    bool Find(const char* name, const uint8_t** data, uint32_t* size) {
+        if (inSize < Header || Get(in) != Magic || Get(in + 4) != Version) return false;
+        const uint32_t length = strlen(name);
+        uint32_t at = Header;
+        for (uint32_t n = Get(in + 8); n > 0 && at + 8 <= inSize; n--) {
+            const uint32_t nameLength = Get(in + at), used = Get(in + at + 4);
+            const uint32_t head = 8 + Pad(nameLength);
+            if (nameLength > inSize || used > inSize || at + head + used > inSize) return false;
+            if (nameLength == length && !memcmp(in + at + 8, name, length)) {
+                *data = in + at + head;
+                *size = used;
+                return true;
+            }
+            at += head + Pad(used);
+        }
+        return false;
+    }
+
+    void* DeviceOf(void* mgr) {
+        void* device = Field<void*>(mgr, Device);
+        return device ? device : static_cast<char*>(mgr) + OwnDevice;
+    }
+
+    // before the game reads its file 0: read ours from the same folder, once, the way the thread reads
+    void ReadOwn(void* mgr) {
+        char path[0x100];
+        if (!OwnPath(Field<const char*>(mgr, Path), path, sizeof(path))) return;
+        int state = inState.load(std::memory_order_acquire);
+        if (state == Taking || !inState.compare_exchange_strong(state, Reading, std::memory_order_acquire)) return;
+        void* device = DeviceOf(mgr);
+        uint32_t size = 0;
+        const FilePath file = {path, static_cast<int32_t>(strlen(path) + 1)};
+        bool ok = Field<uint8_t>(device, Mounted) && !(Field<uint32_t>(mgr, Busy) & ShuttingDown) &&
+                  Virtual<bool (*)(void*, uint32_t*, const FilePath*)>(device, SizeSlot)(device, &size, &file) &&
+                  size >= Header && size <= KC_SAVE_MAX;
+        if (ok) {
+            LoadArg arg = {};
+            arg.path = path;
+            arg.buffer = in;
+            arg.bufferSize = size;
+            arg.flags = 0x101;
+            arg.size = size;
+            ok = Virtual<void* (*)(void*, LoadArg*)>(device, LoadSlot)(device, &arg) != nullptr;
+        }
+        inSize = ok ? size : 0;
+        inState.store(ok ? Ready : Empty, std::memory_order_release);
+    }
+
+    uint64_t (*CommandNext)(void*, void*, uint64_t, void*, void*, void*, void*, void*);
+    uint64_t Command(void* mgr, void* a, uint64_t command, void* b, void* c, void* d, void* e, void* f) {
+        if (command == Read) ReadOwn(mgr);
+        return CommandNext(mgr, a, command, b, c, d, e, f);
+    }
+
+    // after the game writes its file 0, and before its write command ends, so the same commit takes ours
+    uint64_t (*WriteNext)(void*, const SaveArg*);
+    uint64_t Write(void* device, const SaveArg* arg) {
+        const uint64_t r = WriteNext(device, arg);
+        char path[0x100];
+        if ((r & 1) && OwnPath(arg->path, path, sizeof(path))) {
+            const SaveArg own = {path, out, Pack(), 0};
+            if (!(WriteNext(device, &own) & 1)) kc_log("korokcore: could not write %s", path);
+        }
+        return r;
+    }
+}
+
+void StartSaves() {
+    AddFunc(&core, game::SaveCommand, CoreOrder, reinterpret_cast<void*>(Command), reinterpret_cast<void**>(&CommandNext));
+    AddFunc(&core, game::SaveFile, CoreOrder, reinterpret_cast<void*>(Write), reinterpret_cast<void**>(&WriteNext));
+}
+
+void RestoreSaved(bool fresh) {
+    int ready = Ready;
+    const bool have = inState.compare_exchange_strong(ready, Taking, std::memory_order_acquire);
+    for (size_t i = 0; i < sectionCount; i++) {
+        const Section& s = sections[i];
+        const uint8_t* data = nullptr;
+        uint32_t size = 0;
+        if (!fresh && have) Find(s.plugin->name, &data, &size);
+        s.read(data, size, s.user);
+    }
+    if (have) inState.store(Empty, std::memory_order_release);
+}
+}
+
+int kc_save_section(kc_plugin* p, kc_save_write_fn write, kc_save_read_fn read, void* user) {
+    if (!p || !write || !read) return KC_EARGS;
+    if (kc::Closed()) return KC_ECLOSED;
+    for (size_t i = 0; i < kc::sectionCount; i++)
+        if (kc::sections[i].plugin == p) return KC_ECONFLICT;
+    if (kc::sectionCount == kc::MaxPlugins) return KC_EFULL;
+    const int r = kc::HookLifecycle();
+    if (r != KC_OK) return r;
+    kc::sections[kc::sectionCount++] = {p, write, read, user};
+    return KC_OK;
+}

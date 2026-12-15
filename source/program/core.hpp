@@ -76,6 +76,9 @@ namespace kc {
     void RunTasks();
     void StartInput();
     void StartEvents();
+    int HookLifecycle();
+    void StartSaves();
+    void RestoreSaved(bool fresh);
     void SeenPlayer(void* actor);
     void ForgetActor(void* actor);
 }

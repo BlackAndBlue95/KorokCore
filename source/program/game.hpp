@@ -66,6 +66,14 @@ namespace kc::game {
     constexpr uintptr_t HandleAlive = 0x11177e4, HandleFailed = 0x158b5b8, HandleRelease = 0xab91a8;
     constexpr uintptr_t IdentityRotation = 0x462df00, UnitScale = 0x462e3f0;   // GOT
 
+    // Saves: gmd::SaveDataMgr runs file commands on its own thread. GameDataMgr+0xcc8 lists the save files,
+    // 0x80 bytes each, the path format first; file 0 is slot_%02d/progress.sav (GameDataList MetaData.SaveDirectory).
+    constexpr uintptr_t SaveDataMgr = 0x4721b88;
+    constexpr uintptr_t SaveCommand = 0x123baa0;        // the thread's handler (mgr, ?, FourCC, ...)
+    constexpr uintptr_t SaveFile = 0x123c128;           // (device, const SaveArg*) -> bool, from the 'writ' command
+    constexpr uintptr_t SaveFiles = 0xcc8, SaveFileCount = 0xcc0;
+    constexpr const char* TemporarySave = "TemporaryGame.sav";   // file 0 when the game saves outside a slot
+
     // AINB node classes
     constexpr uintptr_t NodeRegistry = 0x76c224;      // () -> the static list every class registers on
     constexpr uintptr_t NodeListPush = 0x750854;      // (list, link)

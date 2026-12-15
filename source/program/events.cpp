@@ -123,6 +123,7 @@ namespace {
     uint64_t (*NewGameNext)(void*);
     uint64_t NewGame(void* world) {
         const uint64_t r = NewGameNext(world);
+        RestoreSaved(true);
         newGame.Run();
         return r;
     }
@@ -130,6 +131,7 @@ namespace {
     uint64_t (*LoadedNext)(void*);
     uint64_t Loaded(void* world) {
         const uint64_t r = LoadedNext(world);
+        RestoreSaved(false);
         loaded.Run();
         return r;
     }
@@ -142,6 +144,16 @@ namespace {
 
     template <typename F> void* Fn(F f) { return reinterpret_cast<void*>(f); }
     template <typename F> void** Next(F* f) { return reinterpret_cast<void**>(f); }
+}
+
+// new games and loads, once for both events and the save sections
+int HookLifecycle() {
+    static constinit int hooked = -1;
+    if (hooked < 0) {
+        hooked = AddFunc(&core, game::InitWorldSaveData, CoreOrder, Fn(NewGame), Next(&NewGameNext));
+        if (hooked == KC_OK) hooked = AddFunc(&core, game::WorldOnLoad, CoreOrder, Fn(Loaded), Next(&LoadedNext));
+    }
+    return hooked;
 }
 
 // always on: they also tell KorokCore when the player actor goes away
@@ -157,11 +169,15 @@ using kc::Next;
 namespace game = kc::game;
 
 int kc_on_new_game(kc_plugin* p, kc_fn fn, void* user) {
-    return kc::On(p, kc::newGame, 0, fn, user, game::InitWorldSaveData, Fn(kc::NewGame), Next(&kc::NewGameNext));
+    if (!p || !fn) return KC_EARGS;
+    const int r = kc::HookLifecycle();
+    return r == KC_OK ? kc::On(p, kc::newGame, 0, fn, user) : r;
 }
 
 int kc_on_loaded(kc_plugin* p, kc_fn fn, void* user) {
-    return kc::On(p, kc::loaded, 0, fn, user, game::WorldOnLoad, Fn(kc::Loaded), Next(&kc::LoadedNext));
+    if (!p || !fn) return KC_EARGS;
+    const int r = kc::HookLifecycle();
+    return r == KC_OK ? kc::On(p, kc::loaded, 0, fn, user) : r;
 }
 
 int kc_on_save(kc_plugin* p, kc_slot_fn fn, void* user) {
