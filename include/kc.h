@@ -229,8 +229,6 @@ KC_API int kc_on_screen_close(kc_plugin *p, kc_screen_fn fn, void *user);
 
 // runs fn with the actor behind one of the game's actor links, under the game's lock; false if the link is empty
 KC_API bool kc_with_link(void *link, kc_actor_fn fn, void *user);
-// a screen by its class name (as the screen manager registers it), NULL before the game has it
-KC_API void *kc_screen_find(const char *name);
 
 enum {
     KC_STICK_LEFT = 0x1,
@@ -280,6 +278,20 @@ KC_API bool kc_spawn(const char *name, const float pos[3], const float rot[9], c
 KC_API void *kc_spawned(kc_handle *handle);
 // let go of the actor (the game deletes it)
 KC_API void kc_release(kc_handle *handle);
+
+// Screens and their nn::ui2d layouts. A screen's own update may set the same pane values again;
+// to come after it, hook that screen's update (its vtable +0x2b0) with kc_hook_func.
+// a screen by its class name (as the screen manager registers it), NULL before the game has it
+KC_API void *kc_screen_find(const char *name);
+KC_API void *kc_screen_layout(void *screen);
+// a pane anywhere under the layout's root pane, or under another pane
+KC_API void *kc_pane_find(void *layout, const char *name);
+KC_API void *kc_pane_find_in(void *pane, const char *name);
+KC_API bool kc_pane_visible(void *pane);
+KC_API void kc_pane_show(void *pane, bool visible);
+// translation in layout units; the layout rebuilds the pane's matrix each frame
+KC_API void kc_pane_move(void *pane, float x, float y);
+KC_API void kc_pane_alpha(void *pane, uint8_t alpha);
 
 #ifdef __cplusplus
 }

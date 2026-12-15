@@ -1,7 +1,6 @@
 #include <atomic>
 
 #include "core.hpp"
-#include "hash.hpp"
 
 namespace kc {
 namespace {
@@ -175,13 +174,4 @@ int kc_on_screen_open(kc_plugin* p, kc_screen_fn fn, void* user) {
 
 int kc_on_screen_close(kc_plugin* p, kc_screen_fn fn, void* user) {
     return kc::On(p, kc::screenClose, 0, fn, user, game::ScreenClose, Fn(kc::CloseScreen), Next(&kc::CloseScreenNext));
-}
-
-void* kc_screen_find(const char* name) {
-    void* mgr = name ? *kc::At<void**>(game::ScreenMgr) : nullptr;
-    void* names = mgr ? kc::Field<void*>(mgr, 0x28) : nullptr;
-    if (!names) return nullptr;
-    void** vt = *static_cast<void***>(names);
-    const uint32_t i = reinterpret_cast<uint32_t (*)(void*, uint32_t)>(vt[0x48 / 8])(names, kc::Hash(name));
-    return i < kc::Field<uint32_t>(mgr, 8) ? kc::Field<void**>(mgr, 0x10)[i] : nullptr;
 }
