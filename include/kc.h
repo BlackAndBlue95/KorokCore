@@ -58,6 +58,24 @@ KC_API uintptr_t kc_main(void);
 
 KC_API void kc_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 
+typedef void (*kc_fn)(void *user);
+typedef void (*kc_module_fn)(uint32_t index, void *user);
+
+// once, after every game module has initialised
+KC_API int kc_on_init(kc_plugin *p, kc_fn fn, void *user);
+// each time the game finishes initialising module `index` (KorokCore's own index included)
+KC_API int kc_on_module(kc_plugin *p, kc_module_fn fn, void *user);
+// every full game frame (graph A), after input and before any actor; other modules may run at the same time
+KC_API int kc_on_frame(kc_plugin *p, int order, kc_fn fn, void *user);
+
+// game frames run
+KC_API uint64_t kc_frame(void);
+
+// the game's module list, KorokCore included; empty until the game builds it
+KC_API uint32_t kc_module_count(void);
+KC_API void *kc_module(uint32_t index);
+KC_API void *kc_module_find(const char *name);
+
 #ifdef __cplusplus
 }
 #endif

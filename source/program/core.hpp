@@ -7,6 +7,7 @@
 #include <kc.h>
 
 #include "lib.hpp"
+#include "game.hpp"
 
 struct kc_plugin {
     const char* name;
@@ -26,4 +27,34 @@ namespace kc {
     int AddInline(const kc_plugin* p, uintptr_t offset, int order, kc_regs_fn fn, void* user);
     int AddBranch(const kc_plugin* p, uintptr_t offset, kc_branch_fn fn, void* user);
     void ArmHooks();
+
+    template <typename Fn, size_t N> struct Callbacks {
+        struct Entry {
+            Fn fn;
+            void* user;
+            int order;
+        };
+        Entry at[N];
+        size_t count;
+
+        int Add(int order, Fn fn, void* user) {
+            if (!fn) return KC_EARGS;
+            if (count == N) return KC_EFULL;
+            size_t i = count++;
+            for (; i > 0 && at[i - 1].order > order; i--) at[i] = at[i - 1];
+            at[i] = {fn, user, order};
+            return KC_OK;
+        }
+
+        template <typename... A> void Run(A... a) const {
+            for (size_t i = 0; i < count; i++) at[i].fn(a..., at[i].user);
+        }
+    };
+
+    void StartModule();
+    void** Modules(uint32_t* count);
+
+    void RunInit();
+    void RunModuleReady(uint32_t index);
+    void RunFrame();
 }

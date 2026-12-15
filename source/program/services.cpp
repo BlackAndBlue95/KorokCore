@@ -2,6 +2,7 @@
 #include <atomic>
 #include <cstdarg>
 #include <cstdio>
+#include <cstring>
 
 #include "core.hpp"
 #include "lib/nx/kernel/svc.h"
@@ -12,7 +13,31 @@ namespace {
 }
 }
 
+using kc::Field;
+
 uintptr_t kc_main(void) { return exl::util::modules::GetTargetStart(); }
+
+uint32_t kc_module_count(void) {
+    uint32_t n;
+    kc::Modules(&n);
+    return n;
+}
+
+void* kc_module(uint32_t index) {
+    uint32_t n;
+    void** items = kc::Modules(&n);
+    return index < n ? items[index] : nullptr;
+}
+
+void* kc_module_find(const char* name) {
+    uint32_t n;
+    void** items = kc::Modules(&n);
+    for (uint32_t i = 0; name && i < n; i++) {
+        const char* s = items[i] ? Field<const char*>(items[i], 8) : nullptr;
+        if (s && !strcmp(s, name)) return items[i];
+    }
+    return nullptr;
+}
 
 // newlib's formatter keeps state of its own, so one thread at a time
 void kc_log(const char* fmt, ...) {
