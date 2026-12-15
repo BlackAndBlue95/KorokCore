@@ -7,7 +7,7 @@
 LOAD_KIND := Module
 
 # Program you're targetting. Used to determine where to deploy your files.
-PROGRAM_ID := 0100801011c3e000
+PROGRAM_ID := 0100F2C0115B6000
 
 # Optional path to copy the final ELF to, for convenience.
 ELF_EXTRACT :=
@@ -16,7 +16,7 @@ ELF_EXTRACT :=
 PYTHON := python3
 
 # JSON to use to make .npdm
-NPDM_JSON := qlaunch.json
+NPDM_JSON := application.json
 
 # Additional C/C++ flags to use.
 C_FLAGS := 

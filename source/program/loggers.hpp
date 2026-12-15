@@ -1,8 +1,6 @@
 #pragma once
 
-#include <lib/log/svc_logger.hpp>
+#include <lib/log/logger_mgr.hpp>
 
-/* Specify logger implementations here. */
-inline exl::log::LoggerMgr<
-    exl::log::SvcLogger
-> Logging;
+// No loggers: exlaunch's startup log reads every loaded module's name, which not every loader provides.
+inline exl::log::LoggerMgr<> Logging;
