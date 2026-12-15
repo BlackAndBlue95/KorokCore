@@ -179,6 +179,15 @@ typedef void (*kc_flag_fn)(uint32_t hash, int index, void *user);
 // fn runs on the GameData job, once its frame's writes are in, whenever the flag holds a new value
 KC_API int kc_flag_watch(kc_plugin *p, kc_flag_type type, uint32_t hash, int index, kc_flag_fn fn, void *user);
 
+typedef void (*kc_slot_fn)(int slot, void *user);
+
+// a new game's world state is set up (the Opening sequence)
+KC_API int kc_on_new_game(kc_plugin *p, kc_fn fn, void *user);
+// a save has loaded (title, retry or pause menu) and the world has taken its state
+KC_API int kc_on_loaded(kc_plugin *p, kc_fn fn, void *user);
+// on the GameData thread, before the game packs its flags for a save; flags set here miss this save
+KC_API int kc_on_save(kc_plugin *p, kc_slot_fn fn, void *user);
+
 #ifdef __cplusplus
 }
 #endif

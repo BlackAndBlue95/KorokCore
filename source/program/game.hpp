@@ -35,4 +35,8 @@ namespace kc::game {
     constexpr uintptr_t GetString64 = 0xb66380, SetString64 = 0xb66934;
     constexpr uintptr_t SetString16 = 0x199ca58;
     constexpr uintptr_t GetVec3 = 0x19db0ec, SetVec3 = 0x199daec;
+
+    constexpr uintptr_t InitWorldSaveData = 0x19b32b0;   // (world mgr), new games only
+    constexpr uintptr_t WorldOnLoad = 0x110f210;         // (world mgr), the end of every save load
+    constexpr uintptr_t PackSaveSlot = 0x241469c;        // (game data mgr, slot), GameData thread
 }

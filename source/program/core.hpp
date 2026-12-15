@@ -28,6 +28,19 @@ namespace kc {
     int AddBranch(const kc_plugin* p, uintptr_t offset, kc_branch_fn fn, void* user);
     void ArmHooks();
 
+    template <typename List, typename Fn> int On(const kc_plugin* p, List& list, int order, Fn fn, void* user) {
+        if (!p || !fn) return KC_EARGS;
+        if (Closed()) return KC_ECLOSED;
+        return list.Add(order, fn, user);
+    }
+
+    // the same, and the first one in the list hooks the game function at offset
+    template <typename List, typename Fn> int On(const kc_plugin* p, List& list, int order, Fn fn, void* user, uintptr_t offset, void* hook, void** next) {
+        int r = On(p, list, order, fn, user);
+        if (r == KC_OK && list.count == 1 && (r = AddFunc(&core, offset, CoreOrder, hook, next)) != KC_OK) list.count = 0;
+        return r;
+    }
+
     template <typename Fn, size_t N> struct Callbacks {
         struct Entry {
             Fn fn;

@@ -42,12 +42,6 @@ namespace {
         actorStep.Run(comp, ctx);
         return r;
     }
-
-    template <typename List, typename Fn> int On(const kc_plugin* p, List& list, int order, Fn fn, void* user) {
-        if (!p || !fn) return KC_EARGS;
-        if (closed) return KC_ECLOSED;
-        return list.Add(order, fn, user);
-    }
 }
 
 bool Closed() { return closed; }
@@ -87,11 +81,7 @@ int kc_on_camera(kc_plugin* p, int order, kc_camera_fn fn, void* user) {
 }
 
 int kc_on_actor_step(kc_plugin* p, int order, kc_step_fn fn, void* user) {
-    int r = kc::On(p, kc::actorStep, order, fn, user);
-    if (r == KC_OK && kc::actorStep.count == 1 &&
-        (r = kc::AddFunc(&kc::core, kc::game::ActorStep, kc::CoreOrder, reinterpret_cast<void*>(kc::ActorStep), reinterpret_cast<void**>(&kc::ActorStepNext))) != KC_OK)
-        kc::actorStep.count = 0;
-    return r;
+    return kc::On(p, kc::actorStep, order, fn, user, kc::game::ActorStep, reinterpret_cast<void*>(kc::ActorStep), reinterpret_cast<void**>(&kc::ActorStepNext));
 }
 
 uint64_t kc_frame(void) { return kc::frames.load(std::memory_order_relaxed); }
