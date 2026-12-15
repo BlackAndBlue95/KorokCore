@@ -6,7 +6,7 @@ namespace kc {
 const kc_plugin core = {"KorokCore"};
 
 namespace {
-    constexpr size_t MaxPlugins = 16, MaxCallbacks = 32;
+    constexpr size_t MaxCallbacks = 32;
 
     constinit kc_plugin plugins[MaxPlugins];
     constinit size_t pluginCount;
@@ -63,8 +63,8 @@ void RunFrame() {
 
 kc_plugin* kc_register(const char* name, uint32_t version) {
     if (!name || version > KC_VERSION || kc::closed || kc::pluginCount == kc::MaxPlugins) return nullptr;
-    kc_plugin* p = &kc::plugins[kc::pluginCount++];
-    p->name = name;
+    kc_plugin* p = &kc::plugins[kc::pluginCount];
+    *p = {name, static_cast<uint32_t>(kc::pluginCount++)};
     return p;
 }
 

@@ -11,12 +11,14 @@
 
 struct kc_plugin {
     const char* name;
+    uint32_t index;
 };
 
 namespace kc {
     template <typename T> T At(uintptr_t offset) { return reinterpret_cast<T>(exl::util::modules::GetTargetOffset(offset)); }
     template <typename T> T& Field(void* base, uintptr_t offset) { return *reinterpret_cast<T*>(static_cast<char*>(base) + offset); }
 
+    constexpr size_t MaxPlugins = 16;
     constexpr int CoreOrder = INT_MIN;
     extern const kc_plugin core;
 
@@ -72,4 +74,5 @@ namespace kc {
     void RunFrame();
     void StartSites();
     void RunTasks();
+    void StartInput();
 }

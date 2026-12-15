@@ -232,6 +232,16 @@ KC_API bool kc_with_link(void *link, kc_actor_fn fn, void *user);
 // a screen by its class name (as the screen manager registers it), NULL before the game has it
 KC_API void *kc_screen_find(const char *name);
 
+enum {
+    KC_STICK_LEFT = 0x1,
+    KC_STICK_RIGHT = 0x2,
+};
+
+// Claims hide input from the game (player 1's controller) from its next read on, until the plugin claims again.
+// kc_read_pad still returns the real input. Claims from several plugins add up.
+KC_API int kc_claim_buttons(kc_plugin *p, uint32_t mask);
+KC_API int kc_claim_sticks(kc_plugin *p, uint32_t sticks);
+
 #ifdef __cplusplus
 }
 #endif

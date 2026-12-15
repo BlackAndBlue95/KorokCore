@@ -39,28 +39,6 @@ float kc_delta(void) {
     return At<float (*)(float*)>(kc::game::VfrStep)(c);
 }
 
-void* kc_controller(void) {
-    void* const* manager = *At<void* const* const*>(kc::game::PadManager);
-    return manager && *manager ? Field<void*>(*manager, 0xa0) : nullptr;
-}
-
-bool kc_read_pad(kc_pad* out) {
-    if (!out) return false;
-    void* c = kc_controller();
-    if (!c) {
-        *out = {};
-        return false;
-    }
-    out->pressed = Field<uint32_t>(c, 0x8);
-    out->released = Field<uint32_t>(c, 0xc);
-    out->held = Field<uint32_t>(c, 0x114);
-    out->left[0] = Field<float>(c, 0x120);
-    out->left[1] = Field<float>(c, 0x124);
-    out->right[0] = Field<float>(c, 0x128);
-    out->right[1] = Field<float>(c, 0x12c);
-    return true;
-}
-
 bool kc_has_tag(void* actor, const char* tag) {
     return actor && tag && (At<uint32_t (*)(void*, const char**)>(kc::game::HasTag)(actor, &tag) & 1);
 }
