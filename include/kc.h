@@ -129,3 +129,4 @@ KC_API int kc_task(kc_fn fn, void *user);
 #include "kc/ui.h"
 #include "kc/items.h"
 #include "kc/nodes.h"
+#include "kc/net.h"
