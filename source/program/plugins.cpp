@@ -46,7 +46,16 @@ namespace {
 }
 
 bool Closed() { return closed; }
-void Close() { closed = true; }
+void Close() {
+    if (closed) return;
+    closed = true;
+    kc_log("korokcore %d: %zu plugin%s", KC_VERSION, pluginCount, pluginCount == 1 ? "" : "s");
+    for (size_t i = 0; i < pluginCount; i++) {
+        size_t n[3];
+        CountHooks(&plugins[i], n);
+        kc_log("korokcore: %s, %zu function, %zu inline and %zu branch hooks", plugins[i].name, n[0], n[1], n[2]);
+    }
+}
 
 void StartSites() {
     AddInline(&core, game::PlayerStep, CoreOrder, PlayerStep, nullptr);

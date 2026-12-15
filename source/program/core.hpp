@@ -29,6 +29,7 @@ namespace kc {
     int AddInline(const kc_plugin* p, uintptr_t offset, int order, kc_regs_fn fn, void* user);
     int AddBranch(const kc_plugin* p, uintptr_t offset, kc_branch_fn fn, void* user);
     void ArmHooks();
+    void CountHooks(const kc_plugin* p, size_t (&n)[3]);
 
     template <typename List, typename Fn> int On(const kc_plugin* p, List& list, int order, Fn fn, void* user) {
         if (!p || !fn) return KC_EARGS;

@@ -165,6 +165,13 @@ void ArmHooks() {
         if (!sites[i].armed) Arm(sites[i]);
     live = true;
 }
+
+void CountHooks(const kc_plugin* p, size_t (&n)[3]) {
+    n[0] = n[1] = n[2] = 0;
+    for (size_t i = 0; i < siteCount; i++)
+        for (size_t j = 0; j < sites[i].count; j++)
+            if (sites[i].handlers[j].owner == p) n[sites[i].kind]++;
+}
 }
 
 extern "C" uintptr_t korok_branch_run(kc_regs* r, uint32_t slot) {
