@@ -103,6 +103,41 @@ KC_API float kc_step_delta(void);
 // this thread's game delta in 30 fps frames (TotK's VFR)
 KC_API float kc_delta(void);
 
+// sead controller button bits
+enum {
+    KC_PAD_A = 0x1,
+    KC_PAD_B = 0x2,
+    KC_PAD_ZL = 0x4,
+    KC_PAD_X = 0x8,
+    KC_PAD_Y = 0x10,
+    KC_PAD_ZR = 0x20,
+    KC_PAD_RSTICK = 0x40,
+    KC_PAD_LSTICK = 0x80,
+    KC_PAD_L = 0x2000,
+    KC_PAD_R = 0x4000,
+};
+
+typedef struct {
+    uint32_t pressed;
+    uint32_t released;
+    uint32_t held;
+    float left[2];
+    float right[2];
+} kc_pad;
+
+typedef void (*kc_actor_fn)(void *actor, void *user);
+
+// player 1's sead controller, NULL before the game has one
+KC_API void *kc_controller(void);
+KC_API bool kc_read_pad(kc_pad *out);
+
+KC_API bool kc_has_tag(void *actor, const char *tag);
+// runs fn with the actor the rider (the player) sits on, under the game's lock
+KC_API void kc_with_ridden(void *rider, kc_actor_fn fn, void *user);
+// AS graph values by name; false if the graph has no such value
+KC_API bool kc_graph_set_bool(void *graph, const char *name, bool value);
+KC_API bool kc_graph_set_float(void *graph, const char *name, float value);
+
 #ifdef __cplusplus
 }
 #endif

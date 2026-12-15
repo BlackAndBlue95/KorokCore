@@ -19,4 +19,7 @@ namespace kc::game {
     constexpr uintptr_t CameraUpdate = 0xa6ebbc;   // entry, x0 the player camera component
     constexpr uintptr_t ActorStep = 0x63c050;      // (comp, ctx), after the actor's animation
     constexpr uintptr_t VfrStep = 0xec98cc;
+    constexpr uintptr_t PadManager = 0x462ff90;   // GOT
+    constexpr uintptr_t HasTag = 0x1232db4;
+    constexpr uintptr_t LinkValid = 0x9ee828, LinkLock = 0xb583e0, LinkUnlock = 0x2b17280;
 }
