@@ -212,6 +212,7 @@ typedef void (*kc_actor_reason_fn)(void *actor, uint32_t reason, void *user);
 typedef void (*kc_damage_fn)(void *actor, int32_t before, int32_t after, void *attacker_link, void *user);
 typedef void (*kc_scene_fn)(int what, void *user);
 typedef void (*kc_screen_fn)(void *screen, int mode, void *user);
+typedef void (*kc_item_fn)(const char *name, int32_t count, void *user);
 
 // Actor events run on the thread doing the work, which is often a worker.
 // an actor has finished initialising
@@ -226,6 +227,8 @@ KC_API int kc_on_scene(kc_plugin *p, kc_scene_fn fn, void *user);
 // a screen's requested state rose (open) or fell (close); mode is the game's request
 KC_API int kc_on_screen_open(kc_plugin *p, kc_screen_fn fn, void *user);
 KC_API int kc_on_screen_close(kc_plugin *p, kc_screen_fn fn, void *user);
+// something asks the pouch to add count of an item (pickups, rewards, shops), on the asking thread, before the pouch has it
+KC_API int kc_on_pouch_add(kc_plugin *p, kc_item_fn fn, void *user);
 
 // runs fn with the actor behind one of the game's actor links, under the game's lock; false if the link is empty
 KC_API bool kc_with_link(void *link, kc_actor_fn fn, void *user);

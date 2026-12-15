@@ -51,6 +51,7 @@ namespace kc::game {
     constexpr uintptr_t ScreenOpen = 0x2a69044;         // every screen's vt+0x28 (screen, mode)
     constexpr uintptr_t ScreenClose = 0x2a6908c;        // every screen's vt+0x30 (screen, mode)
     constexpr uintptr_t ScreenMgr = 0x471ae40;
+    constexpr uintptr_t PouchAdd = 0xce0eec;            // (pouch, const char** name, x2, category, count, ...), stack arguments too
 
     constexpr uintptr_t ActorCreator = 0x462e3f8;    // GOT, the creator is behind two pointers
     constexpr uintptr_t CreateActor = 0xab92cc;      // (creator, const char** name, info[0xa0], handle, 0 x7)

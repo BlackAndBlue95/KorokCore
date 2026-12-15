@@ -14,6 +14,7 @@ namespace {
     constinit Callbacks<kc_damage_fn, MaxCallbacks> damage;
     constinit Callbacks<kc_scene_fn, MaxCallbacks> scene;
     constinit Callbacks<kc_screen_fn, MaxCallbacks> screenOpen, screenClose;
+    constinit Callbacks<kc_item_fn, MaxCallbacks> pouchAdd;
 
     uint64_t (*CreatedNext)(void*, void*, void*);
     uint64_t Created(void* actor, void* heap, void* arg) {
@@ -84,6 +85,12 @@ namespace {
         const uint64_t r = OpenedNext(node, arg);
         scene.Run(int(KC_SCENE_OPENED));
         return r;
+    }
+
+    // an inline hook at the entry: the add takes stack arguments a replacement would have to pass on
+    void PouchAdd(kc_regs* r, void*) {
+        const char* const* name = reinterpret_cast<const char* const*>(r->x[1]);
+        if (name && *name) pouchAdd.Run(*name, static_cast<int32_t>(r->x[4]));
     }
 
     int8_t ScreenState(void* screen) { return Field<int8_t>(screen, 0x16d); }
@@ -174,4 +181,11 @@ int kc_on_screen_open(kc_plugin* p, kc_screen_fn fn, void* user) {
 
 int kc_on_screen_close(kc_plugin* p, kc_screen_fn fn, void* user) {
     return kc::On(p, kc::screenClose, 0, fn, user, game::ScreenClose, Fn(kc::CloseScreen), Next(&kc::CloseScreenNext));
+}
+
+int kc_on_pouch_add(kc_plugin* p, kc_item_fn fn, void* user) {
+    int r = kc::On(p, kc::pouchAdd, 0, fn, user);
+    if (r == KC_OK && kc::pouchAdd.count == 1 && (r = kc::AddInline(&kc::core, game::PouchAdd, kc::CoreOrder, kc::PouchAdd, nullptr)) != KC_OK)
+        kc::pouchAdd.count = 0;
+    return r;
 }
