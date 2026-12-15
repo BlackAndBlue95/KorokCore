@@ -71,6 +71,7 @@ namespace exl::hook::nx64 {
 
         /* Ensure the context's sizes line up.  */
         static_assert(sizeof(InlineFloatCtx) == CtxStackBaseSize + CtxStackFloatSize, "Float context will not fit in the stack!");
+        static_assert(offsetof(InlineFloatCtx, m_Gpr) == CtxStackFloatSize, "Float context does not match exl_inline_float_hook_impl.");
         static_assert(sizeof(FloatRegisters) == CtxStackFloatSize, "Float context will not fit in stack!");
 
         /* Select appropriate implementation for entrypoint. */
