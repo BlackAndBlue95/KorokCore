@@ -188,6 +188,20 @@ KC_API int kc_on_loaded(kc_plugin *p, kc_fn fn, void *user);
 // on the GameData thread, before the game packs its flags for a save; flags set here miss this save
 KC_API int kc_on_save(kc_plugin *p, kc_slot_fn fn, void *user);
 
+typedef void (*kc_message_fn)(const char *sender, const void *data, uint32_t size, void *user);
+
+// offer something (usually a table of functions) to other plugins under a name; one plugin per name
+KC_API int kc_publish(kc_plugin *p, const char *name, void *iface);
+// what was published under name, NULL if nothing; plugins may register in any order, so look from kc_on_init on
+KC_API void *kc_find(const char *name);
+// fn gets every kc_send to name, on the sender's thread
+KC_API int kc_listen(kc_plugin *p, const char *name, kc_message_fn fn, void *user);
+// returns how many listeners got it
+KC_API int kc_send(kc_plugin *p, const char *name, const void *data, uint32_t size);
+
+// run fn once on the frame job, before that frame's kc_on_frame callbacks; any thread may queue
+KC_API int kc_task(kc_fn fn, void *user);
+
 #ifdef __cplusplus
 }
 #endif

@@ -71,4 +71,5 @@ namespace kc {
     void RunModuleReady(uint32_t index);
     void RunFrame();
     void StartSites();
+    void RunTasks();
 }
