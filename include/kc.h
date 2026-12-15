@@ -324,7 +324,7 @@ KC_API int32_t kc_pouch_count(const char *name);
 
 // Screens and their nn::ui2d layouts. A screen's own update may set the same pane values again;
 // set them from kc_on_screen_update to come after it.
-// a screen by its class name (as the screen manager registers it), NULL before the game has it
+// a screen by its layout name (as the screen manager registers it, e.g. "MessageDialog_00"), NULL before the game has it
 KC_API void *kc_screen_find(const char *name);
 KC_API void *kc_screen_layout(void *screen);
 // a pane anywhere under the layout's root pane, or under another pane
