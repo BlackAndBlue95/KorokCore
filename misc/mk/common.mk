@@ -1,3 +1,5 @@
+# devkitA64 only; build with EXL_TP= on a stock aarch64-none-elf GCC (nothing here uses compiler TLS)
+EXL_TP ?= -mtp=soft
 #---------------------------------------------------------------------------------
 .SUFFIXES:
 #---------------------------------------------------------------------------------
@@ -34,7 +36,7 @@ INCLUDES	:=	include
 #---------------------------------------------------------------------------------
 # options for code generation
 #---------------------------------------------------------------------------------
-ARCH	:=	-march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIC -fvisibility=hidden
+ARCH	:=	-march=armv8-a+crc+crypto -mtune=cortex-a57 $(EXL_TP) -fPIC -fvisibility=hidden
 
 CFLAGS	:=	-g -Wall -Werror -O3 \
 			-ffunction-sections \
