@@ -75,4 +75,7 @@ namespace kc {
     void StartSites();
     void RunTasks();
     void StartInput();
+    void StartEvents();
+    void SeenPlayer(void* actor);
+    void ForgetActor(void* actor);
 }

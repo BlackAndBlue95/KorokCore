@@ -31,7 +31,10 @@ namespace {
     uint64_t Deleting(void* actor, uint32_t reason) {
         const bool before = ActorFlags(actor) & DeleteRequested;
         const uint64_t r = DeletingNext(actor, reason);
-        if (!before && (ActorFlags(actor) & DeleteRequested)) deleting.Run(actor, reason);
+        if (!before && (ActorFlags(actor) & DeleteRequested)) {
+            ForgetActor(actor);
+            deleting.Run(actor, reason);
+        }
         return r;
     }
 
@@ -65,6 +68,7 @@ namespace {
     uint64_t (*LoadStartNext)(void*, void*);
     uint64_t LoadStart(void* node, void* arg) {
         loading = true;
+        ForgetActor(nullptr);
         scene.Run(int(KC_SCENE_LOAD_START));
         return LoadStartNext(node, arg);
     }
@@ -124,8 +128,15 @@ namespace {
     template <typename F> void* Fn(F f) { return reinterpret_cast<void*>(f); }
     template <typename F> void** Next(F* f) { return reinterpret_cast<void**>(f); }
 }
-}
 
+// always on: they also tell KorokCore when the player actor goes away
+void StartEvents() {
+    AddFunc(&core, game::ActorRequestDelete, CoreOrder, Fn(Deleting), Next(&DeletingNext));
+    AddFunc(&core, game::SceneLoadStart, CoreOrder, Fn(LoadStart), Next(&LoadStartNext));
+    AddFunc(&core, game::SceneLoaded, CoreOrder, Fn(LoadDone), Next(&LoadDoneNext));
+    AddFunc(&core, game::SceneOpened, CoreOrder, Fn(Opened), Next(&OpenedNext));
+}
+}
 using kc::Fn;
 using kc::Next;
 namespace game = kc::game;
@@ -146,9 +157,7 @@ int kc_on_actor_created(kc_plugin* p, kc_actor_fn fn, void* user) {
     return kc::On(p, kc::created, 0, fn, user, game::ActorInit, Fn(kc::Created), Next(&kc::CreatedNext));
 }
 
-int kc_on_actor_deleting(kc_plugin* p, kc_actor_reason_fn fn, void* user) {
-    return kc::On(p, kc::deleting, 0, fn, user, game::ActorRequestDelete, Fn(kc::Deleting), Next(&kc::DeletingNext));
-}
+int kc_on_actor_deleting(kc_plugin* p, kc_actor_reason_fn fn, void* user) { return kc::On(p, kc::deleting, 0, fn, user); }
 
 int kc_on_damage(kc_plugin* p, kc_damage_fn fn, void* user) {
     return kc::On(p, kc::damage, 0, fn, user, game::LifeUpdate, Fn(kc::LifeUpdate), Next(&kc::LifeNext));
@@ -158,15 +167,7 @@ int kc_on_death(kc_plugin* p, kc_actor_reason_fn fn, void* user) {
     return kc::On(p, kc::death, 0, fn, user, game::DeathRequest, Fn(kc::Death), Next(&kc::DeathNext));
 }
 
-int kc_on_scene(kc_plugin* p, kc_scene_fn fn, void* user) {
-    int r = kc::On(p, kc::scene, 0, fn, user);
-    if (r != KC_OK || kc::scene.count > 1) return r;
-    if ((r = kc::AddFunc(&kc::core, game::SceneLoadStart, kc::CoreOrder, Fn(kc::LoadStart), Next(&kc::LoadStartNext))) != KC_OK ||
-        (r = kc::AddFunc(&kc::core, game::SceneLoaded, kc::CoreOrder, Fn(kc::LoadDone), Next(&kc::LoadDoneNext))) != KC_OK ||
-        (r = kc::AddFunc(&kc::core, game::SceneOpened, kc::CoreOrder, Fn(kc::Opened), Next(&kc::OpenedNext))) != KC_OK)
-        kc::scene.count = 0;
-    return r;
-}
+int kc_on_scene(kc_plugin* p, kc_scene_fn fn, void* user) { return kc::On(p, kc::scene, 0, fn, user); }
 
 int kc_on_screen_open(kc_plugin* p, kc_screen_fn fn, void* user) {
     return kc::On(p, kc::screenOpen, 0, fn, user, game::ScreenOpen, Fn(kc::OpenScreen), Next(&kc::OpenScreenNext));

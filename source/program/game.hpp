@@ -51,4 +51,9 @@ namespace kc::game {
     constexpr uintptr_t ScreenOpen = 0x2a69044;         // every screen's vt+0x28 (screen, mode)
     constexpr uintptr_t ScreenClose = 0x2a6908c;        // every screen's vt+0x30 (screen, mode)
     constexpr uintptr_t ScreenMgr = 0x471ae40;
+
+    constexpr uintptr_t ActorCreator = 0x462e3f8;    // GOT, the creator is behind two pointers
+    constexpr uintptr_t CreateActor = 0xab92cc;      // (creator, const char** name, info[0xa0], handle, 0 x7)
+    constexpr uintptr_t HandleAlive = 0x11177e4, HandleFailed = 0x158b5b8, HandleRelease = 0xab91a8;
+    constexpr uintptr_t IdentityRotation = 0x462df00, UnitScale = 0x462e3f0;   // GOT
 }

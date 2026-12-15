@@ -242,6 +242,45 @@ enum {
 KC_API int kc_claim_buttons(kc_plugin *p, uint32_t mask);
 KC_API int kc_claim_sticks(kc_plugin *p, uint32_t sticks);
 
+// component slots (kc_component)
+enum {
+    KC_COMPONENT_DEATH = 34,
+    KC_COMPONENT_LIFE = 72,
+    KC_COMPONENT_PLAYER = 94,
+    KC_COMPONENT_RIDER = 107,
+    KC_COMPONENT_SENSOR_HIT = 110,
+};
+
+// Actors are only safe to use on the thread and in the frame where you got them, unless you hold them some other way.
+// the player actor, from the latest player step; NULL during loads
+KC_API void *kc_player_actor(void);
+KC_API bool kc_actor_pos(void *actor, float out[3]);
+// row-major 3x3
+KC_API bool kc_actor_rot(void *actor, float out[9]);
+// the actor's component in slot index (0..144), NULL if it has none
+KC_API void *kc_component(void *actor, uint32_t index);
+
+KC_API bool kc_life_get(void *actor, int32_t *out);
+// as the game's OneShotSetLife and OneShotSetLifeAndMaxLife nodes send it; the actor's Life update applies it
+KC_API bool kc_life_set(void *actor, int32_t life, int32_t extra_life, int32_t break_life);
+KC_API bool kc_life_set_max(void *actor, int32_t life, int32_t max_life, int32_t extra_life, int32_t break_life);
+// queue the actor for deletion; reason is the game's delete reason (0 for a plain delete)
+KC_API bool kc_delete(void *actor, uint32_t reason);
+// request the actor's death, as OneShotDeathRequestDeath does; false if it cannot die
+KC_API bool kc_kill(void *actor, uint32_t reason);
+
+// zero it before its first spawn; the game fills it in
+typedef struct {
+    uint8_t data[0x120] __attribute__((aligned(16)));
+} kc_handle;
+
+// create an actor through the game's actor creator; rot may be NULL, tag names who made it (may be NULL)
+KC_API bool kc_spawn(const char *name, const float pos[3], const float rot[9], const char *tag, kc_handle *handle);
+// the actor once the game has made it, else NULL
+KC_API void *kc_spawned(kc_handle *handle);
+// let go of the actor (the game deletes it)
+KC_API void kc_release(kc_handle *handle);
+
 #ifdef __cplusplus
 }
 #endif

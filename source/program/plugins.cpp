@@ -29,6 +29,7 @@ namespace {
         seconds.store(seconds.load(std::memory_order_relaxed) + d / 30.0, std::memory_order_relaxed);
         steps.fetch_add(1, std::memory_order_relaxed);
         const kc_player p = {reinterpret_cast<void*>(r->x[21]), reinterpret_cast<void*>(r->x[19]), reinterpret_cast<void*>(r->x[20]), reinterpret_cast<void*>(r->x[25])};
+        SeenPlayer(p.actor);
         player.Run(&p);
     }
 
