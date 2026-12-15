@@ -138,6 +138,32 @@ KC_API void kc_with_ridden(void *rider, kc_actor_fn fn, void *user);
 KC_API bool kc_graph_set_bool(void *graph, const char *name, bool value);
 KC_API bool kc_graph_set_float(void *graph, const char *name, float value);
 
+// GameData flags by kc_flag_hash(name). index is the array element, or -1 for a plain flag.
+// Everything returns false when the flag does not exist (or before the game has its flags).
+// A set shows in gets from the next frame, when the game commits its writes.
+KC_API uint32_t kc_flag_hash(const char *name);
+
+KC_API bool kc_flag_get_bool(uint32_t hash, int index, bool *out);
+KC_API bool kc_flag_get_int(uint32_t hash, int index, int32_t *out);
+KC_API bool kc_flag_get_uint(uint32_t hash, int index, uint32_t *out);
+KC_API bool kc_flag_get_float(uint32_t hash, int index, float *out);
+// enum flags hold the hash of their value's name
+KC_API bool kc_flag_get_enum(uint32_t hash, int index, uint32_t *out);
+// the game's own copy of a String32 or String64 flag
+KC_API bool kc_flag_get_string(uint32_t hash, int index, const char **out);
+KC_API bool kc_flag_get_vec3(uint32_t hash, int index, float out[3]);
+
+KC_API bool kc_flag_set_bool(uint32_t hash, int index, bool value);
+KC_API bool kc_flag_set_int(uint32_t hash, int index, int32_t value);
+KC_API bool kc_flag_set_uint(uint32_t hash, int index, uint32_t value);
+KC_API bool kc_flag_set_float(uint32_t hash, int index, float value);
+KC_API bool kc_flag_set_enum(uint32_t hash, int index, uint32_t value);
+// String16, String32 or String64, whichever the flag is
+KC_API bool kc_flag_set_string(uint32_t hash, int index, const char *value);
+KC_API bool kc_flag_set_vec3(uint32_t hash, int index, const float value[3]);
+KC_API bool kc_flag_add_int(uint32_t hash, int index, int32_t delta);
+KC_API bool kc_flag_add_float(uint32_t hash, int index, float delta);
+
 #ifdef __cplusplus
 }
 #endif

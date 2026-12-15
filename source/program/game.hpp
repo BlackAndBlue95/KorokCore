@@ -22,4 +22,16 @@ namespace kc::game {
     constexpr uintptr_t PadManager = 0x462ff90;   // GOT
     constexpr uintptr_t HasTag = 0x1232db4;
     constexpr uintptr_t LinkValid = 0x9ee828, LinkLock = 0xb583e0, LinkUnlock = 0x2b17280;
+
+    // gmd::GameDataMgr; every accessor is (mgr, value or out, hash, index) unless noted
+    constexpr uintptr_t GameDataMgr = 0x4721b98;
+    constexpr uintptr_t GetBool = 0x126dd10, SetBool = 0x126dcb8;
+    constexpr uintptr_t GetInt = 0xdb4598, SetInt = 0x18e9cfc, AddInt = 0x1901e08;
+    constexpr uintptr_t GetUInt = 0x19da89c, SetUInt = 0xe5d2f8;
+    constexpr uintptr_t GetFloat = 0x19d8cf4, SetFloat = 0x199c3f8, AddFloat = 0x199019c;   // set and add: (mgr, hash, index, value)
+    constexpr uintptr_t GetEnum = 0x11f4d88, SetEnum = 0x199c0c0;
+    constexpr uintptr_t GetString32 = 0x19d9d8c, SetString32 = 0x199ce1c;
+    constexpr uintptr_t GetString64 = 0xb66380, SetString64 = 0xb66934;
+    constexpr uintptr_t SetString16 = 0x199ca58;
+    constexpr uintptr_t GetVec3 = 0x19db0ec, SetVec3 = 0x199daec;
 }
