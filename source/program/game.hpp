@@ -52,6 +52,13 @@ namespace kc::game {
     constexpr uintptr_t ScreenClose = 0x2a6908c;        // every screen's vt+0x30 (screen, mode)
     constexpr uintptr_t ScreenMgr = 0x471ae40;
     constexpr uintptr_t PouchAdd = 0xce0eec;            // (pouch, const char** name, x2, category, count, ...), stack arguments too
+    constexpr uintptr_t Pouch = 0x46cbc98;
+    constexpr uintptr_t NoAttachment = 0x42d68e8;       // the empty name the game passes for "no attachment"
+    constexpr uintptr_t ItemCategory = 0x1706d80;       // (int* category, const char** name) -> bool
+    constexpr uintptr_t PouchCanRemove = 0x12e39c8;     // (pouch, const char** name, count, false, true) -> bool
+    constexpr uintptr_t PouchRemove = 0xcdd8f8;         // (pouch, const char** name, count, true, reason, false)
+    constexpr uintptr_t PouchSell = 0x1a6b2e0;          // (pouch, const char** name, count)
+    constexpr uintptr_t PouchCount = 0xb51e38;          // (pouch, const char** name, 0) -> count
 
     constexpr uintptr_t ActorCreator = 0x462e3f8;    // GOT, the creator is behind two pointers
     constexpr uintptr_t CreateActor = 0xab92cc;      // (creator, const char** name, info[0xa0], handle, 0 x7)
