@@ -56,4 +56,18 @@ namespace kc::game {
     constexpr uintptr_t CreateActor = 0xab92cc;      // (creator, const char** name, info[0xa0], handle, 0 x7)
     constexpr uintptr_t HandleAlive = 0x11177e4, HandleFailed = 0x158b5b8, HandleRelease = 0xab91a8;
     constexpr uintptr_t IdentityRotation = 0x462df00, UnitScale = 0x462e3f0;   // GOT
+
+    // AINB node classes
+    constexpr uintptr_t NodeRegistry = 0x76c224;      // () -> the static list every class registers on
+    constexpr uintptr_t NodeListPush = 0x750854;      // (list, link)
+    constexpr uintptr_t BuildNodeTable = 0x11b6f20;   // the AI module moves the list into its lookup table
+    constexpr uintptr_t NodeKeys = 0x471bc50, NodeFactories = 0x471bc58, NodeCapacity = 0x471bc64;
+    constexpr uintptr_t ActionVtable = 0x44973d8;     // OneShotDeathRequestDeath
+    constexpr uintptr_t QueryVtable = 0x452f6f0;      // QueryGetLife
+    constexpr uintptr_t HeapRoot = 0x462deb0, ThreadHeapSlot = 0x462dee0;   // GOT
+    constexpr uintptr_t ThreadData = 0x2b17ae0, AllocNoHeap = 0x74c150;
+    constexpr uintptr_t NodeActor = 0xe8a138;
+    constexpr uintptr_t BindIn[] = {0x7a6c48, 0x788b1c, 0x7e1170, 0x789514, 0x808218};   // (node, &name, slot, 1, 0)
+    constexpr uintptr_t BindOut[] = {0x752134, 0x7c63d8, 0x7c6130, 0x7c6670, 0x78aef8};  // (node, &name, slot, 1)
+    constexpr uintptr_t OutBool = 0xdfeb08, OutInt = 0xfd0ec4, OutFloat = 0x110b6d0, OutString = 0x116b6d4, OutVec3 = 0xea1284;
 }
