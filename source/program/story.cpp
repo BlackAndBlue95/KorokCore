@@ -186,9 +186,10 @@ namespace {
         const float* vec;
     };
 
-    // the game's request: name, then the arguments in order, then queued on the event manager. linked sets the
-    // requester link to actor first (kc_event_start does; the warp request does not)
-    bool Queue(const char* name, void* actor, bool linked, const Arg* args, uint32_t count) {
+    // the game's request: name, then the arguments in order, then queued on the event manager, or handed to an
+    // actor's event member when member is set. linked sets the requester link to actor first (kc_event_start does;
+    // the warp request does not)
+    bool Queue(const char* name, void* actor, bool linked, const Arg* args, uint32_t count, void* member = nullptr) {
         void* mgr = Global(game::EventMgr);
         if (!name || !mgr) return false;
         alignas(16) uint8_t request[RequestBytes];
@@ -206,7 +207,8 @@ namespace {
                 At<void (*)(void*, const char**, const char**)>(game::EventArgSet)(request, &key, &value);
             }
         }
-        const bool ok = At<uint64_t (*)(void*, void*)>(game::EventQueue)(mgr, request) & 1;
+        const bool ok = (member ? At<uint64_t (*)(void*, void*)>(game::EventMemberRequest)(member, request)
+                                : At<uint64_t (*)(void*, void*)>(game::EventQueue)(mgr, request)) & 1;
         At<void (*)(void*)>(game::ActorLinkRelease)(request + RequestSpareLink);
         At<void (*)(void*)>(game::ActorLinkRelease)(request + RequestLink);
         return ok;
@@ -221,6 +223,11 @@ using kc::Next;
 namespace game = kc::game;
 
 bool kc_event_start(const char* name, void* actor) { return kc::Queue(name, actor, true, nullptr, 0); }
+
+bool kc_event_start_member(const char* name, void* actor) {
+    void* member = actor ? At<void* (*)(void*)>(game::TalkedOwnerComp)(actor) : nullptr;
+    return member && kc::Queue(name, actor, true, nullptr, 0, member);
+}
 
 bool kc_event_playing(void) {
     void* mgr = kc::Global(game::EventMgr);

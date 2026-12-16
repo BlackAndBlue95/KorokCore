@@ -10,6 +10,8 @@ namespace {
     constexpr uintptr_t TextResultValue = 0x10;   // the message's UTF-16 text
     constexpr uintptr_t TipsManager = 0x5b0, SimpleInfoManager = 0x5c8;
     constexpr size_t DialogStringBytes = 0x80;
+    // the previous pick: on the dialog screen once it has loaded, else on the dialog manager
+    constexpr uintptr_t ScreenPreviousChoice = 0x6a0, ManagerPreviousChoice = 0xc;
 
     // the balloon records: the game's list drain takes them off the balloon screen, and a record is reused only
     // once it is off the list
@@ -84,6 +86,20 @@ bool kc_dialog_open(const char* file, const char* label, void* actor, const kc_d
 int32_t kc_dialog_choice(void) {
     void* dialog = kc::Global(game::DialogMgr);
     return dialog ? At<int32_t (*)(void*)>(game::DialogChoice)(dialog) : -1;
+}
+
+int32_t kc_dialog_previous_choice(void) {
+    void* dialog = kc::Global(game::DialogMgr);
+    return dialog ? At<int32_t (*)(void*)>(game::DialogPreviousChoice)(dialog) : -1;
+}
+
+void kc_dialog_previous_choice_clear(void) {
+    void* dialog = kc::Global(game::DialogMgr);
+    if (!dialog) return;
+    void* screens = kc::Global(game::ScreenMgr);
+    void* screen = screens ? At<void* (*)(void*)>(game::DialogScreen)(screens) : nullptr;
+    if (screen) Field<int32_t>(screen, kc::ScreenPreviousChoice) = -1;
+    else Field<int32_t>(dialog, kc::ManagerPreviousChoice) = -1;
 }
 
 bool kc_dialog_closed(void) { return At<uint64_t (*)(void)>(game::DialogClosed)() & 1; }

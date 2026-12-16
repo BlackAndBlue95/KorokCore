@@ -550,6 +550,7 @@ namespace kc::game {
     // story
     constexpr uintptr_t EventRequestInit = 0x10229b0;   // (request buffer), >= 0x1b00 bytes
     constexpr uintptr_t EventQueue = 0x11f0700;         // (event mgr, request) -> bool
+    constexpr uintptr_t EventMemberRequest = 0x1582448; // (event member comp, request) -> bool, the member's own request
     constexpr uintptr_t EventPlaying = 0xf14cdc;        // (event mgr, 1) -> bool while an event plays; (event mgr, 0) -> bool alive
     constexpr uintptr_t EventSkipMark = 0x1081da0;      // (event, 1): accept the skip
     constexpr uintptr_t EventLinkSet = 0xb7cb84;        // (request link, actor, 0)
@@ -572,6 +573,8 @@ namespace kc::game {
     constexpr uintptr_t DialogEndOption = 0x1e4376c;    // (IsEndDialogOptionAuto, EndDialogOption) -> dialog end code
     constexpr uintptr_t DialogOpen = 0x1a85d84;         // (dialog mgr, &file, &label, actor, end, choices, 0, speaker, 0, 0)
     constexpr uintptr_t DialogChoice = 0x1a86b80;       // (dialog mgr) -> last choice number
+    constexpr uintptr_t DialogPreviousChoice = 0x1a86f24; // (dialog mgr) -> the pick QueryPreviousMessageDialogChoiceNo reads
+    constexpr uintptr_t DialogScreen = 0x1a85cbc;       // (screen mgr) -> the message dialog screen, NULL until loaded
     constexpr uintptr_t DialogClosed = 0x1148c70;       // () -> bool, the dialog screen has closed
     constexpr uintptr_t DialogClose = 0x13e3b9c;        // (dialog mgr) closes the dialog screen
     constexpr uintptr_t TipsOpen = 0x11b83d4;           // (UI mgr + 0x5b0, type) -> bool

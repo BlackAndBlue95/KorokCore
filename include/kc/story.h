@@ -11,6 +11,10 @@ extern "C" {
 // queue an event for the next event step; actor (may be NULL) is the event's requester. Any thread. false if the
 // game refuses the request (its event system is closed).
 KC_API bool kc_event_start(const char *name, void *actor);
+// the same request made by actor's own event member, as the AI's OneShotEventMemberRequestEventByEventName makes it:
+// the actor's event state takes the request too. Talk events (an NPC's EventSetting row) start this way. false when
+// actor has no event member or the game refuses.
+KC_API bool kc_event_start_member(const char *name, void *actor);
 // true while an event is playing (on the game thread)
 KC_API bool kc_event_playing(void);
 // ends the playing event's skippable part, as the game's skip button does; false when no event is playing
@@ -52,6 +56,10 @@ typedef struct {
 KC_API bool kc_dialog_open(const char *file, const char *label, void *actor, const kc_dialog_choices *choices, const char *speaker);
 // the number of the choice the player picked, -1 when none
 KC_API int32_t kc_dialog_choice(void);
+// the pick of the dialog before, as an event flow's QueryPreviousMessageDialogChoiceNo reads it; -1 when none.
+// Clear it before an event whose choice you want, then wait for it to turn >= 0.
+KC_API int32_t kc_dialog_previous_choice(void);
+KC_API void kc_dialog_previous_choice_clear(void);
 // true once the dialog has closed
 KC_API bool kc_dialog_closed(void);
 // close the dialog
