@@ -16,7 +16,8 @@ namespace kc {
 namespace {
     constexpr char Folder[] = "content:/korokcore/plugins";
     constexpr char Starting[] = "starting.txt";
-    constexpr size_t MaxNros = 16, NameSize = 64, HashSize = 32;
+    // a file name is a settings key, so it has at most 31 characters
+    constexpr size_t MaxNros = 16, NameSize = 32, ImportSize = 64, HashSize = 32, HelpSize = 160;
     constexpr size_t Page = 0x1000, MaxImage = 64 << 20;
     // rtld's module object, which nn::ro writes where the NRO's MOD0 header points
     constexpr uint64_t ModuleObjectSize = 0xd0;
@@ -31,8 +32,9 @@ namespace {
         uint64_t size;
         uint8_t hash[HashSize];
         const char* refused;
-        char missing[NameSize];
+        char missing[ImportSize];
         bool loaded;
+        bool stopped;
         nn::ro::Module module;
     };
 
@@ -114,9 +116,35 @@ namespace {
         return CheckImports(n, jmprel, pltsz, symtab, strtab, strsz);
     }
 
+    constexpr char TurnedOff[] = "turned off";
+
+    // the plugin's row on the settings page stores 1 or 0 under its file name
     bool Off(const char* file) {
         char value[8];
-        return kc_config_string(Self(), file, value, sizeof(value)) && !strcmp(value, "off");
+        return kc_config_string(Self(), file, value, sizeof(value)) && !strcmp(value, "0");
+    }
+
+    void AddRow(const Nro& n) {
+        char label[NameSize];
+        snprintf(label, sizeof(label), "%.*s", int(strlen(n.file) - 4), n.file);
+        const int r = kc_settings_toggle(Self(), n.file, label, true);
+        if (r != KC_OK) kc_log("korokcore: %s has no row in the settings (%d)", n.file, r);
+    }
+
+    // the row's caption says how the plugin's start went
+    void Report(const Nro& n) {
+        char text[HelpSize];
+        if (!n.refused)
+            snprintf(text, sizeof(text), "%s is running. Turning it off takes effect the next time the game starts.", n.file);
+        else if (n.stopped)
+            snprintf(text, sizeof(text), "%s stopped the game while it started, so it was turned off. Turn it on to try it again.", n.file);
+        else if (n.refused == TurnedOff)
+            snprintf(text, sizeof(text), "%s is off. Turning it on takes effect the next time the game starts.", n.file);
+        else if (n.missing[0])
+            snprintf(text, sizeof(text), "%s did not load: %s (%s).", n.file, n.refused, n.missing);
+        else
+            snprintf(text, sizeof(text), "%s %s: %s.", n.file, n.loaded ? "did not start" : "did not load", n.refused);
+        kc_settings_help(Self(), n.file, text);
     }
 
     // reads the plugin into a page-aligned buffer of the game's heap, which nn::ro maps as the module's memory
@@ -153,19 +181,20 @@ namespace {
         std::sort(nros, nros + nroCount, [](const Nro& a, const Nro& b) { return strcmp(a.file, b.file) < 0; });
     }
 
-    bool Register() {
+    // null once nn::ro has the hashes of every plugin that passed its checks
+    const char* Register() {
         struct Hash {
             uint8_t b[HashSize];
         } hashes[MaxNros];
         size_t count = 0;
         for (size_t i = 0; i < nroCount; i++)
             if (!nros[i].refused) memcpy(hashes[count++].b, nros[i].hash, HashSize);
-        if (!count) return false;
+        if (!count) return nullptr;
         // nn::ro wants the hashes sorted
         std::sort(hashes, hashes + count, [](const Hash& a, const Hash& b) { return memcmp(a.b, b.b, HashSize) < 0; });
         const size_t size = AlignUp(NrrHeaderSize + count * HashSize, Page);
         auto* nrr = static_cast<uint8_t*>(alignedAlloc(Page, size));
-        if (!nrr) return false;
+        if (!nrr) return "no memory for the plugin list";
         memset(nrr, 0, size);
         uint64_t program = 0;
         svcGetInfo(&program, InfoType_ProgramId, CUR_PROCESS_HANDLE, 0);
@@ -177,8 +206,9 @@ namespace {
         memcpy(nrr + NrrCount, &n, 4);
         memcpy(nrr + NrrHeaderSize, hashes, count * HashSize);
         const Result r = nn::ro::RegisterModuleInfo(&registration, nrr);
-        if (r != 0) kc_log("korokcore: no plugins loaded: nn::ro refused their list (%#x)", r);
-        return r == 0;
+        if (r == 0) return nullptr;
+        kc_log("korokcore: nn::ro refused the plugin list (%#x)", r);
+        return "nn::ro refused the plugin list";
     }
 
     // its main runs inside the safe-mode window: a crash there turns the plugin off at the next boot
@@ -212,35 +242,41 @@ namespace {
         if (!nroCount) return;
         char last[NameSize] = {};
         if (kc_file_read(Self(), Starting, last, sizeof(last) - 1) > 0) {
-            kc_config_set(Self(), last, "off");
+            kc_config_set(Self(), last, "0");
             kc_file_write(Self(), Starting, "", 0);
-            kc_log("korokcore: %s stopped the game while it started last time; it is off until its line in KorokCore/config.txt says on", last);
+            kc_log("korokcore: %s stopped the game while it started last time; it stays off until it is turned on in the settings", last);
+        }
+        for (size_t i = 0; i < nroCount; i++) {
+            AddRow(nros[i]);
+            nros[i].stopped = !strcmp(nros[i].file, last);
         }
         nn::ro::Initialize();
         uintptr_t alloc = 0;
-        if (nn::ro::LookupSymbol(&alloc, "aligned_alloc") != 0 || !alloc) {
-            kc_log("korokcore: no plugins loaded: the game exports no aligned_alloc");
-            return;
-        }
+        const char* failed = nn::ro::LookupSymbol(&alloc, "aligned_alloc") != 0 || !alloc ? "the game exports no aligned_alloc" : nullptr;
         alignedAlloc = reinterpret_cast<void* (*)(size_t, size_t)>(alloc);
         for (size_t i = 0; i < nroCount; i++) {
             Nro& n = nros[i];
-            if (Off(n.file)) n.refused = "turned off";
+            if (Off(n.file)) n.refused = TurnedOff;
+            else if (failed) n.refused = failed;
             else if (!(n.refused = Open(n)) && !(n.refused = Check(n))) {
                 nn::crypto::GenerateSha256Hash(n.hash, HashSize, n.image, n.size);
                 for (size_t j = 0; j < i; j++)
                     if (!nros[j].refused && !memcmp(nros[j].hash, n.hash, HashSize)) n.refused = "a copy of another plugin";
             }
         }
-        if (Register())
-            for (size_t i = 0; i < nroCount; i++)
-                if (!nros[i].refused) Start(nros[i]);
+        if (!failed) failed = Register();
+        for (size_t i = 0; i < nroCount; i++)
+            if (!nros[i].refused) {
+                if (failed) nros[i].refused = failed;
+                else Start(nros[i]);
+            }
         kc_file_write(Self(), Starting, "", 0);
         for (size_t i = 0; i < nroCount; i++) {
             const Nro& n = nros[i];
             if (!n.refused) kc_log("korokcore: %s loaded", n.file);
             else if (n.missing[0]) kc_log("korokcore: %s not loaded: %s (%s)", n.file, n.refused, n.missing);
             else kc_log("korokcore: %s %s: %s", n.file, n.loaded ? "loaded, not started" : "not loaded", n.refused);
+            Report(n);
         }
     }
 
