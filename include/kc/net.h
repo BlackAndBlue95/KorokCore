@@ -35,7 +35,8 @@ KC_API bool kc_net_available(void);
 KC_API void kc_net_release(void);
 
 // The calls below return KC_NET_ENOINIT until kc_net_init has succeeded.
-// Resolves a host name to an IPv4 address in network byte order. Blocks until the resolver answers. Any thread.
+// Resolves a host name to an IPv4 address in network byte order. A dotted address is read as it is; a name blocks until
+// the resolver answers. Any thread.
 KC_API int kc_net_lookup(const char *host, uint32_t *ipv4);
 
 // A new TCP socket in non-blocking mode: its descriptor (0 or more), or a negative error. Any thread.

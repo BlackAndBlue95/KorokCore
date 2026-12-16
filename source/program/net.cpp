@@ -101,7 +101,27 @@ namespace {
         return netInit.load(std::memory_order_acquire) == InitDone ? static_cast<int>(KC_OK) : static_cast<int>(KC_NET_ENOINIT);
     }
 
+    // a dotted IPv4 address, in network order; anything else goes to the resolver
+    bool Dotted(const char* s, uint32_t* out) {
+        uint32_t ip = 0;
+        for (int part = 0; part < 4; part++) {
+            if (part && *s++ != '.') return false;
+            if (*s < '0' || *s > '9') return false;
+            uint32_t v = 0;
+            for (int digits = 0; *s >= '0' && *s <= '9'; digits++) {
+                if (digits == 3) return false;
+                v = v * 10 + uint32_t(*s++ - '0');
+            }
+            if (v > 255) return false;
+            ip |= v << (8 * part);
+        }
+        if (*s) return false;
+        *out = ip;
+        return true;
+    }
+
     int Lookup(const char* host, uint32_t* ipv4) {
+        if (Dotted(host, ipv4)) return KC_OK;
         addrinfo hints{};
         hints.ai_family = AfInet;
         hints.ai_socktype = static_cast<int>(nn::socket::Type_Stream);
