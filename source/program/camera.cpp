@@ -18,6 +18,9 @@ namespace {
     constexpr uintptr_t ModeField = 0x24;          // switcher node -> mode
     constexpr uintptr_t PlayerCameraComponent = 0x270;
     constexpr uintptr_t View = 0x42d8;             // the balance module's view, as the in-view test takes it
+    // the camera component of the actor that owns the camera nodes, and its parameter object, as the nodes' init finds
+    // them (sub_10b6b50)
+    constexpr uintptr_t NodeCameraComponent = 0x3b0, CameraParamObject = 0xc40;
 
     // a stand-in node: the updates read their inputs through pointers from +0x20 on and reach the actor through two
     // links
@@ -151,6 +154,19 @@ void StartCamera() {
 using kc::At;
 using kc::Field;
 namespace game = kc::game;
+
+void* kc_camera_param(void* owner, const char* name) {
+    void* comps = owner && name ? Field<void*>(owner, game::ActorComponent) : nullptr;
+    void* camera = comps ? Field<void*>(comps, kc::NodeCameraComponent) : nullptr;
+    void* object = camera ? Field<void*>(camera, kc::CameraParamObject) : nullptr;
+    void* map = object ? At<void* (*)(void*)>(game::CameraParams)(object) : nullptr;
+    return map ? At<void* (*)(void*, const char**)>(game::CameraParamFind)(map, &name) : nullptr;
+}
+
+float kc_camera_param_fovy(void* entry) {
+    const float* block = entry ? At<const float* (*)(void*)>(game::CameraParamBlock)(entry) : nullptr;
+    return block ? block[0] : 0.0f;
+}
 
 bool kc_camera(float eye[3], float target[3], float up[3], float* fovy) {
     float radians;

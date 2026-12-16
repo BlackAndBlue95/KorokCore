@@ -636,5 +636,8 @@ namespace kc::game {
     constexpr uintptr_t CameraProjGate = 0x4633830;     // GOT: the guard byte of the projection block's gate (0x46a6078)
     constexpr uintptr_t CameraProjKey = 0x4633838;      // GOT: the gate key (0x46a6070)
     constexpr uintptr_t DegreesToRadians = 0x3811e28;   // float pi / 180
+    constexpr uintptr_t CameraParams = 0x10b6c20;       // (camera parameter object) -> its Params map
+    constexpr uintptr_t CameraParamFind = 0x6d5c30;     // (Params map, const char** name) -> entry, NULL when missing
+    constexpr uintptr_t CameraParamBlock = 0xe718b8;    // (chase entry) -> its own block or the one it inherits; Fovy (degrees) first
     constexpr uintptr_t UiWorldToScreen = 0xd3b0e0;     // lock-on marker projection (out[2], pos[3], out depth or NULL) -> bool, layout units
 }

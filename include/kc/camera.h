@@ -135,6 +135,12 @@ typedef struct {
     void *at_target_actor_out_port;              // 0x1f8, actor output
 } kc_camera_move;
 
+// a camera parameter entry by name ("Normal", "Bow", "Bow_Crouch" and the ones mods add) from the Params of the camera
+// component of owner, the actor whose AI runs the camera nodes; NULL when missing
+KC_API void *kc_camera_param(void *owner, const char *name);
+// a chase entry's (Normal and the like) Fovy in degrees, from its own values or the entry it inherits from
+KC_API float kc_camera_param_fovy(void *entry);
+
 // each ExecuteCameraMoveToTargetPos update, before (after = 0) and after (after = 1) the game's own
 typedef void (*kc_camera_param_fn)(kc_camera_move *node, int32_t after, void *user);
 KC_API int kc_on_camera_param(kc_plugin *p, int order, kc_camera_param_fn fn, void *user);
