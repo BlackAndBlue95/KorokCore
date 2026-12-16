@@ -178,12 +178,15 @@ bool kc_life_get(void* actor, int32_t* out) {
     return true;
 }
 
+// the player's set-life node sends flags 0x281, an enemy's AI node 0
 bool kc_life_set(void* actor, int32_t life, int32_t extra_life, int32_t break_life) {
-    return kc::SendLife(actor, {life, 0, extra_life, break_life, 0x281});
+    const uint16_t flags = actor == kc_player_actor() ? 0x281 : 0;
+    return kc::SendLife(actor, {life, 0, extra_life, break_life, flags});
 }
 
 bool kc_life_set_max(void* actor, int32_t life, int32_t max_life, int32_t extra_life, int32_t break_life) {
-    return kc::SendLife(actor, {life, max_life, extra_life, break_life, 0x291});
+    const uint16_t flags = actor == kc_player_actor() ? 0x291 : 0x10;
+    return kc::SendLife(actor, {life, max_life, extra_life, break_life, flags});
 }
 
 bool kc_delete(void* actor, uint32_t reason) {
