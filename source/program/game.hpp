@@ -375,4 +375,11 @@ namespace kc::game {
     constexpr uintptr_t NameHash = 0x7af32c;           // (u32* out, const char** name)
     constexpr uintptr_t LookActivate = 0x101ee28;      // (look IK arbiter, request)
     constexpr uintptr_t LookDeactivate = 0x11b257c;    // (look IK arbiter, {controller, 1, mode})
+
+    // actor messages
+    constexpr uintptr_t DeliverNormal = 0x12c1454;     // Transceiver calc: receiver->vt+0x20 call, x0 receiver, x1 message
+    constexpr uintptr_t DeliverReply = 0x12c1510;      // Transceiver calc: receiver->vt+0x28 call, x0 receiver, x1 message
+    constexpr uintptr_t MessageSend = 0xba7464;        // (transceiver, key {to, type, reply}, payload) -> serial, -1 for to -1
+    constexpr uintptr_t TransceiverHeap = 0x13247f8;   // () -> the Transceiver module's frame heap (module+0x68); the argument is ignored
+    constexpr uintptr_t BlockAlloc = 0x9972b0;         // (size, heap, unused) -> block from heap->vt+0x30 with align 8
 }

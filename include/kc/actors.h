@@ -11,6 +11,16 @@ typedef void (*kc_actor_fn)(void *actor, void *user);
 typedef void (*kc_actor_reason_fn)(void *actor, uint32_t reason, void *user);
 typedef void (*kc_damage_fn)(void *actor, int32_t before, int32_t after, void *attacker_link, void *user);
 
+// a message as the game's Transceiver delivers it; payload is the game's block (the receiver owns it)
+typedef struct {
+    uint32_t sender;
+    uint32_t type;
+    uint32_t serial;
+    uint32_t pad;
+    void *payload;
+} kc_game_message;
+typedef void (*kc_game_message_fn)(void *receiver, const kc_game_message *m, bool reply, void *user);
+
 // Actor events run on the thread doing the work, which is often a worker.
 // an actor has finished initialising
 KC_API int kc_on_actor_created(kc_plugin *p, kc_actor_fn fn, void *user);
@@ -125,6 +135,20 @@ enum {
 // e.g. 0x63b5147 (the calc's own mask), 0xb46dfd9d, 0x248e9a85. A push and a successful erase set actor+0x440 bit 0x1000,
 // and nothing in the image clears it.
 KC_API bool kc_actor_pause_mask(void *actor, const char *mask, uint32_t flags, bool on);
+
+// each message the Transceiver delivers, before the receiver's handler; receiver is the game's receiver object
+KC_API int kc_on_message(kc_plugin *p, kc_game_message_fn fn, void *user);
+
+// Sends a payload-less message from the actor's Transceiver to transceiver id to; returns the serial, -1 when to is -1.
+// A full queue drops it.
+KC_API int32_t kc_message_send(void *from, uint32_t to, uint32_t type);
+// As kc_message_send with a copy of data as the payload. The copy lives in the Transceiver's frame heap, which nothing
+// frees (it resets when the queue is empty). It has no vtable, so send it only to a receiver that reads raw bytes.
+KC_API int32_t kc_message_send_block(void *from, uint32_t to, uint32_t type, const void *data, uint32_t size);
+
+// Message types the game sends as constants (most send sites take the type from their caller or node data):
+// 0x08e50000, 0x08e50002 and 0x08e50003 (the velocity setter), 0x20510006, 0x2051000b, 0x20510011, 0x2ca80000,
+// 0x2ca80001, 0x565c0000, 0x69060000, 0x55540000, 0x79b80000 and 0x22d90000
 
 #ifdef __cplusplus
 }
