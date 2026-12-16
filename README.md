@@ -16,4 +16,5 @@ A plugin loader and modding API for The Legend of Zelda: Tears of the Kingdom 1.
 - [oss-rtld](https://github.com/Thog/oss-rtld) by Thog, in `source/rtld`.
 - [And64InlineHook](https://github.com/Rprop/And64InlineHook) by Rprop, in the hook code.
 
-KorokCore is licensed under the GPL-2.0, as exlaunch is.
+KorokCore is copyright (C) 2026 BlackAndBlue95 and licensed under the GPL-2.0, as exlaunch is. The GPL covers the code
+but not the KorokCore name or logo, so a fork needs a name and logo of its own.
