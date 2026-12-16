@@ -20,6 +20,8 @@ enum {
     KC_PAD_R = 0x4000,
 };
 
+// left and right are the sticks' x and y as the controller reads them: +x is right, +y is up, and the direction
+// bits follow the same signs
 typedef struct {
     uint32_t pressed;
     uint32_t released;
@@ -41,6 +43,16 @@ enum {
 // kc_read_pad still returns the real input. Claims from several plugins add up.
 KC_API int kc_claim_buttons(kc_plugin *p, uint32_t mask);
 KC_API int kc_claim_sticks(kc_plugin *p, uint32_t sticks);
+
+// vibrate by a game RumbleCall name for seconds at gain (1.0 is full); false if the game has no rumble module
+KC_API bool kc_rumble(const char *name, float seconds, float gain);
+
+// Button remap: a press of from (one button bit) also counts as to, in the game's input from then on; to = 0 removes it.
+// Claimed bits (kc_claim_buttons) are hidden first. Several plugins may remap; false unless from and to are single buttons (or to is 0).
+KC_API int kc_remap(kc_plugin *p, uint32_t from, uint32_t to);
+
+// the gyroscope of a player (0 to 7) in revolutions per second; false if the game has no sensor for that player
+KC_API bool kc_gyro(int32_t player, float gyro[3]);
 
 #ifdef __cplusplus
 }

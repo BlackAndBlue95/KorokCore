@@ -255,4 +255,8 @@ namespace kc::game {
     constexpr uintptr_t LayoutArchiveGot = 0x462e0f0;  // GOT: the sixth argument
     constexpr uintptr_t LayoutArchiveDone = 0x1033e94; // (registry+0x3f0) -> bool
     constexpr uintptr_t LayoutLoaderSlot = 0x3f0;      // registry field the archive loader is kept in
+
+    // rumble
+    constexpr uintptr_t RumbleModuleVar = 0x462ee90;   // GOT: holds the address of the rumble module variable (0x4727978)
+    constexpr uintptr_t RumblePlay = 0x1374e3c;        // (module, const char** name, 0, -1, 1, float seconds, float gain)
 }

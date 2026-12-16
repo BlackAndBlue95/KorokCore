@@ -10,6 +10,14 @@ namespace {
 
     constinit std::atomic<uint32_t> buttons[MaxPlugins], sticks[MaxPlugins];
 
+    // remap[plugin][bit]: the buttons a press of that bit also counts as, 0 for none
+    constexpr size_t MaxButtonBits = 32;
+    constinit std::atomic<uint32_t> remap[MaxPlugins][MaxButtonBits];
+
+    struct Rumble {
+        uint64_t a, b;
+    };
+
     // the real input of the latest read, published as a seqlock: odd while it is being written
     constexpr size_t PadWords = sizeof(kc_pad) / 4;
     constinit std::atomic<uint32_t> padSeq;
@@ -21,6 +29,16 @@ namespace {
         out->held = Field<uint32_t>(c, Held);
         memcpy(out->left, &Field<float>(c, Sticks), sizeof(out->left));
         memcpy(out->right, &Field<float>(c, Sticks + 8), sizeof(out->right));
+    }
+
+    void MoveBit(uint32_t& word, uint32_t from, uint32_t to) {
+        if (word & from) word = (word & ~from) | to;
+    }
+
+    void MoveBits(void* c, uint32_t from, uint32_t to) {
+        MoveBit(Field<uint32_t>(c, Pressed), from, to);
+        MoveBit(Field<uint32_t>(c, Released), from, to);
+        MoveBit(Field<uint32_t>(c, Held), from, to);
     }
 
     void Publish(const kc_pad& p) {
@@ -49,6 +67,9 @@ namespace {
         Field<uint32_t>(c, Held) &= ~mask;
         if (stick & KC_STICK_LEFT) Field<float>(c, Sticks) = Field<float>(c, Sticks + 4) = 0;
         if (stick & KC_STICK_RIGHT) Field<float>(c, Sticks + 8) = Field<float>(c, Sticks + 12) = 0;
+        for (size_t i = 0; i < MaxPlugins; i++)
+            for (size_t b = 0; b < MaxButtonBits; b++)
+                if (const uint32_t to = remap[i][b].load(std::memory_order_relaxed)) MoveBits(c, 1u << b, to);
         return r;
     }
 
@@ -94,3 +115,84 @@ bool kc_read_pad(kc_pad* out) {
 
 int kc_claim_buttons(kc_plugin* p, uint32_t mask) { return kc::Claim(p, kc::buttons, mask); }
 int kc_claim_sticks(kc_plugin* p, uint32_t sticks) { return kc::Claim(p, kc::sticks, sticks & (KC_STICK_LEFT | KC_STICK_RIGHT)); }
+
+int kc_remap(kc_plugin* p, uint32_t from, uint32_t to) {
+    if (!p || !from || (from & (from - 1)) || (to & (to - 1))) return KC_EARGS;
+    kc::remap[p->index][__builtin_ctz(from)].store(to, std::memory_order_relaxed);
+    return KC_OK;
+}
+
+bool kc_rumble(const char* name, float seconds, float gain) {
+    if (!name) return false;
+    void* const* var = *kc::At<void* const* const*>(kc::game::RumbleModuleVar);
+    void* module = var ? *var : nullptr;
+    if (!module) return false;
+    const char* n = name;
+    const kc::Rumble h = kc::At<kc::Rumble (*)(void*, const char**, int32_t, int32_t, int32_t, float, float)>(kc::game::RumblePlay)(module, &n, 0, -1, 1, seconds, gain);
+    return h.a || h.b;
+}
+
+namespace kc {
+    // SDK six-axis calls; the game imports the same symbols
+    struct SixAxisState {
+        int64_t delta, sampling;
+        float acc[3], gyro[3], angle[3], dir[9];
+        uint32_t attributes, pad;
+    };
+    static_assert(sizeof(SixAxisState) == 0x60);
+
+    int GetSixAxisSensorHandles(uint32_t* out, int count, const uint32_t* npad, uint32_t style)
+        __asm__("_ZN2nn3hid23GetSixAxisSensorHandlesEPNS0_19SixAxisSensorHandleEiRKjNS_4util10BitFlagSetILi32ENS0_12NpadStyleTagEEE");
+    void StartSixAxisSensor(const uint32_t* handle) __asm__("_ZN2nn3hid18StartSixAxisSensorERKNS0_19SixAxisSensorHandleE");
+    int GetSixAxisSensorStates(SixAxisState* out, int count, const uint32_t* handle)
+        __asm__("_ZN2nn3hid22GetSixAxisSensorStatesEPNS0_18SixAxisSensorStateEiRKNS0_19SixAxisSensorHandleE");
+    uint32_t GetNpadStyleSet(const uint32_t* npad) __asm__("_ZN2nn3hid15GetNpadStyleSetERKj");
+
+    namespace {
+        // the game's reader asks for two sensor handles per pad, and reads 16 states per call
+        constexpr int32_t SensorHandles = 2;
+        constexpr int32_t StateRing = 16;
+
+        // the style index the game's reader uses for a pad: its style bits are tested in this order
+        int32_t StyleIndex(uint32_t styles) {
+            if (styles & 0x4) return 2;
+            if (styles & 0x1) return 0;
+            if (styles & 0x8) return 3;
+            if (styles & 0x10) return 4;
+            if (styles & 0x2) return 1;
+            return 5;
+        }
+
+        struct PadSensor {
+            bool live;
+            int32_t index;
+            uint32_t handle[SensorHandles];
+        };
+        constinit PadSensor pads[8] = {};
+    }
+}
+
+bool kc_gyro(int32_t player, float gyro[3]) {
+    if (!gyro || player < 0 || player > 7) return false;
+    kc::PadSensor& pad = kc::pads[player];
+    const uint32_t npad = static_cast<uint32_t>(player);
+    const int32_t index = kc::StyleIndex(kc::GetNpadStyleSet(&npad));
+    if (!pad.live || pad.index != index) {
+        pad.live = false;
+        const int count = kc::GetSixAxisSensorHandles(pad.handle, kc::SensorHandles, &npad, 1u << index);
+        if (count < 1) return false;
+        for (int k = 0; k < count; k++) kc::StartSixAxisSensor(&pad.handle[k]);
+        pad.index = index;
+        pad.live = true;
+    }
+    kc::SixAxisState states[kc::StateRing] = {};
+    const int n = kc::GetSixAxisSensorStates(states, kc::StateRing, pad.handle);
+    if (n < 1) return false;
+    int newest = 0;
+    for (int i = 1; i < n; i++)
+        if (states[i].sampling > states[newest].sampling) newest = i;
+    gyro[0] = states[newest].gyro[0];
+    gyro[1] = states[newest].gyro[1];
+    gyro[2] = states[newest].gyro[2];
+    return true;
+}
