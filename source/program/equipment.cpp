@@ -142,12 +142,12 @@ bool kc_equip_create(void* actor, uint32_t slot, const char* name, uint32_t stat
 bool kc_drop_equipment(void* actor, uint32_t slot, const kc_drop_params* params) {
     void* equip = kc_component(actor, kc::EquipUserRef);
     if (!equip || !params || !At<bool (*)(void*, uint32_t)>(game::EquipOccupied)(equip, slot)) return false;
-    if (params->memory && kc_component(actor, kc::MemoryRef)) At<void (*)(void*, uint32_t)>(game::DropMemoryUnlink)(actor, slot);
 
     void* root = *At<void**>(game::DropRateRoot);
     void* a = root ? Field<void*>(root, 0xc8) : nullptr;
     void* rateObj = a ? Field<void*>(a, 0xc0) : nullptr;
     if (!rateObj) return false;
+    if (params->memory && kc_component(actor, kc::MemoryRef)) At<void (*)(void*, uint32_t)>(game::DropMemoryUnlink)(actor, slot);
     const float scale = Field<float>(rateObj, 0x70) < 1.0f ? *At<float*>(game::DropSlowScale) : 1.0f;
 
     kc::DropRequest r = {};
