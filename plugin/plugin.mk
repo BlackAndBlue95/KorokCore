@@ -1,5 +1,5 @@
-# Builds a KorokCore plugin as an NRO. A plugin's Makefile sets NAME and, if it wants, SOURCES (folders, default source) and
-# HEAP (bytes of malloc heap, default 0x10000), then includes this file. The NRO goes in a mod's romfs as
+# Builds a KorokCore plugin as an NRO. A plugin's Makefile sets NAME and, if it wants, SOURCES (folders, default source),
+# HEAP (bytes of malloc heap, default 0x10000) and DEFINES (more compiler flags), then includes this file. The NRO goes in a mod's romfs as
 # korokcore/plugins/$(NAME).nro.
 
 ifeq ($(strip $(DEVKITPRO)),)
@@ -16,7 +16,7 @@ BUILD := build
 
 ARCH := -march=armv8-a+crc+crypto -mtune=cortex-a57 -fPIC -fvisibility=hidden
 FLAGS := -g -O2 -Wall -Werror -ffunction-sections -fdata-sections $(ARCH) -I$(KC)/include $(addprefix -I,$(SOURCES)) \
-	-DKC_PLUGIN_NAME='"$(NAME)"' -DKC_PLUGIN_HEAP=$(HEAP)
+	-DKC_PLUGIN_NAME='"$(NAME)"' -DKC_PLUGIN_HEAP=$(HEAP) $(DEFINES)
 CFLAGS := $(FLAGS) -std=gnu17
 CXXFLAGS := $(FLAGS) -std=gnu++23 -fno-rtti -fno-exceptions -fno-asynchronous-unwind-tables -fno-unwind-tables
 # -shared goes to the linker alone: given to gcc, it leaves out the C library, which a plugin links
