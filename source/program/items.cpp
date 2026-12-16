@@ -68,8 +68,7 @@ bool kc_rupees_get(int32_t* out) {
     void* gmd = kc::Manager();
     if (!gmd || !out) return false;
     kc::GameRef r = kc::Ref(gmd);
-    kc::GetS32(gmd, out, &r, kc::CurrentRupeeHash);
-    return true;
+    return kc::GetS32(gmd, out, &r, kc::CurrentRupeeHash);
 }
 
 bool kc_rupees_set(int32_t value) {
