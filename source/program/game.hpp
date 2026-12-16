@@ -410,7 +410,7 @@ namespace kc::game {
     // anim
     constexpr uintptr_t AnimStepEnd = 0x639f14;        // actor step, after the animation call returns (x19 = step)
     constexpr uintptr_t AsOf = 0x1082400;              // (actor) -> the AS object
-    constexpr uintptr_t AsSlotState = 0xd2881c;        // (AS, slot) -> slot state
+    constexpr uintptr_t AsSlotCommand = 0xd2881c;      // (AS, slot) -> name of the command playing on slot
     constexpr uintptr_t AsFrame = 0x1345e1c;           // (AS, slot) -> float
     constexpr uintptr_t AsLength = 0x6b604c;           // (AS, slot) -> float
     constexpr uintptr_t AsSetFrame = 0x1122d78;        // (actor, slot, float frame, all slots)

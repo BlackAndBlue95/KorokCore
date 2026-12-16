@@ -11,7 +11,6 @@ namespace {
     constexpr uint32_t MaxHoldType = 32 * HoldWords;
 
     constexpr uintptr_t AsSlotCount = 0x18, AsGraph = 0x40;
-    constexpr uintptr_t StateCommand = 0x10;
     constexpr uintptr_t StepActor = 0x38;
     constexpr uintptr_t ModelUnits = 0x28;
     constexpr uintptr_t ComponentTable = 0x228, LookArbiter = 0x318;
@@ -191,8 +190,8 @@ void* kc_as_graph(void* actor) {
 const char* kc_as_command(void* actor, int32_t slot) {
     void* as = kc_as_object(actor);
     if (!kc::ValidSlot(as, slot)) return nullptr;
-    void* state = At<void* (*)(void*, int32_t)>(kc::game::AsSlotState)(as, slot);
-    return state ? Field<const char*>(state, kc::StateCommand) : nullptr;
+    const char* name = At<const char* (*)(void*, int32_t)>(kc::game::AsSlotCommand)(as, slot);
+    return name && *name ? name : nullptr;
 }
 
 bool kc_as_frame(void* actor, int32_t slot, float* out) {
