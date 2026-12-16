@@ -177,4 +177,13 @@ namespace kc::game {
     constexpr uintptr_t HorseRegister = 0x197ff00;      // (horse comp, ActorLink* or null, u32 flag)
     constexpr uintptr_t HorseRegistered = 0x1995a54;    // (horse comp, ActorLink*) -> bool; the link is the registered horse
     constexpr uintptr_t HorseFamiliarity = 0x197ec54;   // (horse comp) -> float familiarity, -1 when unknown
+
+    // resources
+    constexpr uintptr_t ResourceRequest = 0x7b7070;     // (mgr, req, const char** name, info) -> u32 status; name is the built request
+    constexpr uintptr_t ResourceName = 0x8af58c;        // (req) name builder: name at req+0x2d8, flags at req+4 (bit 1 .szs, bit 2 .zs, bit 3 .mc)
+    constexpr uintptr_t ContentOpen = 0x2a26df4;        // content device vt+0x68 (device, FileObj*, const char** name, mode) -> device or 0
+    constexpr uintptr_t ContentClose = 0x2a26fa4;       // vt+0x70 (device, FileObj*) -> bool
+    constexpr uintptr_t ContentFlush = 0x2a27004;       // vt+0x78 (device, FileObj*) -> bool
+    constexpr uintptr_t ContentRead = 0x2a270d4;        // vt+0x90 (device, u64* count, FileObj*, buf, u32 size) -> bool
+    constexpr uintptr_t ContentSize = 0x2a2735c;        // vt+0xb8 (device, u32* size, FileObj*) -> bool
 }
