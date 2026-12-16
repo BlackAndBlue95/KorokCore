@@ -59,8 +59,9 @@ KC_API int32_t kc_arrow_count(void);
 
 // the price of a shop good by name in the shop of this actor; game thread; false if it has no such good
 KC_API bool kc_shop_price(void *shop, const char *name, int32_t *out);
-// pay for count purchases of a shop good by name in the shop of this actor: removes its payment items, multiplied by
-// the game's sale value; game thread; false if the good is missing or a payment cannot be paid
+// pay for count purchases of a shop good by name in the shop of this actor: takes its rupee price and removes its
+// payment items, multiplied by the game's sale value; game thread; false, with nothing taken, if the good is missing
+// or the player cannot pay
 KC_API bool kc_shop_buy(void *shop, const char *name, int32_t count);
 
 #ifdef __cplusplus

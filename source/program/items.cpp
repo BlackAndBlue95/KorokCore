@@ -61,6 +61,14 @@ namespace {
         const char* n = name;
         return At<bool (*)(void*, const char* const*)>(game::ShopGoodName)(good, &n);
     }
+
+    void* FindGood(void* comp, const char* name) {
+        const uint32_t goods = Field<uint32_t>(comp, ShopGoodsCount);
+        char* list = Field<char*>(comp, ShopGoods);
+        for (uint32_t g = 0; g < goods; ++g)
+            if (GoodNamed(list + g * ShopGoodSize, name)) return list + g * ShopGoodSize;
+        return nullptr;
+    }
 }
 }
 
@@ -149,15 +157,10 @@ bool kc_durability_set(uint32_t category, int32_t index, int32_t value) {
 bool kc_shop_price(void* shop, const char* name, int32_t* out) {
     void* comp = nullptr;
     if (!name || !out || !kc::Shop(shop, &comp)) return false;
-    const uint32_t goods = Field<uint32_t>(comp, kc::ShopGoodsCount);
-    char* list = Field<char*>(comp, kc::ShopGoods);
-    for (uint32_t g = 0; g < goods; ++g) {
-        void* good = list + g * kc::ShopGoodSize;
-        if (!kc::GoodNamed(good, name)) continue;
-        *out = At<int32_t (*)(void*)>(kc::game::ShopPrice)(good);
-        return true;
-    }
-    return false;
+    void* good = kc::FindGood(comp, name);
+    if (!good) return false;
+    *out = At<int32_t (*)(void*)>(kc::game::ShopPrice)(good);
+    return true;
 }
 
 bool kc_shop_buy(void* shop, const char* name, int32_t count) {
@@ -168,15 +171,17 @@ bool kc_shop_buy(void* shop, const char* name, int32_t count) {
     int32_t sale = 1;
     if (!At<bool (*)(void*, int32_t*, uint32_t)>(kc::game::GameFlagS32)(gmd, &sale, kc::SaleHash)) return false;
 
-    const uint32_t goods = Field<uint32_t>(comp, kc::ShopGoodsCount);
-    char* list = Field<char*>(comp, kc::ShopGoods);
-    bool matched = false;
-    bool paid = true;
-    for (uint32_t g = 0; g < goods; ++g) {
-        void* good = list + g * kc::ShopGoodSize;
-        if (!kc::GoodNamed(good, name)) continue;
-        matched = true;
-        const uint32_t pays = Field<uint32_t>(good, kc::GoodPayCount);
+    void* good = kc::FindGood(comp, name);
+    if (!good) return false;
+    const int64_t price = int64_t(At<int32_t (*)(void*)>(kc::game::ShopPrice)(good)) * count;
+    int32_t rupees = 0;
+    if (price > 0 && (!kc_rupees_get(&rupees) || rupees < price)) return false;
+
+    // every payment is checked before any is taken, so a purchase the player cannot make takes nothing
+    using CanRemove = bool (*)(void*, const char* const*, int32_t, bool, bool);
+    using Remove = void (*)(void*, const char* const*, int32_t, bool, int32_t, bool);
+    const uint32_t pays = Field<uint32_t>(good, kc::GoodPayCount);
+    for (int take = 0; take < 2; ++take) {
         char* pay = Field<char*>(good, kc::GoodPays);
         for (uint32_t p = 0; p < pays; ++p, pay += kc::PaySize) {
             char* text = Field<char*>(pay, 0);
@@ -184,12 +189,10 @@ bool kc_shop_buy(void* shop, const char* name, int32_t count) {
             if (text && length > 0) text[length - 1] = 0;
             const int32_t amount = static_cast<int32_t>(static_cast<uint32_t>(sale) * static_cast<uint32_t>(count) * Field<uint32_t>(pay, kc::PayAmount));
             const auto* ref = reinterpret_cast<const char* const*>(pay);
-            if (!At<bool (*)(void*, const char* const*, int32_t, bool, bool)>(game::PouchCanRemove)(pouch, ref, amount, false, true)) {
-                paid = false;
-                continue;
-            }
-            At<void (*)(void*, const char* const*, int32_t, bool, int32_t, bool)>(game::PouchRemove)(pouch, ref, amount, true, kc::ShopReason, false);
+            if (!take && !At<CanRemove>(game::PouchCanRemove)(pouch, ref, amount, false, true)) return false;
+            if (take) At<Remove>(game::PouchRemove)(pouch, ref, amount, true, kc::ShopReason, false);
         }
     }
-    return matched && paid;
+    if (price > 0) kc_rupees_set(rupees - static_cast<int32_t>(price));
+    return true;
 }
