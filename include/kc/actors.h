@@ -59,8 +59,8 @@ KC_API void *kc_component(void *actor, uint32_t index);
 
 KC_API bool kc_life_get(void *actor, int32_t *out);
 // as the game's OneShotSetLife and OneShotSetLifeAndMaxLife nodes send it. The player's Life update applies the
-// message; another actor's life is its max less its damage, so its damage (and max) counters are set as well, with
-// life clamped to 0..max. False without a Life component, or for a non-player whose counters are not made yet.
+// message; for any other actor the life counter (and its max, and damage when it keeps one) is set as well, with life
+// clamped to 0..max. False without a Life component, or for a non-player whose counters are not made yet.
 KC_API bool kc_life_set(void *actor, int32_t life, int32_t extra_life, int32_t break_life);
 KC_API bool kc_life_set_max(void *actor, int32_t life, int32_t max_life, int32_t extra_life, int32_t break_life);
 // queue the actor for deletion; reason is the game's delete reason (0 for a plain delete)

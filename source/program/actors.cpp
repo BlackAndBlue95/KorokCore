@@ -36,21 +36,20 @@ namespace {
         return true;
     }
 
-    // Life's update works an enemy's life out again each time as its max less its damage, and nothing applies a
-    // message's life to those two, so the damage counter is set to give the life asked for
+    // an enemy's Life keeps its life in its own counter, set to its max less any damage when it starts; the message
+    // changes none of them, so the counters are set here
     constexpr uintptr_t LifeValue = 0x1830, LifeMax = 0x1838, LifeDamage = 0x1848, CounterValue = 8;
 
-    bool SetDamage(void* actor, int32_t life, const int32_t* max_life) {
+    bool SetCounters(void* actor, int32_t life, const int32_t* max_life) {
         void* comp = Life(actor);
+        void* value = comp ? Field<void*>(comp, LifeValue) : nullptr;
         void* max = comp ? Field<void*>(comp, LifeMax) : nullptr;
-        if (!max) return false;
+        if (!value || !max) return false;
         if (max_life) Field<int32_t>(max, CounterValue) = *max_life;
         const int32_t top = Field<int32_t>(max, CounterValue);
-        const int32_t value = life < 0 ? 0 : life > top ? top : life;
-        void* damage = Field<void*>(comp, LifeDamage);
-        if (!damage) return value == top;
-        Field<int32_t>(damage, CounterValue) = top - value;
-        if (void* v = Field<void*>(comp, LifeValue)) Field<int32_t>(v, CounterValue) = value;
+        const int32_t v = life < 0 ? 0 : life > top ? top : life;
+        if (void* damage = Field<void*>(comp, LifeDamage)) Field<int32_t>(damage, CounterValue) = top - v;
+        Field<int32_t>(value, CounterValue) = v;
         return true;
     }
 
@@ -207,13 +206,13 @@ bool kc_life_get(void* actor, int32_t* out) {
 bool kc_life_set(void* actor, int32_t life, int32_t extra_life, int32_t break_life) {
     const bool player = actor == kc_player_actor();
     if (!kc::SendLife(actor, {life, 0, extra_life, break_life, uint16_t(player ? 0x281 : 0)})) return false;
-    return player || kc::SetDamage(actor, life, nullptr);
+    return player || kc::SetCounters(actor, life, nullptr);
 }
 
 bool kc_life_set_max(void* actor, int32_t life, int32_t max_life, int32_t extra_life, int32_t break_life) {
     const bool player = actor == kc_player_actor();
     if (!kc::SendLife(actor, {life, max_life, extra_life, break_life, uint16_t(player ? 0x291 : 0x10)})) return false;
-    return player || kc::SetDamage(actor, life, &max_life);
+    return player || kc::SetCounters(actor, life, &max_life);
 }
 
 bool kc_delete(void* actor, uint32_t reason) {
