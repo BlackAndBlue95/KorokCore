@@ -8,7 +8,7 @@ extern "C" {
 
 // GameData flags by kc_flag_hash(name). index is the array element, or -1 for a plain flag.
 // Everything returns false when the flag does not exist (or before the game has its flags).
-// A set shows in gets from the next frame, when the game commits its writes.
+// A set is queued: gets return the old value until the game commits its queued writes in its GameData calc.
 KC_API uint32_t kc_flag_hash(const char *name);
 
 KC_API bool kc_flag_get_bool(uint32_t hash, int index, bool *out);
