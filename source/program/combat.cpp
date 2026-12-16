@@ -288,6 +288,7 @@ bool kc_weak_point_life(void* actor, uint32_t index, int32_t* life, int32_t* res
     void* wp = actor ? kc_component(actor, kc::WeakPointUserRef) : nullptr;
     if (!wp || !life || !rest || index >= Field<uint32_t>(wp, kc::WeakPointCountOffset)) return false;
     char* list = Field<char*>(wp, kc::WeakPointListOffset);
+    if (!list) return false;
     LifeQuery q = {0, 0};
     kc_with_link(list + index * kc::WeakPointEntrySize, LifeOfLink, &q);
     *life = q.life;
