@@ -78,10 +78,10 @@ using kc::At;
 using kc::Field;
 namespace game = kc::game;
 
-bool kc_nav_move_to(void* actor, const float goal[3], float speed) {
+bool kc_nav_move_to(void* actor, const float goal[3], float speed, float turn) {
     void* agent = kc::Agent(actor);
     float pos[3];
-    if (!agent || !goal || !(speed >= 0.0f) || !kc_actor_pos(actor, pos)) return false;
+    if (!agent || !goal || !(speed >= 0.0f) || !(turn >= 0.0f) || !kc_actor_pos(actor, pos)) return false;
     if (!kc_body(actor)) return false;
     const bool started = kc::Started(agent);
     if (!started) kc::Post(agent, kc::StartBit, kc::StopBit);
@@ -104,6 +104,7 @@ bool kc_nav_move_to(void* actor, const float goal[3], float speed) {
     const float scale = speed / length;
     const float v[3] = {d[0] * scale, d[1] * scale, d[2] * scale};
     kc::SetVelocity(actor, v);
+    if (turn > 0.0f) kc_controller_turn_to(actor, target, turn);
     return false;
 }
 

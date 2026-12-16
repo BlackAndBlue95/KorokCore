@@ -8,9 +8,11 @@ extern "C" {
 
 // Navigation calls run on the actor's update thread. The path is the one the actor's nav agent holds.
 // Move to goal at speed (m/s), steering through the path. Each call sets the velocity of the character controller, which
-// keeps it until set again, or of the body for an actor without one. True once the path has ended. Returns false
-// without an agent or a body. Starts the actor's nav agent if it is stopped, as the game's move nodes do.
-KC_API bool kc_nav_move_to(void *actor, const float goal[3], float speed);
+// keeps it until set again, or of the body for an actor without one, and turns a character to face its way at turn
+// degrees a second (0 keeps its facing). The actor's animation is its own: play its walk with kc_as_play. True once the
+// path has ended. Returns false without an agent or a body. Starts the actor's nav agent if it is stopped, as the game's
+// move nodes do.
+KC_API bool kc_nav_move_to(void *actor, const float goal[3], float speed, float turn);
 // stop the actor's nav agent, drop its path and zero the velocity kc_nav_move_to set; the actor's AI starts the agent
 // again when it next moves
 KC_API void kc_nav_stop(void *actor);
