@@ -131,7 +131,7 @@ namespace {
         return table && filter < Field<uint32_t>(table, MaskCount);
     }
 
-    // run a built query; the game turns a NoHit query into a ground object ray first
+    // run a built query; the game moves a query on layer 17 (CustomReceiver) to the player layer first
     bool Cast(void* query, const float* from, const float* to, const Group* ignore, uint32_t filter, float radius) {
         using Fn = uint32_t (*)(const float*, const float*, void*, const Group*, uint32_t, float);
         return At<Fn>(game::Cast)(from, to, query, ignore, filter, radius) & 1;

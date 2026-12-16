@@ -77,7 +77,7 @@ KC_API bool kc_body_mask_set(void *actor, uint32_t mask);
 // set the body's collision mask to the table's mask for a layer index; false past the table
 KC_API bool kc_body_mask_index_set(void *actor, int32_t index);
 
-// Ray cast from `from` to `to` against layer (0..25); the game's own probes use KC_LAYER_GROUND_OBJECT. ignore is an
+// Ray cast from `from` to `to` against layer (0..25); the game's own probes cast on KC_LAYER_PLAYER. ignore is an
 // actor whose own collision the ray passes through, or NULL; an actor without collision counts as NULL. filter indexes
 // the game's filter list (the kc_layer_mask table): its probes pass 0x25 (HitOnlyGroundAndObjectWithoutSmallObject)
 // or 0x26 (HitOnlyGroundAndObjectAndWater). fraction (may be NULL) gets the hit distance along the ray, 0..1. False
