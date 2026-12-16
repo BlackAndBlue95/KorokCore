@@ -94,7 +94,7 @@ typedef enum {
 // spawn the game's actor for an element at pos and let it go once the game has made it; false for a bad element
 // or when none is free. Game thread.
 KC_API bool kc_chem_at(const float pos[3], kc_element element);
-// freeze an actor: kc_chem_at with KC_ELEMENT_ICE at its position
+// freeze an actor: kc_chem_at with KC_ELEMENT_ICE half a metre above its position
 KC_API bool kc_freeze(void *actor);
 
 // a locational light by name, with colour (r, g, b), intensity and the frames the change takes

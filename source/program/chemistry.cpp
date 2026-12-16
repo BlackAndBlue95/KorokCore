@@ -10,7 +10,7 @@ namespace {
     // the game's own actor for each kc_element
     const char* const ElementActor[] = {
         "Wizzrobe_WeatherFireBall",
-        "DragonIceBall",
+        "ExpandIceField",
         "DragonThunderBall",
         "Lizalfos_Water",
     };

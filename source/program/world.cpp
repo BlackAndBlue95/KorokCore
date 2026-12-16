@@ -355,7 +355,10 @@ bool kc_chem_strike(void* actor) {
 
 bool kc_freeze(void* actor) {
     float pos[3];
-    return kc_actor_pos(actor, pos) && kc_chem_at(pos, KC_ELEMENT_ICE);
+    if (!kc_actor_pos(actor, pos)) return false;
+    // the field's 1 m sphere, raised off the feet onto the body
+    pos[1] += 0.5f;
+    return kc_chem_at(pos, KC_ELEMENT_ICE);
 }
 
 bool kc_locational_light(const char* name, const float color[3], float intensity, int32_t frames) {
