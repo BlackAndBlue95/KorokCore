@@ -180,6 +180,10 @@ bool kc_world_to_ndc(const float pos[3], float aspect, float out[3]) {
     return true;
 }
 
+bool kc_world_to_screen(const float pos[3], float out[2]) {
+    return pos && out && At<bool (*)(float*, const float*, float*)>(game::UiWorldToScreen)(out, pos, nullptr);
+}
+
 bool kc_camera_set(const float eye[3], const float target[3], const float up[3], float fovy) {
     if (!eye || !target || !up || !(fovy > 0)) return false;
     memcpy(kc::pose.eye, eye, sizeof kc::pose.eye);

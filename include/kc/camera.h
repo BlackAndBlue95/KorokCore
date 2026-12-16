@@ -21,6 +21,11 @@ KC_API bool kc_in_view(const float pos[3], float radius);
 // aspect is the view's width over its height; false when pos is behind the camera
 KC_API bool kc_world_to_ndc(const float pos[3], float aspect, float out[3]);
 
+// the lock-on marker's projection of pos into layout units: out[0] and out[1] are x and y from the centre of the
+// 1920 by 1080 layout canvas (x right, y up, the units of a pane translate). Runs the game's projection, so it reads
+// the camera the layout draws with. false when pos is behind the camera
+KC_API bool kc_world_to_screen(const float pos[3], float out[2]);
+
 // hold the camera at eye, target, up and fovy in the camera manager, after its own view update and before the copy to
 // the render camera, every frame until kc_camera_release
 KC_API bool kc_camera_set(const float eye[3], const float target[3], const float up[3], float fovy);
