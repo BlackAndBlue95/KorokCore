@@ -159,6 +159,24 @@ KC_API void kc_node_bb_set_vec3(void *node, const char *name, const float value[
 KC_API bool kc_node_bb_get_pointer(void *node, const char *name, void **out);
 KC_API void kc_node_bb_set_pointer(void *node, const char *name, void *value);
 
+// the logic flags of an actor's map logic: the bool board that Logic nodes of type 1 read. Game thread.
+// get reads the board's current values, as the game's getter does. set queues the value as the game's LogicBoolSet
+// does (one entry per name; a later set of the same name replaces it), and the board applies its queue when a logic
+// node on it runs its active state, so get returns the old value until then. set is false when the actor has no
+// logic board, the board is not writable, or the name is not on it.
+KC_API bool kc_logic_flag_get(void *actor, const char *name, bool *out);
+KC_API bool kc_logic_flag_set(void *actor, const char *name, bool value);
+// the same for a BlackboardType: owner is the logic node for KC_BB_INSTANCE (its instance board, written directly,
+// not queued) and the actor for KC_BB_SHARED (the actor's logic board, queued as above). Other types return false.
+KC_API bool kc_logic_flag_get_typed(void *owner, int type, const char *name, bool *out);
+KC_API bool kc_logic_flag_set_typed(void *owner, int type, const char *name, bool value);
+
+// called at the start of an actor's update when the actor has a map logic graph (game thread). Fires once per
+// actor per frame even though two game sites run the graph; the stamp table holds 64 actors and evicts the oldest
+// frame.
+typedef void (*kc_logic_fn)(void *actor, void *user);
+KC_API int kc_on_logic_run(kc_plugin *p, kc_logic_fn fn, void *user);
+
 #ifdef __cplusplus
 }
 #endif

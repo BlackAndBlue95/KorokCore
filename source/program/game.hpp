@@ -415,4 +415,11 @@ namespace kc::game {
     constexpr uintptr_t BbF32Index = 0x1334668, BbF32Push = 0x1bc1834;
     constexpr uintptr_t BbStringIndex = 0x14c2b8c, BbStringPush = 0x1bc23f8;
     constexpr uintptr_t BbVec3Index = 0x106391c, BbVec3Push = 0x1bc3304;
+
+    // logic
+    constexpr uintptr_t LogicBoolValue = 0x1193760;     // (board, key) -> const bool* in the board's bool section, or NULL
+    constexpr uintptr_t LogicBoolIndex = 0x106ac08;     // (board, key, 1, 0) -> index of the key in the board's bool section, or -1
+    constexpr uintptr_t LogicBoolSet = 0x16a06bc;       // (board, key, const bool*): queues the write while the board is writable
+    constexpr uintptr_t LogicRunActor = 0x83ae08;       // actor logic update, x0 = actor
+    constexpr uintptr_t LogicRunActorUpdate = 0x9dc7a8; // actor update, x0 = actor
 }
