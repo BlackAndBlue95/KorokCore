@@ -11,7 +11,6 @@ namespace kc {
 namespace {
     constexpr size_t MaxFilters = 32;
     constexpr uint32_t NameBuffer = 256;
-    constexpr size_t NameSlots = 16;
 
     // the game's entries take up to ten argument words; each tagged entry forwards all of them
     using Entry = uint64_t (*)(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
@@ -52,9 +51,8 @@ namespace {
         const size_t n = std::strlen(*name);
         if (n >= NameBuffer) return CreateNext(mgr, kind, name, ctx, out, flag);
 
-        static constinit char ring[NameSlots][NameBuffer];
-        static constinit uint32_t cursor;
-        char* buf = ring[cursor++ % NameSlots];
+        // actors are created on several threads; the game only hashes the name (main+0xababd4)
+        char buf[NameBuffer];
         std::memcpy(buf, *name, n + 1);
         const kc_spawn_source source = CurrentSource();
         for (size_t i = 0; i < spawns.count; i++)
