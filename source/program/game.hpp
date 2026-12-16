@@ -356,6 +356,8 @@ namespace kc::game {
     // navigation
     constexpr uintptr_t PathComponent = 0xea10c8;        // (actor) -> the path component
     constexpr uintptr_t PathRequest = 0x1340090;         // (agent, const Vec3* goal); sets agent+0x1f8, +0x200 and pending +0x2b8
+    constexpr uintptr_t AgentPost = 0xe438f8;            // (agent, queue, set, clear) message bits: 0 start, 1 stop, 2 update
+    constexpr uintptr_t AgentQueues = 0x4721488;         // global: [+0x10] + 0x28 is the agents' message queue
     constexpr uintptr_t PathGoal = 0x1024428;            // (agent) -> Vec3 through x8; point 0, NaN x when none
     constexpr uintptr_t PathCount = 0x1024490;           // (path) -> int
     constexpr uintptr_t PathPoint = 0x1024498;           // (path, index, Vec3* out)

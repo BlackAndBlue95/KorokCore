@@ -21,6 +21,17 @@ namespace {
     // the agent's path object, whose point count the game reads at +0x28
     void* Path(void* agent) { return agent ? Field<void*>(agent, 8) : nullptr; }
 
+    // the path object only exists while the agent runs; the game's move nodes start it before a request
+    bool Started(void* agent) { return Path(agent) != nullptr; }
+
+    constexpr uint32_t StartBit = 1u << 0, StopBit = 1u << 1;
+
+    void Post(void* agent, uint32_t set, uint32_t clear) {
+        void* queues = Global(game::AgentQueues);
+        char* queue = queues ? Field<char*>(queues, 0x10) : nullptr;
+        if (queue) At<void (*)(void*, void*, uint32_t, uint32_t)>(game::AgentPost)(agent, queue + 0x28, set, clear);
+    }
+
     bool Terminated(void* agent) { return Field<uint32_t>(agent, FlagsOffset) & TerminatedBit; }
     bool Pending(void* agent) { return Field<uint8_t>(agent, PendingOffset) != 0; }
 
@@ -55,7 +66,9 @@ bool kc_nav_move_to(void* actor, const float goal[3], float speed) {
     float pos[3];
     if (!agent || !goal || !(speed >= 0.0f) || !kc_actor_pos(actor, pos)) return false;
     if (!kc_body(actor)) return false;
-    if (!kc::SameGoal(agent, goal)) At<void (*)(void*, const float*)>(game::PathRequest)(agent, goal);
+    const bool started = kc::Started(agent);
+    if (!started) kc::Post(agent, kc::StartBit, kc::StopBit);
+    if (!started || !kc::SameGoal(agent, goal)) At<void (*)(void*, const float*)>(game::PathRequest)(agent, goal);
     if (kc::Terminated(agent)) {
         const float zero[3] = {};
         kc::SetVelocity(actor, zero);
@@ -75,6 +88,11 @@ bool kc_nav_move_to(void* actor, const float goal[3], float speed) {
     const float v[3] = {d[0] * scale, d[1] * scale, d[2] * scale};
     kc::SetVelocity(actor, v);
     return false;
+}
+
+void kc_nav_stop(void* actor) {
+    void* agent = kc::Agent(actor);
+    if (agent && kc::Started(agent)) kc::Post(agent, kc::StopBit, kc::StartBit);
 }
 
 int32_t kc_nav_path_count(void* actor) {

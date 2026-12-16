@@ -8,8 +8,11 @@ extern "C" {
 
 // Navigation calls run on the actor's update thread. The path is the one the actor's nav agent holds.
 // Move to goal at speed (m/s), steering through the path. Each call sets the body's velocity. True once the path has
-// ended. Returns false without an agent or a body.
+// ended. Returns false without an agent or a body. Starts the actor's nav agent if it is stopped, as the game's move
+// nodes do.
 KC_API bool kc_nav_move_to(void *actor, const float goal[3], float speed);
+// stop the actor's nav agent and drop its path; the actor's AI starts it again when it next moves
+KC_API void kc_nav_stop(void *actor);
 // the number of points on the actor's path, 0 without one
 KC_API int32_t kc_nav_path_count(void *actor);
 // path point index, in world space; false past the path
