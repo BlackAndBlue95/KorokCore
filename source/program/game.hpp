@@ -590,4 +590,15 @@ namespace kc::game {
     constexpr uintptr_t MapRevealDepths = 0x1f0363c;    // (field mask) sets the depths bit at +0x3680
     constexpr uintptr_t MapRevealClear = 0x103de88;     // (field mask) clears the flag at +0x353c
     constexpr uintptr_t MapRevealRest = 0x103dea4;      // (field mask) the rest of the reveal-all step
+
+    // progress
+    constexpr uintptr_t LightrootOwner = 0x469d380;     // global: the object holding the CheckPoint list ref at +0x1f0
+    constexpr uintptr_t LightrootCount = 0xe5c320;      // () -> open count over the CheckPoint list, -1 when the data is missing
+    constexpr uintptr_t BymlChild = 0x75aa4c;           // (node ref, child ref*, name) -> bool, named child of a BYML node
+    constexpr uintptr_t BymlCount = 0x6feb2c;           // (node ref) -> element count
+    constexpr uintptr_t StructGetBoolRef = 0x92a3e4;    // (mgr, bool* out, ref, hash) -> bool; the adventure log's got read
+    constexpr uintptr_t StructGetBoolElem = 0x6fe6b4;   // (mgr, bool* out, ref, hash) -> bool; a bool member or an array element of it
+    constexpr uintptr_t StructGetEnumElem = 0xf4bf20;   // (mgr, u32* out, ref, hash) -> bool; the enum member's value hash
+    constexpr uintptr_t KorokCounts = 0x1af8760;        // (out hidden, out carried) -> bool
+    constexpr uintptr_t AdventureRefresh = 0x1a3fe90;   // (adventure list screen, index, mode 0) refresh after an unlock
 }

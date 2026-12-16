@@ -148,3 +148,4 @@ KC_API int kc_task(kc_fn fn, void *user);
 #include "kc/abilities.h"
 #include "kc/story.h"
 #include "kc/map.h"
+#include "kc/progress.h"
