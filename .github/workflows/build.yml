@@ -20,9 +20,8 @@ jobs:
       - name: Install Python
         run: command -v python3 || (apt-get update && apt-get install -y --no-install-recommends python3)
       # nothing in KorokCore uses compiler TLS, so it builds the same way as on a stock aarch64-none-elf GCC
-      # the elf is named after the folder, which is KorokCore on the runner
       - name: Build
-        run: make -j4 EXL_TP= TARGET=korokcore
+        run: make -j4 EXL_TP=
       - uses: actions/upload-artifact@v7
         with:
           name: korokcore

@@ -10,7 +10,8 @@ NPDM_JSON_PATH := $(MISC_PATH)/npdm-json
 include $(PWD)/config.mk
 
 # Define common variables.
-NAME := $(shell basename $(PWD))
+# Fixed, so the outputs keep their name whatever the checkout folder is called.
+NAME := korokcore
 OUT := $(PWD)/deploy
 SD_OUT := atmosphere/contents/$(PROGRAM_ID)/exefs
 
