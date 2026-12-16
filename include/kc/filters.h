@@ -51,7 +51,8 @@ KC_API uint64_t kc_placement_hash(void *entry);
 KC_API void kc_placement_set_name(void *entry, const char *name);
 KC_API void kc_placement_set_hash(void *entry, uint64_t hash);
 
-// the actor a placement created under its Banc hash, NULL if none, or it has been deleted
+// the actor a placement created under its Banc hash, NULL if none, or it has been deleted; game thread, and it walks
+// the live actors, so not for every frame
 KC_API void *kc_actor_find_hash(uint64_t hash);
 
 // The cooked dish as the pouch add (sub_1a5f684) reads it, at the game's offsets. The effects list is the game's

@@ -16,8 +16,8 @@ namespace {
     // the placement walk's frame: the entry's Hash at sp+0x148, the create's out slot at x29-0x30
     constexpr uintptr_t WalkHash = 0x148, WalkSlot = 0x30;
 
-    // a slot item's flags word; the alive bit is bit 4, and the actor is at +0x40
-    constexpr uintptr_t ItemFlags = 0x98, ItemActor = 0x40;
+    // a slot item is the instance record its actor keeps at +0x370; its flags word has the alive bit at bit 4
+    constexpr uintptr_t ItemFlags = 0x98, ActorRecord = 0x370;
     constexpr uint32_t Alive = 1u << 4;
 
     // a live placement: its hash (the game's walk key), its slot record and the record's index
@@ -119,6 +119,21 @@ namespace {
         for (SlotRef& s : bySlot) s = SlotRef{0, 0};
     }
 
+    struct Owner {
+        void* record;
+        void* actor;
+    };
+
+    // the record holds no pointer to its actor, so the live actors are searched for the one that keeps it
+    void* ActorOf(void* item) {
+        Owner o = {item, nullptr};
+        kc_actor_each([](void* actor, void* user) {
+            Owner& o = *static_cast<Owner*>(user);
+            if (!o.actor && Field<void*>(actor, ActorRecord) == o.record) o.actor = actor;
+        }, &o);
+        return o.actor;
+    }
+
     void* FindPlaced(uint64_t hash) {
         for (size_t i = Bucket(hash), n = 0; n < Buckets; n++, i = (i + 1) & (Buckets - 1)) {
             Placed& e = table[i];
@@ -126,7 +141,7 @@ namespace {
             if (!item) return nullptr;
             if (item == Dropped || e.hash != hash) continue;
             const uint32_t flags = __atomic_load_n(&Field<uint32_t>(item, ItemFlags), __ATOMIC_ACQUIRE);
-            return flags & Alive ? Field<void*>(item, ItemActor) : nullptr;
+            return flags & Alive ? ActorOf(item) : nullptr;
         }
         return nullptr;
     }
