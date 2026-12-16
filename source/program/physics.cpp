@@ -9,6 +9,8 @@ namespace {
     constexpr size_t QuerySize = 0x12d0;
     constexpr float RayDistance = 0.1f;
     constexpr uint16_t RayFlag = 0x20;
+    // filter 0 of the game's filter list, HitAll
+    constexpr uint32_t HitAll = 0;
     constexpr uint32_t HitEntryFlag = 1;
     constexpr uint32_t HitListOffset = 0x28;
     constexpr uint32_t HitEntryStride = 0x10;
@@ -83,6 +85,37 @@ namespace {
 
     void Build(void* query, int32_t layer, int32_t sub, float distance) {
         At<void (*)(void*, uintptr_t, uint32_t, uint32_t, uint32_t, uintptr_t, float)>(game::QueryBuild)(query, 0, layer, sub, 1, 0, distance);
+    }
+
+    // what a cast skips: an actor's collision group and its flag; the game returns it through x8
+    struct Group {
+        uint32_t id;
+        uint8_t flag;
+        uint8_t pad[19];
+    };
+    static_assert(sizeof(Group) == 0x18);
+
+    // the game's getter follows actor+0x228 +0x50 +0x20 +0x10 +8 +0x18 without checking any of them
+    bool GroupOf(void* actor, Group* out) {
+        static constexpr uintptr_t chain[] = {0x228, 0x50, 0x20, 0x10, 0x8, 0x18};
+        void* p = actor;
+        for (uintptr_t off : chain)
+            p = p ? Field<void*>(p, off) : nullptr;
+        if (!p) return false;
+        *out = At<Group (*)(void*)>(game::CollisionGroup)(actor);
+        return true;
+    }
+
+    // the game indexes the mask table with the filter without a bounds check
+    bool FilterValid(uint32_t filter) {
+        void* table = LayerTable();
+        return table && filter < Field<uint32_t>(table, MaskCount);
+    }
+
+    // run a built query; the game turns a NoHit query into a ground object ray first
+    bool Cast(void* query, const float* from, const float* to, const Group* ignore, uint32_t filter, float radius) {
+        using Fn = uint32_t (*)(const float*, const float*, void*, const Group*, uint32_t, float);
+        return At<Fn>(game::Cast)(from, to, query, ignore, filter, radius) & 1;
     }
 
     // hit records the game writes: entry {record*, flag}; a record starts with its point
@@ -266,14 +299,18 @@ bool kc_body_mask_index_set(void* actor, int32_t index) {
     return true;
 }
 
-bool kc_raycast(const float from[3], const float to[3], int32_t layer, const uint32_t ignore[2], uint32_t filter, float* fraction) {
-    if (!from || !to || layer < 0 || layer >= KC_LAYER_COUNT) return false;
-    static constexpr uint32_t none[2] = {};
+bool kc_raycast(const float from[3], const float to[3], int32_t layer, void* ignore, uint32_t filter, float* fraction) {
+    return kc_sweep(from, to, kc::RayDistance, layer, ignore, filter, fraction);
+}
+
+bool kc_sweep(const float from[3], const float to[3], float radius, int32_t layer, void* ignore, uint32_t filter, float* fraction) {
+    if (!from || !to || layer < 0 || layer >= KC_LAYER_COUNT || !kc::FilterValid(filter)) return false;
+    kc::Group group;
+    const bool skip = ignore && kc::GroupOf(ignore, &group);
     kc::Query query;
-    kc::Build(query.get(), layer, 0, kc::RayDistance);
+    kc::Build(query.get(), layer, 0, radius);
     Field<uint16_t>(query.get(), kc::QueryFlags) |= kc::RayFlag;
-    const bool hit = (At<uint32_t (*)(void*, const float*, const float*, const uint32_t*, uint32_t)>(game::QueryRayCast)(
-                          query.get(), from, to, ignore ? ignore : none, filter) & 1) != 0;
+    const bool hit = kc::Cast(query.get(), from, to, skip ? &group : nullptr, filter, radius);
     if (hit && fraction) *fraction = Field<float>(query.get(), kc::QueryFraction);
     At<void (*)(void*)>(game::QueryFree)(query.get());
     return hit;
@@ -281,28 +318,22 @@ bool kc_raycast(const float from[3], const float to[3], int32_t layer, const uin
 
 bool kc_shape_cast_custom(const float from[3], const float to[3], const void* shape, float radius, int32_t layer, int32_t sub_layer, float hit[3]) {
     if (!from || !to || !shape || !hit || layer < 0 || layer >= KC_LAYER_COUNT || sub_layer < 0 || sub_layer >= KC_LAYER_COUNT) return false;
-    static constexpr uint32_t none[2] = {};
     kc::Query query;
     // the game passes the radius's bits in an integer register
     uint32_t bits;
     memcpy(&bits, &radius, sizeof(bits));
     At<void (*)(void*, const void*, uint32_t, int32_t, int32_t, uint32_t, uint32_t)>(game::ShapeInit)(
         query.get(), shape, bits, layer, sub_layer, 0, 0);
-    const bool cast = (At<uint32_t (*)(void*, const float*, const float*, const uint32_t*, uint32_t)>(game::QueryRayCast)(
-                           query.get(), from, to, none, 0) & 1) != 0;
-    const bool found = cast && kc::FirstHit(query.get(), hit);
+    const bool found = kc::Cast(query.get(), from, to, nullptr, kc::HitAll, radius) && kc::FirstHit(query.get(), hit);
     At<void (*)(void*)>(game::QueryFree)(query.get());
     return found;
 }
 
 bool kc_shape_cast(const float from[3], const float to[3], float radius, int32_t layer, int32_t sub_layer, float hit[3]) {
     if (!from || !to || !hit || layer < 0 || layer >= KC_LAYER_COUNT || sub_layer < 0 || sub_layer >= KC_LAYER_COUNT) return false;
-    static constexpr uint32_t none[2] = {};
     kc::Query query;
     kc::Build(query.get(), layer, sub_layer, radius);
-    const bool cast = (At<uint32_t (*)(void*, const float*, const float*, const uint32_t*, uint32_t)>(game::QueryRayCast)(
-                           query.get(), from, to, none, 0) & 1) != 0;
-    const bool found = cast && kc::FirstHit(query.get(), hit);
+    const bool found = kc::Cast(query.get(), from, to, nullptr, kc::HitAll, radius) && kc::FirstHit(query.get(), hit);
     At<void (*)(void*)>(game::QueryFree)(query.get());
     return found;
 }

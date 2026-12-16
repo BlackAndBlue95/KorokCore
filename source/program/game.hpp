@@ -288,7 +288,8 @@ namespace kc::game {
     constexpr uintptr_t PhysicsObject = 0x683504;        // (actor) -> the physics object at actor+0x228 +0x288
     constexpr uintptr_t GravityScaleSet = 0x15fc838;     // (controller wrapper, float scale)
     constexpr uintptr_t QueryBuild = 0xa77cc4;           // (query, int, layer, sub layer, flag, x5, float distance)
-    constexpr uintptr_t QueryRayCast = 0x85ef78;         // (query, from, to, uint32 ignore[2], filter) -> bool
+    constexpr uintptr_t Cast = 0x85c300;                 // (from, to, query or NULL, const group*, filter index, float radius) -> bool
+    constexpr uintptr_t CollisionGroup = 0x161e990;      // (actor) -> {u32 group, u8 flag} through x8
     constexpr uintptr_t QueryFree = 0xa779c0;            // (query)
     constexpr uintptr_t ShapeInit = 0xf53900;            // (query, shape*, float radius bits, layer, sub, u32, u32 flag) builds a custom-shape query
     constexpr uintptr_t WaterOf = 0xe3d7fc;              // (controller wrapper) -> [wrapper+8]+0x30, the water object

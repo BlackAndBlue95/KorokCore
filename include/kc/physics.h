@@ -70,12 +70,17 @@ KC_API bool kc_body_mask_set(void *actor, uint32_t mask);
 // set the body's collision mask to the table's mask for a layer index; false past the table
 KC_API bool kc_body_mask_index_set(void *actor, int32_t index);
 
-// Ray cast from `from` to `to` against layer (0..25); the game's own raycast uses layer 3. ignore is two actor ids,
-// or NULL for none; filter is the game's filter word. fraction (may be NULL) gets the hit distance along the ray,
-// 0..1. False without a hit.
-KC_API bool kc_raycast(const float from[3], const float to[3], int32_t layer, const uint32_t ignore[2], uint32_t filter, float *fraction);
-// Sphere cast of radius from `from` to `to` against layer and sub layer (0..25). hit gets the first hit point.
-// False without a hit.
+// Ray cast from `from` to `to` against layer (0..25); the game's own probes use KC_LAYER_GROUND_OBJECT. ignore is an
+// actor whose own collision the ray passes through, or NULL; an actor without collision counts as NULL. filter indexes
+// the game's filter list (the kc_layer_mask table): its probes pass 0x25 (HitOnlyGroundAndObjectWithoutSmallObject)
+// or 0x26 (HitOnlyGroundAndObjectAndWater). fraction (may be NULL) gets the hit distance along the ray, 0..1. False
+// without a hit or with a filter past the table.
+KC_API bool kc_raycast(const float from[3], const float to[3], int32_t layer, void *ignore, uint32_t filter, float *fraction);
+// kc_raycast with the query's radius given; kc_raycast uses 0.1. The game raises it to its own minimum and caps it at
+// 2000.
+KC_API bool kc_sweep(const float from[3], const float to[3], float radius, int32_t layer, void *ignore, uint32_t filter, float *fraction);
+// Sphere cast of radius from `from` to `to` against layer and sub layer (0..25), with the game's HitAll filter. hit
+// gets the first hit point. False without a hit.
 KC_API bool kc_shape_cast(const float from[3], const float to[3], float radius, int32_t layer, int32_t sub_layer, float hit[3]);
 // Shape cast with a game shape object (the game's own shape pointer, not a sphere). Same results as kc_shape_cast. The
 // query's record flag (+0x5c) stays clear: only the game's own sweep node sets it, and it does not run through this
