@@ -1,5 +1,6 @@
 #include <atomic>
 #include <cmath>
+#include <cstddef>
 #include <cstdio>
 #include <cstring>
 
@@ -95,6 +96,20 @@ namespace {
     constexpr uintptr_t PaneMaterial = 0x58;      // vtable (pane, index) -> its material
     constexpr uintptr_t MaterialTexMaps = 0x18, TexMapTexture = 0x8;
     constexpr size_t HandleSize = 0x28;
+    constexpr uintptr_t UiTextureOwner = 0xb08;    // the UI manager's: what its texture loads pass in their args
+
+    // resource load args as the game's UI fills them for its textures
+    struct LoadArgs {
+        const void* vtable;
+        uint8_t head[8];
+        const char* label;
+        uint8_t options[24];
+        void* owner;
+        uint8_t rest[40];
+        const char* name;         // "" for the name asked for
+        uint64_t tail;
+    };
+    static_assert(offsetof(LoadArgs, owner) == 0x30 && offsetof(LoadArgs, name) == 0x60 && sizeof(LoadArgs) == 0x70);
     constexpr uint8_t PaneVisible = 0x1, PaneMoved = 0x10;
 
     enum Kind : uint8_t { Toggle, Choice, Slider, Action };
@@ -386,8 +401,16 @@ namespace {
                 v.logo = LogoMissing;
                 return;
             }
+            const LoadArgs args = {
+                .vtable = At<const void*>(game::LoadArgsVtable),
+                .head = {1, 1, 1},
+                .label = ButtonText,
+                .options = {0, 1, 1, 1, 0, 1, 1, 1, 1},
+                .owner = Field<void*>(Global(game::UiMgr), UiTextureOwner),
+                .name = static_cast<const char*>(Global(game::EmptyString)),
+            };
             const char* name = LogoFile;
-            At<bool (*)(void*, const char**, const void*, uint32_t*)>(game::ResourceLoad)(h, &name, nullptr, nullptr);
+            At<bool (*)(void*, const char**, const void*, uint32_t*)>(game::ResourceLoad)(h, &name, &args, nullptr);
             v.logo = LogoLoading;
             return;
         }
@@ -400,6 +423,12 @@ namespace {
         if (!At<bool (*)(void*)>(game::ResourceLoaded)(h) || !At<bool (*)(void*, void*)>(game::ResourceReady)(h, nullptr)) return;
         void* resource = At<void* (*)(void*)>(game::ResourceOf)(h);
         if (!resource) return;
+        resource = At<void* (*)(void*)>(game::AsTexture)(resource);
+        if (!resource) {
+            v.logo = LogoMissing;
+            kc_log("korokcore: the logo is not a texture");
+            return;
+        }
         // the button's picture is a copy of the amiibo one and must not share its texture slots
         void* picture = Picture(v.button);
         void* maps = TexMaps(picture);

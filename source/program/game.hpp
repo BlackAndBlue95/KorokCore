@@ -205,12 +205,14 @@ namespace kc::game {
     constexpr uintptr_t ContentSize = 0x2a2735c;        // vt+0xb8 (device, u32* size, FileObj*) -> bool
     // a resource handle is 0x28 bytes its owner keeps, zeroed while empty. A file with no size table entry is sized
     // from the file itself
-    constexpr uintptr_t ResourceLoad = 0x7b6f38;        // (handle, const char** name, load args or NULL, u32* status or NULL) -> bool
+    constexpr uintptr_t ResourceLoad = 0x7b6f38;        // (handle, const char** name, load args, u32* status or NULL) -> bool
+    constexpr uintptr_t LoadArgsVtable = 0x42dced0;     // load args start with it; with no args a .bntx is not a texture
     constexpr uintptr_t ResourceUnload = 0x76fd90;      // (handle): lets go of the resource and empties the handle
     constexpr uintptr_t ResourceFailed = 0xb1c1e8;      // (handle) -> bool
     constexpr uintptr_t ResourceLoaded = 0x10a0668;     // (handle) -> bool
     constexpr uintptr_t ResourceReady = 0x9905c0;       // (handle, 0) -> bool: set up for use; the UI asks once a frame until it is
     constexpr uintptr_t ResourceOf = 0xb51804;          // (handle) -> the resource, or NULL
+    constexpr uintptr_t AsTexture = 0xb518a0;           // (resource) -> the resource if it is a texture, else NULL
     constexpr uintptr_t TextureInfoOf = 0xb517e0;       // (texture resource) -> its nn::ui2d TextureInfo
 
     // filters
