@@ -36,8 +36,8 @@ namespace {
         return true;
     }
 
-    // an enemy's Life keeps its life in its own counter, set to its max less any damage when it starts; the message
-    // changes none of them, so the counters are set here
+    // an enemy's Life keeps its life in its own counter; the message waits for the Life update, which an actor
+    // that sleeps never runs, so the counters are set here too
     constexpr uintptr_t LifeValue = 0x1830, LifeMax = 0x1838, LifeDamage = 0x1848, CounterValue = 8;
 
     bool SetCounters(void* actor, int32_t life, const int32_t* max_life) {
@@ -202,16 +202,16 @@ bool kc_life_get(void* actor, int32_t* out) {
     return true;
 }
 
-// the player's set-life node sends flags 0x281, an enemy's AI node 0
+// bit 0 of the flags sets the life, 0x10 the max; the player's set-life node sends 0x281
 bool kc_life_set(void* actor, int32_t life, int32_t extra_life, int32_t break_life) {
     const bool player = actor == kc_player_actor();
-    if (!kc::SendLife(actor, {life, 0, extra_life, break_life, uint16_t(player ? 0x281 : 0)})) return false;
+    if (!kc::SendLife(actor, {life, 0, extra_life, break_life, uint16_t(player ? 0x281 : 0x1)})) return false;
     return player || kc::SetCounters(actor, life, nullptr);
 }
 
 bool kc_life_set_max(void* actor, int32_t life, int32_t max_life, int32_t extra_life, int32_t break_life) {
     const bool player = actor == kc_player_actor();
-    if (!kc::SendLife(actor, {life, max_life, extra_life, break_life, uint16_t(player ? 0x291 : 0x10)})) return false;
+    if (!kc::SendLife(actor, {life, max_life, extra_life, break_life, uint16_t(player ? 0x291 : 0x11)})) return false;
     return player || kc::SetCounters(actor, life, &max_life);
 }
 
