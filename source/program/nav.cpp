@@ -41,7 +41,12 @@ namespace {
                memcmp(static_cast<char*>(agent) + GoalZOffset, goal + 2, sizeof(float)) == 0;
     }
 
-    void SetVelocity(void* actor, const float v[3]) { kc_body_velocity_set(actor, v); }
+    // a character moves at its controller's velocity, as ExecuteCctSetVelocityToMove sets it; anything else by its body
+    void SetVelocity(void* actor, const float v[3]) {
+        void* c = At<void* (*)(void*)>(game::CctController)(actor);
+        if (c && Field<void*>(c, 8)) At<void (*)(void*, const float*)>(game::CctSetVelocity)(c, v);
+        else kc_body_velocity_set(actor, v);
+    }
 
     // the game returns the goal through x8; the padding keeps it past 16 bytes so the compiler does the same
     struct Point {
@@ -92,7 +97,10 @@ bool kc_nav_move_to(void* actor, const float goal[3], float speed) {
 
 void kc_nav_stop(void* actor) {
     void* agent = kc::Agent(actor);
-    if (agent && kc::Started(agent)) kc::Post(agent, kc::StopBit, kc::StartBit);
+    if (!agent || !kc::Started(agent)) return;
+    kc::Post(agent, kc::StopBit, kc::StartBit);
+    const float zero[3] = {};
+    kc::SetVelocity(actor, zero);
 }
 
 int32_t kc_nav_path_count(void* actor) {

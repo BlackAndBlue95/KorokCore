@@ -326,6 +326,7 @@ namespace kc::game {
     constexpr uintptr_t BodySetMatrix = 0x748c30;        // (body, const float m[12]) under the body lock; NaN refused
     constexpr uintptr_t BodySetVelocity = 0xacc874;      // (body, const float vel[3]); a NaN vel is refused
     constexpr uintptr_t BodySetAngularVelocity = 0xacc65c;   // (body, const float vel[3])
+    constexpr uintptr_t CctSetVelocity = 0x160bba4;      // (controller wrapper, const Vec3*) the move velocity it keeps until set again
     constexpr uintptr_t ControllerVelocity = 0x1321ad4;  // (controller wrapper, Vec3* out)
     constexpr uintptr_t EntityImpulse = 0x1c7aae8;       // (entity, const float impulse[3])
     constexpr uintptr_t EntityMass = 0x2320df0;          // (mass holder: [entity+0x10]+8) -> float
