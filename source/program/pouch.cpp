@@ -14,17 +14,22 @@ namespace {
         return *At<void**>(game::Pouch);
     }
 
+    constexpr uint32_t PouchLists = 12;
+
     struct Lookup {
         const char* name;
         int32_t index;
     };
 
-    int32_t IndexOf(uint32_t category, const char* name) {
+    // the item's category from the info table is not the number of its pouch list, so every list is searched
+    int32_t IndexOf(const char* name) {
         Lookup l = {name, -1};
-        kc_pouch_each(category, [](const char* n, int32_t i, int32_t, int32_t, bool, void* user) {
-            Lookup& l = *static_cast<Lookup*>(user);
-            if (l.index < 0 && !strcmp(n, l.name)) l.index = i;
-        }, &l);
+        for (uint32_t c = 0; c < PouchLists && l.index < 0; ++c) {
+            kc_pouch_each(c, [](const char* n, int32_t i, int32_t, int32_t, bool, void* user) {
+                Lookup& l = *static_cast<Lookup*>(user);
+                if (l.index < 0 && !strcmp(n, l.name)) l.index = i;
+            }, &l);
+        }
         return l.index;
     }
 
@@ -38,7 +43,7 @@ namespace {
         At<AddFn>(game::PouchAdd)(pouch, &name, At<Name>(game::EmptyName), category, count, 1, reason, false, effectType,
                                    effectValue, -1, -1, -1, -1, &index, true);
         // the game gives the index only when the item takes a new element; one that stacks is looked up
-        if (index < 0 && kc_pouch_count(name) > before) index = IndexOf(static_cast<uint32_t>(category), name);
+        if (index < 0 && kc_pouch_count(name) > before) index = IndexOf(name);
         return index;
     }
 }
