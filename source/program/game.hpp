@@ -571,4 +571,14 @@ namespace kc::game {
     constexpr uintptr_t SceneName = 0x1435a40;          // (sead string) -> bool
     constexpr uintptr_t ShrineNameQuery = 0x1f96e90;    // (node: +0x20 sead string, +0x28 capacity) writes the small dungeon name
     constexpr uintptr_t BancSwitch = 0x116b864;         // the banc change entry
+
+    // save calls
+    constexpr uintptr_t SaveMgr = 0x46cbcf8;            // global: the save manager
+    constexpr uintptr_t SaveSlot = 0x173028c;           // (save mgr) -> latest slot, -1 none
+    constexpr uintptr_t SaveTo = 0x172f358;             // (save mgr, slot)
+    constexpr uintptr_t LoadSlot = 0x1730454;           // (save mgr, load type, index)
+    constexpr uintptr_t SystemAt = 0x1139bc0;           // (system scene, index) -> system object
+    constexpr uintptr_t AutoSaveSystem = 0xa;           // the AutoSaveMgr's system index
+    constexpr uintptr_t AutoSave = 0x103e84c;           // (AutoSaveMgr, kind)
+    constexpr uintptr_t GameDataResetPending = 0xcb8;   // GameDataMgr field: reset type bits
 }

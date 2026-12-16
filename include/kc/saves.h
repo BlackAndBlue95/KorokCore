@@ -26,6 +26,19 @@ typedef void (*kc_save_read_fn)(const void *data, uint32_t size, void *user);
 // one section per plugin, keyed by its name
 KC_API int kc_save_section(kc_plugin *p, kc_save_write_fn write, kc_save_read_fn read, void *user);
 
+// Saving and loading now, through the game's own save manager. Game thread.
+// the latest save slot index, -1 when there is none
+KC_API int32_t kc_save_slot(void);
+// save to slot
+KC_API void kc_save_to(int32_t slot);
+// load slot
+KC_API void kc_load_slot(int32_t slot);
+// an autosave of the game's kind
+KC_API void kc_autosave(uint32_t kind);
+// reset the GameData tables of reset type n (0..31): sets the type's pending reset bit, as the game's
+// SeqExecuteResetGameData does; false when n is out of range or there is no GameData
+KC_API bool kc_gamedata_reset(uint32_t n);
+
 #ifdef __cplusplus
 }
 #endif

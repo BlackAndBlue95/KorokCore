@@ -13,6 +13,7 @@ namespace {
     constexpr uint32_t Header = 12;
     constexpr const char* FileName = "korokcore.sav";
     constexpr const char* TemporaryName = "TemporaryKorokCore.sav";
+    constexpr uint32_t ResetTypes = 32;   // GameData reset types, one bit each
     constexpr uint32_t Read = 0x72656164;   // 'read'
 
     // SaveDataMgr's file device, and what its thread hands it
@@ -225,4 +226,30 @@ int kc_save_section(kc_plugin* p, kc_save_write_fn write, kc_save_read_fn read, 
     if (r != KC_OK) return r;
     kc::sections[kc::sectionCount++] = {p, write, read, user};
     return KC_OK;
+}
+
+bool kc_gamedata_reset(uint32_t n) {
+    void* mgr = kc::Global(kc::game::GameDataMgr);
+    if (!mgr || n >= kc::ResetTypes) return false;
+    kc::Field<uint32_t>(mgr, kc::game::GameDataResetPending) |= 1u << n;
+    return true;
+}
+
+int32_t kc_save_slot(void) {
+    void* mgr = kc::Global(kc::game::SaveMgr);
+    return mgr ? kc::At<int32_t (*)(void*)>(kc::game::SaveSlot)(mgr) : -1;
+}
+
+void kc_save_to(int32_t slot) {
+    if (void* mgr = kc::Global(kc::game::SaveMgr)) kc::At<void (*)(void*, int32_t)>(kc::game::SaveTo)(mgr, slot);
+}
+
+void kc_load_slot(int32_t slot) {
+    if (void* mgr = kc::Global(kc::game::SaveMgr)) kc::At<void (*)(void*, uint32_t, int32_t)>(kc::game::LoadSlot)(mgr, 0, slot);
+}
+
+void kc_autosave(uint32_t kind) {
+    void* scene = kc::Global(kc::game::SystemScene);
+    void* saves = scene ? kc::At<void* (*)(void*, uint32_t)>(kc::game::SystemAt)(scene, kc::game::AutoSaveSystem) : nullptr;
+    if (saves) kc::At<void (*)(void*, uint32_t)>(kc::game::AutoSave)(saves, kind);
 }
