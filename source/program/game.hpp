@@ -245,7 +245,7 @@ namespace kc::game {
     constexpr uintptr_t FxPools = 0x462f290, FxSizes = 0x462f298;   // GOT: per handle type, the instance array and the instance size
 
     // sound
-    constexpr uintptr_t AudioObject = 0x463a000;       // GOT: holds the address of the audio object variable (0x47198c8)
+    constexpr uintptr_t AudioObject = 0x463a368;       // GOT: holds the address of the audio object variable (0x47198c8)
     constexpr uintptr_t AudioVolume = 0xf300ec;        // (audio, float 0..128, int bus 0..2)
     constexpr uintptr_t BgmOwnerFn = 0x1c950dc;        // () -> the BGM owner; its +0x38 is the BGM module
     constexpr uintptr_t BgmStart = 0x1c95104;          // (BGM module, const char** name, sret handle)
