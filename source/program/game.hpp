@@ -87,4 +87,27 @@ namespace kc::game {
     constexpr uintptr_t BindIn[] = {0x7a6c48, 0x788b1c, 0x7e1170, 0x789514, 0x808218};   // (node, &name, slot, 1, 0)
     constexpr uintptr_t BindOut[] = {0x752134, 0x7c63d8, 0x7c6130, 0x7c6670, 0x78aef8};  // (node, &name, slot, 1)
     constexpr uintptr_t OutBool = 0xdfeb08, OutInt = 0xfd0ec4, OutFloat = 0x110b6d0, OutString = 0x116b6d4, OutVec3 = 0xea1284;
+
+    // combat
+    constexpr uintptr_t ShotInit = 0x133e520;           // (shot request, type, offset[3], key[12])
+    constexpr uintptr_t ShotSend = 0x133e5c4;           // (shooter comp, shot request) -> bool
+    constexpr uintptr_t AttackSensor = 0x6b6834;        // (sensor comp, attack request)
+    constexpr uintptr_t ShotLaunch = 0x16490d0;         // (shooter comp, launch record, shot request, pos, flag, dir)
+    constexpr uintptr_t BowRelease = 0x6abcfc;          // (player, const float* speed)
+    constexpr uintptr_t HitAttack = 0x838418;           // (victim, attack info)
+    constexpr uintptr_t HitStop = 0x1621854;            // (stop mgr, reason) -> bool
+    constexpr uintptr_t HitStopMgr = 0x4725ba8;         // holds the stop manager pointer
+    constexpr uintptr_t JustAvoidActor = 0xbc7610;      // (node ctx) -> actor
+    constexpr uintptr_t JustAvoidRead = 0x1d67300;      // (node ctx), the perfect dodge read
+    constexpr uintptr_t JustAvoidRecord = 0x6a1bb0;     // (balance client) -> record or null
+    constexpr uintptr_t JustAvoidAttacker = 0x848f8c;   // (record) -> attacker link
+    constexpr uintptr_t JustAvoidDispatch = 0x6ab564;   // (balance module, message {client, type})
+    constexpr uintptr_t JustAvoidModule = 0x46af328;    // holds the balance module pointer
+    constexpr uintptr_t TargetSet = 0xed8330;           // (target comp, slot)
+    constexpr uintptr_t TargetClear = 0x160eedc;        // (target comp)
+    constexpr uintptr_t TargetAssign = 0xb279c0;        // (target info entry, target)
+    constexpr uintptr_t LifeRead = 0x133b3bc;           // (&life comp slot) -> s32, the current life
+    constexpr uintptr_t LifeRest = 0x156c2e0;           // (&life comp slot) -> s32, life left after the record offset
+    constexpr uintptr_t AiRedirectArgA = 0xd3d9e0;      // () -> static object, the argument of the first battle redirect
+    constexpr uintptr_t AiRedirectArgB = 0xdd59c0;      // () -> static object, the argument of the second battle redirect
 }
