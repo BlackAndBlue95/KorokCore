@@ -106,7 +106,6 @@ namespace kc {
     bool SetHeldLife(const char* name, int32_t value);
     void TickWorldFlags();
     int OnScene(kc_scene_fn fn, void* user);
-    void StartPlacement();
     void StartVersion();
     bool BuildOk();
     void AppendLog(const char* text, size_t size);

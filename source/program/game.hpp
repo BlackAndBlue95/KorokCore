@@ -218,7 +218,6 @@ namespace kc::game {
     constexpr uintptr_t ActorSlotCreate = 0xabab98;     // (mgr, kind, const char** name, ctx, u32* out, flag) -> slot item or 0
     constexpr uintptr_t PlacementWalk = 0xb85d98;       // the Banc placement walk, calls PlacementEntry per Actors entry
     constexpr uintptr_t PlacementEntry = 0xb8a134;      // (entry out, BYML node) -> placement entry filled in
-    constexpr uintptr_t PlacementCreated = 0xb87998;    // after the create call in the placement walk; x0 = slot item, sp+0x148 = Hash
     constexpr uintptr_t DropCreate = 0x16b3af0;         // (x0..x4) drop item creation; x1 is the dropping actor
     constexpr uintptr_t EquipmentUserCreate = 0x12a8b44;  // equipment user creation (EquipmentUser_*)
     constexpr uintptr_t AttachmentCreate = 0x12b13dc;   // attachment creation (Attachment_*)
