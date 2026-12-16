@@ -109,6 +109,22 @@ uint32_t kc_weapon_type(void* actor, uint32_t slot) {
     return q.type;
 }
 
+namespace kc {
+bool SetHeldLife(const char* name, int32_t value) {
+    void* player = kc_player_actor();
+    bool set = false;
+    for (uint32_t s = 0; player && s <= LastHeldSlot; ++s) {
+        void* held = kc_equipped(player, s);
+        void* life = held ? kc_component(held, LifeRef) : nullptr;
+        void* record = life ? Field<void*>(life, LifeRecord) : nullptr;
+        if (!record || strcmp(kc_actor_name(held), name)) continue;
+        Field<int32_t>(record, LifeValue) = value;
+        set = true;
+    }
+    return set;
+}
+}
+
 void* kc_equipped(void* actor, uint32_t slot) {
     void* equip = kc_component(actor, kc::EquipUserRef);
     if (!equip || slot > kc::LastHeldSlot) return nullptr;

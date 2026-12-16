@@ -154,6 +154,12 @@ bool kc_durability_set(uint32_t category, int32_t index, int32_t value) {
     kc::GameRef elem = {};
     if (!kc::Element(gmd, &elem, list, static_cast<uint32_t>(index))) return false;
     At<void (*)(void*, uint32_t, kc::GameRef*, uint32_t)>(kc::game::StructSetInt)(gmd, static_cast<uint32_t>(value), &elem, kc::LifeHash);
+    // the selected element mirrors the weapon in hand, which writes its own life back every frame
+    int32_t selected = -1;
+    const char* name = nullptr;
+    if (kc::GetS32(gmd, &selected, static_cast<kc::GameRef*>(list), kc::EquipIndexHash) && selected == index &&
+        At<bool (*)(void*, const char**, kc::GameRef*, uint32_t)>(kc::game::StructGetStringElem)(gmd, &name, &elem, kc::NameHash) && name)
+        kc::SetHeldLife(name, value);
     return true;
 }
 

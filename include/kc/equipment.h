@@ -28,8 +28,8 @@ typedef struct {
 KC_API bool kc_drop_equipment(void *actor, uint32_t slot, const kc_drop_params *params);
 // the durability of the actor's weapon life; false if it has none
 KC_API bool kc_durability(void *actor, int32_t *out);
-// set a pouch element's durability (its Life), by category and pouch index; game thread; false if the element is not
-// there
+// set a pouch element's durability (its Life), by category and pouch index, and the life of the weapon in hand when the
+// element is its category's selected one; game thread; false if the element is not there
 KC_API bool kc_durability_set(uint32_t category, int32_t index, int32_t value);
 // each durability write; value is the new durability
 KC_API int kc_on_durability(kc_plugin *p, kc_durability_fn fn, void *user);
