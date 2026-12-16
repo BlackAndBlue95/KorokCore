@@ -33,6 +33,18 @@ namespace {
     }
 
     bool Terminated(void* agent) { return Field<uint32_t>(agent, FlagsOffset) & TerminatedBit; }
+
+    // within the distance the agent counts as reached, as ExecutePathfindingSetGoalReachedDistance passes it on (its own
+    // setting, else the agent's default); the game's follower only ends a path it steers itself
+    constexpr uint32_t ReachedSet = 0x158, ReachedDefault = 0x2bc;
+    bool AtGoal(void* agent, const float pos[3]) {
+        const float set = Field<float>(agent, ReachedSet);
+        const float reach = set > 0.0f ? set : Field<float>(agent, ReachedDefault);
+        const float dx = Field<float>(agent, GoalOffset) - pos[0], dz = Field<float>(agent, GoalZOffset) - pos[2];
+        return reach > 0.0f && dx * dx + dz * dz <= reach * reach;
+    }
+
+    bool Ended(void* agent, const float pos[3]) { return Terminated(agent) || (Path(agent) && AtGoal(agent, pos)); }
     bool Pending(void* agent) { return Field<uint8_t>(agent, PendingOffset) != 0; }
 
     // the goal the agent last took; a request is only made when it changes
@@ -74,7 +86,7 @@ bool kc_nav_move_to(void* actor, const float goal[3], float speed) {
     const bool started = kc::Started(agent);
     if (!started) kc::Post(agent, kc::StartBit, kc::StopBit);
     if (!started || !kc::SameGoal(agent, goal)) At<void (*)(void*, const float*)>(game::PathRequest)(agent, goal);
-    if (kc::Terminated(agent)) {
+    if (kc::Ended(agent, pos)) {
         const float zero[3] = {};
         kc::SetVelocity(actor, zero);
         return true;
@@ -129,7 +141,8 @@ float kc_nav_path_length(void* actor, float limit) {
 
 bool kc_nav_path_terminated(void* actor) {
     void* agent = kc::Agent(actor);
-    return agent && kc::Terminated(agent);
+    float pos[3];
+    return agent && kc_actor_pos(actor, pos) && kc::Ended(agent, pos);
 }
 
 bool kc_nav_requesting(void* actor) {

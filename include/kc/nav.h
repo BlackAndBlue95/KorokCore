@@ -22,7 +22,8 @@ KC_API bool kc_nav_path_point(void *actor, int32_t index, float out[3]);
 KC_API bool kc_nav_goal(void *actor, float out[3]);
 // path length from the actor up to limit metres; -1 without a path
 KC_API float kc_nav_path_length(void *actor, float limit);
-// true when the path has ended
+// true when the path has ended: the actor is within the agent's goal-reached distance of the goal, or the game's own
+// path following ended it
 KC_API bool kc_nav_path_terminated(void *actor);
 // true while a path request is pending
 KC_API bool kc_nav_requesting(void *actor);
