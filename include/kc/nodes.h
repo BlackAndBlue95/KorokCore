@@ -105,6 +105,60 @@ KC_API bool kc_brain_verb(void *actor, int32_t verb, bool force);
 // an action verb in the action slot of an actor's BSA
 KC_API bool kc_action_verb(void *actor, int32_t slot, int32_t verb);
 
+// the board of an actor (its own named values); NULL if the actor has none. From the AI thread or a kc_task.
+KC_API void *kc_blackboard(void *actor);
+// the AI instance's board, which the instance's nodes read and write; NULL if the node has none
+KC_API void *kc_node_blackboard(void *node);
+// the owner's shared board, which the instance's nodes read and write as the shared type; NULL if none
+KC_API void *kc_node_shared_blackboard(void *node);
+// the game's BlackboardType values: 0 the node's instance board, 1 the owner's shared board, 2 the creator board
+// (owner's vtable +0x40, then +0x30), 3 the AS graph values (the actor's AS object, +0x40). Logic flags use 0 and 1 only.
+enum kc_bb_type { KC_BB_INSTANCE = 0, KC_BB_SHARED = 1, KC_BB_CREATOR = 2, KC_BB_AS = 3 };
+// the board of a node for a BlackboardType; NULL when the chain is missing. Types 1 and 2 are struct boards for
+// kc_bb_*; types 0 and 3 are vtable boards for kc_node_bb_*. Game thread or a kc_task, as the node's own reads.
+KC_API void *kc_node_typed_blackboard(void *node, int type);
+// a bool by name on the board of a BlackboardType; false for an unknown type, a missing board, or (types 1 and 2)
+// a name not on the board
+KC_API bool kc_node_bb_get_bool_typed(void *node, int type, const char *name, bool *out);
+// typed sets by name on a BlackboardType, as the game's set nodes do them. Instance and AS boards: the name's index,
+// then the set with that index. Shared: as kc_bb_set_*. Creator: the game queues the write (applied later by the
+// game, so a get does not see it until then) and the set fails unless the board is writable and has the name. False
+// when a set fails.
+KC_API bool kc_node_bb_set_bool_typed(void *node, int type, const char *name, bool value);
+KC_API bool kc_node_bb_set_int_typed(void *node, int type, const char *name, int32_t value);
+KC_API bool kc_node_bb_set_float_typed(void *node, int type, const char *name, float value);
+KC_API bool kc_node_bb_set_string_typed(void *node, int type, const char *name, const char *value);
+KC_API bool kc_node_bb_set_vec3_typed(void *node, int type, const char *name, const float value[3]);
+// typed values by name on a board from kc_blackboard or kc_node_shared_blackboard. A get fails for a missing or
+// disabled name. A set stores the value and marks it changed as the game does. Strings are stored as given (not copied).
+KC_API bool kc_bb_get_bool(void *board, const char *name, bool *out);
+KC_API bool kc_bb_get_int(void *board, const char *name, int32_t *out);
+KC_API bool kc_bb_get_float(void *board, const char *name, float *out);
+KC_API bool kc_bb_get_string(void *board, const char *name, const char **out);
+KC_API bool kc_bb_get_vec3(void *board, const char *name, float out[3]);
+KC_API bool kc_bb_get_pointer(void *board, const char *name, void **out);
+KC_API bool kc_bb_set_bool(void *board, const char *name, bool value);
+KC_API bool kc_bb_set_int(void *board, const char *name, int32_t value);
+KC_API bool kc_bb_set_float(void *board, const char *name, float value);
+KC_API bool kc_bb_set_string(void *board, const char *name, const char *value);
+KC_API bool kc_bb_set_vec3(void *board, const char *name, const float value[3]);
+KC_API bool kc_bb_set_pointer(void *board, const char *name, void *value);
+// typed values by name on an AI instance board (kc_node_blackboard). A getter returns false only when the node has
+// no board; the board does not report a missing name, so its value is whatever the board returns. Setters go to the
+// instance board's set path (kc_node_bb_set_*_typed with KC_BB_INSTANCE).
+KC_API bool kc_node_bb_get_bool(void *node, const char *name, bool *out);
+KC_API void kc_node_bb_set_bool(void *node, const char *name, bool value);
+KC_API bool kc_node_bb_get_int(void *node, const char *name, int32_t *out);
+KC_API void kc_node_bb_set_int(void *node, const char *name, int32_t value);
+KC_API bool kc_node_bb_get_float(void *node, const char *name, float *out);
+KC_API void kc_node_bb_set_float(void *node, const char *name, float value);
+KC_API bool kc_node_bb_get_string(void *node, const char *name, const char **out);
+KC_API void kc_node_bb_set_string(void *node, const char *name, const char *value);
+KC_API bool kc_node_bb_get_vec3(void *node, const char *name, float out[3]);
+KC_API void kc_node_bb_set_vec3(void *node, const char *name, const float value[3]);
+KC_API bool kc_node_bb_get_pointer(void *node, const char *name, void **out);
+KC_API void kc_node_bb_set_pointer(void *node, const char *name, void *value);
+
 #ifdef __cplusplus
 }
 #endif

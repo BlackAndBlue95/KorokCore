@@ -407,4 +407,12 @@ namespace kc::game {
     constexpr uintptr_t BrainVerb = 0xfa6b78;            // (bsa, verb, force, unused)
     constexpr uintptr_t ActionVerb = 0xa29340;           // (bsa, request[0x60], 1)
     constexpr uint32_t BsaComponent = 20;                // kc_component index of BSARef (0x158)
+
+    // blackboard
+    // (queue, index, const value*); the queue is board+0x990 and writes need board+0x980 bit 2
+    constexpr uintptr_t BbBoolIndex = 0x1206f38, BbBoolPush = 0x157ac24;
+    constexpr uintptr_t BbS32Index = 0x1742740, BbS32Push = 0x18e211c;
+    constexpr uintptr_t BbF32Index = 0x1334668, BbF32Push = 0x1bc1834;
+    constexpr uintptr_t BbStringIndex = 0x14c2b8c, BbStringPush = 0x1bc23f8;
+    constexpr uintptr_t BbVec3Index = 0x106391c, BbVec3Push = 0x1bc3304;
 }
