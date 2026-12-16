@@ -37,6 +37,13 @@ namespace kc::game {
     constexpr uintptr_t SetString16 = 0x199ca58;
     constexpr uintptr_t GetVec3 = 0x19db0ec, SetVec3 = 0x199daec;
 
+    // GameData structs: a ref is {entry, u32 index, u8 valid}; members are reached through their parent's ref
+    constexpr uintptr_t StructFind = 0xddbb04;          // (mgr, ref out, hash) -> bool
+    constexpr uintptr_t StructChild = 0x80e6c4;         // (mgr, ref out, const ref*, hash) -> bool
+    constexpr uintptr_t StructGetInt = 0x882864;        // (mgr, int32* out, ref, hash) -> bool
+    constexpr uintptr_t StructSetInt = 0x80eb0c;        // (mgr, value, ref, hash)
+    constexpr uintptr_t StructAddInt = 0x15d6930;       // (mgr, delta, ref, hash)
+
     constexpr uintptr_t InitWorldSaveData = 0x19b32b0;   // (world mgr), new games only
     constexpr uintptr_t WorldOnLoad = 0x110f210;         // (world mgr), the end of every save load
     constexpr uintptr_t PackSaveSlot = 0x241469c;        // (game data mgr, slot), GameData thread
@@ -126,4 +133,16 @@ namespace kc::game {
     constexpr uintptr_t DropSlowScale = 0x3811cd0;      // float 0.6, the drop scale when the rate is below 1
     constexpr uintptr_t DropSpinScale = 0x3812720;      // float -0.5236, the spin factor of a drop
     constexpr uintptr_t DurabilityNotify = 0xf13628;    // (life comp), stores a new durability
+
+    // items
+    constexpr uintptr_t GameFlagS32 = 0xf39b90;         // (mgr, int32* out, hash) -> bool
+    constexpr uintptr_t PouchCategory = 0xd4499c;       // (pouch mgr, category) -> 16-byte category ref
+    constexpr uintptr_t PouchElementCount = 0x11eaf24;  // (mgr, int32* count, category ref, tag) -> bool
+    constexpr uintptr_t PouchElement = 0x942fe8;        // (mgr, ref out, category ref, tag, index) -> bool
+    constexpr uintptr_t PouchElementS32 = 0x92ff20;     // (mgr, int32* out, element ref, hash) -> bool
+    constexpr uintptr_t PouchElementName = 0xd44600;    // (mgr, const char** out, element ref, hash) -> bool
+    constexpr uintptr_t PouchActive = 0x1a7a010;        // (pouch mgr, int32* category, int32* index)
+    constexpr uintptr_t ShopComp = 0x1b1d748;           // (actor) -> shop comp
+    constexpr uintptr_t ShopGoodName = 0xe89efc;        // (good, const char** name) -> bool; NUL-terminates the good's name
+    constexpr uintptr_t ShopPrice = 0x156f510;          // (good) -> s32 price
 }
