@@ -9,23 +9,31 @@ namespace kc {
 namespace {
     constexpr size_t MaxSettings = 32, MaxOptions = 8, KeySize = 32, LabelSize = 48, HelpSize = 160, OptionSize = 24;
     constexpr uint32_t MaxSteps = 100;
-    constexpr size_t MaxPages = MaxPlugins + 1;
 
     // our rows' option ids come after the game's (0 to 13); its message labels print an id with two digits
-    constexpr uint32_t FirstId = 20;
-    static_assert(FirstId + MaxSettings <= 100);
+    constexpr uint32_t FirstId = 20, SeparatorId = 98, ButtonId = 99;
+    static_assert(FirstId + MaxSettings <= SeparatorId);
     constexpr char OptionsFile[] = "LayoutMsg/SystemOption_00";
     constexpr char TitlePane[] = "T_Title_00";
     constexpr char NoActionText[] = "Press A";
 
-    constexpr uint32_t PageButtons = KC_PAD_L | KC_PAD_R;
-    // the game's Y resets its own options, so our pages take it
-    constexpr uint32_t ResetButton = KC_PAD_Y;
+    // the KorokCore button: a copy of the amiibo button, under it
+    constexpr char AmiiboPart[] = "Pa_AmiiboBtn_00";
+    constexpr char AmiiboPicture[] = "P_amiibo_00";
+    constexpr char ButtonPanes[][10] = {"T_Text_00", "T_Text_01"};
+    constexpr char ButtonText[] = "KorokCore";
+    constexpr char ButtonHelp[] = "Settings for the mods built on KorokCore.";
+    constexpr char PageTitle[] = "KorokCore";
+
+    // the caption box fits about this many characters a line; the game's own captions break before 50
+    constexpr size_t CaptionColumns = 46, CaptionSize = 256;
+
+    constexpr uint32_t BackButton = KC_PAD_B, ResetButton = KC_PAD_Y;
     // rows off the page move this far down, out of the cursor's reach
     constexpr float Away = 10000.0f;
     // updates between refreshes of action text
     constexpr uint32_t RefreshUpdates = 15;
-    // frames without an Options update before the page buttons go back to the game
+    // frames without an Options update before the buttons go back to the game
     constexpr uint32_t QuietFrames = 2;
 
     // the game's option table, at the UI manager's +0x5a0
@@ -64,20 +72,23 @@ namespace {
     };
 
     // UISystemOptionScreen
+    constexpr uintptr_t ScreenLayout = 0x28;
     constexpr uintptr_t ScreenAmiibo = 0x1a8, ScreenToggles = 0x1b0, ScreenChoices = 0x1c0, ScreenSeparators = 0x1d0;
     constexpr uintptr_t ScreenList = 0x1e0;
     constexpr uintptr_t ScreenDecided = 0x210;    // the id of the row A last decided; -1 after a focus change
     constexpr uintptr_t ScreenFocused = 0x218;    // the focused row's button
     constexpr uintptr_t ScreenInput = 0x38;       // vtable: the screen's UI input, NULL while it takes none
+    constexpr uintptr_t ScreenAddPart = 0x1d8;    // vtable (screen, heap, template part, part): a cloned part's buttons
     constexpr uintptr_t InputBits = 0x8;
     constexpr uint32_t InputLeft = 0x440000, InputRight = 0x880000;
 
     // a row holds its part at +0x20; a part (a separator is one) holds its nn::ui2d pane at +0x18
     constexpr uintptr_t RowPart = 0x20, PartPane = 0x18;
-    constexpr uintptr_t ToggleId = 0x2c, ChoiceId = 0x48, ChoiceIndex = 0x4c;
+    constexpr size_t PartSize = 0x98;
+    constexpr uintptr_t ToggleId = 0x2c, ToggleFlag = 0x30, ChoiceId = 0x48, ChoiceIndex = 0x4c;
     constexpr uintptr_t ButtonOn = 0x89;          // a toggle button's state
     constexpr uintptr_t ButtonPress = 0x38;       // vtable
-    constexpr uintptr_t PaneY = 0x34, PaneFlags = 0x58;
+    constexpr uintptr_t PaneParent = 0x18, PaneY = 0x34, PaneFlags = 0x58;
     constexpr uint8_t PaneVisible = 0x1, PaneMoved = 0x10;
 
     enum Kind : uint8_t { Toggle, Choice, Slider, Action };
@@ -96,23 +107,32 @@ namespace {
         void* user;
     };
 
-    struct Page {
-        kc_plugin* owner;
-        uint32_t first, count;    // a run of order[]
+    // a row of our page: a setting, or the line between two plugins' settings
+    struct Item {
+        RowKind kind;
+        int setting;              // -1 for a separator
     };
+    constexpr size_t MaxItems = MaxSettings + MaxPlugins;
 
     // what the build made of one Options screen; the game has one at the title and one in play
     constexpr size_t MaxScreens = 2, MaxRows = 96;
+    enum Page : uint8_t { GamePage, OurPage };
+    struct Row {
+        ListItem item;
+        void* pane;
+        float rest;               // the pane's y before the layout
+        bool shown;               // whether the game showed it
+        Page page;
+    };
     struct Screen {
         void* screen;
-        uint32_t count;           // rows in the full list; ours are the last settingCount
-        uint32_t gameCount;
-        ListItem list[MaxRows];
-        void* panes[MaxRows];
-        float rest[MaxRows];      // each pane's y before the layout
-        bool shown[MaxRows];      // and whether the game showed it
-        size_t page;
+        uint32_t count;           // rows; our page's are the last itemCount
+        Row rows[MaxRows];
+        void* button;             // the KorokCore button's row
+        Page page;
+        bool enter;               // the button was pressed; the page turns on the next update
         bool stray;               // the cursor went to a row off the page
+        uint32_t held;            // buttons held at the last update
         uint32_t updates;
     };
 
@@ -123,11 +143,9 @@ namespace {
     constinit bool armed;
     constinit int armResult;
 
-    // settings in table order, page by page; pages[0] is the game's
-    constinit uint32_t order[MaxSettings];
-    constinit uint32_t rowPage[MaxSettings];
-    constinit Page pages[MaxPages];
-    constinit size_t pageCount = 1;
+    // our page, plugin by plugin in the order their first settings came
+    constinit Item items[MaxItems];
+    constinit size_t itemCount;
 
     constinit Option entries[MaxEntries];
     constinit Table table;
@@ -140,7 +158,7 @@ namespace {
 
     // text handed to the game's lookup, used before the next few lookups
     constexpr size_t MessageSlots = 8;
-    constinit uint16_t messages[MessageSlots][HelpSize];
+    constinit uint16_t messages[MessageSlots][CaptionSize];
     constinit std::atomic<uint32_t> nextMessage;
 
     int Find(const kc_plugin* p, const char* key) {
@@ -211,7 +229,7 @@ namespace {
         }
     }
 
-    // the page buttons stay claimed only while an Options screen updates
+    // B and Y stay claimed only while an Options screen updates
     void OnFrame(void*) {
         LoadValues();
         if (claimed.load(std::memory_order_relaxed) && quiet.fetch_add(1, std::memory_order_relaxed) >= QuietFrames) {
@@ -220,46 +238,69 @@ namespace {
         }
     }
 
-    // one page per plugin, in the order their first settings came
-    void Paginate() {
-        uint32_t n = 0;
-        for (size_t i = 0; i < settingCount && pageCount < MaxPages; i++) {
+    void Group() {
+        kc_plugin* last = nullptr;
+        for (size_t i = 0; i < settingCount; i++) {
             kc_plugin* p = settings[i].owner;
             bool seen = false;
-            for (size_t k = 1; k < pageCount; k++) seen |= pages[k].owner == p;
+            for (size_t k = 0; k < i; k++) seen |= settings[k].owner == p;
             if (seen) continue;
-            Page& page = pages[pageCount];
-            page = {p, n, 0};
-            for (size_t j = i; j < settingCount; j++) {
-                if (settings[j].owner != p) continue;
-                rowPage[n] = uint32_t(pageCount);
-                order[n++] = uint32_t(j);
-                page.count++;
-            }
-            pageCount++;
+            if (last) items[itemCount++] = {RowSeparator, -1};
+            for (size_t j = i; j < settingCount; j++)
+                if (settings[j].owner == p) items[itemCount++] = {settings[j].kind == Toggle ? RowToggle : RowChoice, int(j)};
+            last = p;
         }
     }
 
-    // the game's entries, then ours page by page; ours always show and have no flag
+    // the game's entries, the button's, then our page's; ours always show and have no flag
     void Install() {
         void* ui = Global(game::UiMgr);
         Table* game = ui ? Field<Table*>(ui, UiOptions) : nullptr;
-        if (!game || game == &table || !game->entries || game->count + settingCount > MaxEntries) return;
-        Paginate();
+        if (!game || game == &table || !game->entries) return;
+        if (!itemCount) Group();
+        if (game->count + 1 + itemCount > MaxEntries) return;
         memcpy(entries, game->entries, game->count * sizeof(Option));
         gameEntries = game->count;
         uint32_t n = gameEntries;
-        for (size_t k = 0; k < settingCount; k++) {
-            const Setting& s = settings[order[k]];
+        entries[n++] = {ButtonId, RowToggle, 0, 0, 1, 0, NoNames, 0, 0};
+        for (size_t k = 0; k < itemCount; k++) {
+            const Item& it = items[k];
             Option& o = entries[n++];
             o = {};
-            o.id = FirstId + order[k];
-            o.kind = s.kind == Toggle ? RowToggle : RowChoice;
-            o.count = s.count;
+            o.id = it.setting < 0 ? SeparatorId : FirstId + uint32_t(it.setting);
+            o.kind = it.kind;
+            o.count = it.setting < 0 ? 0 : settings[it.setting].count;
             o.names = NoNames;
         }
         table = {n, entries};
         Field<Table*>(ui, UiOptions) = &table;
+    }
+
+    // the build makes a toggle row for the button's entry and takes its part by name when one is there: a copy of the
+    // amiibo button with that name makes the row the size and look of the amiibo button
+    void AddButton(void* s, void* heap) {
+        const auto count = At<int32_t (*)(const Table*)>(game::OptionsShownCount);
+        const auto at = At<const Option* (*)(const Table*, int32_t)>(game::OptionsShownAt);
+        uint32_t toggles = 0;
+        for (int32_t i = 0, n = count(&table); i < n; i++) {
+            const Option* o = at(&table, i);
+            if (!o || o->id == ButtonId) break;
+            toggles += o->kind == RowToggle;
+        }
+        // the first toggle row is the template itself
+        if (!toggles) return;
+        void* layout = Field<void*>(s, ScreenLayout);
+        const auto find = At<void* (*)(void*, const char*)>(game::PartFind);
+        char name[24];
+        snprintf(name, sizeof(name), "Pa_ToggleBtn_%02u", toggles);
+        void* tmpl = layout ? find(layout, AmiiboPart) : nullptr;
+        if (!tmpl || find(layout, name)) return;
+        void* part = At<void* (*)(size_t, void*, int32_t)>(game::HeapNew)(PartSize, heap, 8);
+        if (!part) return;
+        At<void (*)(void*, void*, const char*, void*)>(game::PartClone)(part, tmpl, name, nullptr);
+        Virtual<void (*)(void*, void*, void*, void*)>(s, ScreenAddPart)(s, heap, tmpl, part);
+        void* parent = Field<void*>(Field<void*>(tmpl, PartPane), PaneParent);
+        At<void (*)(void*, void*)>(game::PaneAppend)(parent, Field<void*>(part, PartPane));
     }
 
     Screen* FindScreen(void* s) {
@@ -291,20 +332,19 @@ namespace {
         return nullptr;
     }
 
-    bool OnPage(const Screen& v, uint32_t i, size_t page) {
-        return i < v.gameCount ? page == 0 : rowPage[i - v.gameCount] == page;
-    }
-
-    // the full list's row behind button, or -1
+    // the row behind button, or -1
     int RowOf(const Screen& v, void* button) {
         if (!button) return -1;
         for (uint32_t i = 0; i < v.count; i++)
-            if (v.list[i].kind != RowSeparator && ButtonOf(RowAt(v.screen, v.list[i]), v.list[i].kind) == button) return int(i);
+            if (v.rows[i].item.kind != RowSeparator && ButtonOf(RowAt(v.screen, v.rows[i].item), v.rows[i].item.kind) == button) return int(i);
         return -1;
     }
 
-    // the setting of the full list's row i, or -1 for the game's rows
-    int SettingOf(const Screen& v, int i) { return i >= int(v.gameCount) ? int(order[i - v.gameCount]) : -1; }
+    // the item of row i, or NULL for the game's rows and the button
+    const Item* ItemOf(const Screen& v, uint32_t i) {
+        const uint32_t first = v.count - uint32_t(itemCount);
+        return i >= first ? &items[i - first] : nullptr;
+    }
 
     void Place(void* pane, float y, bool visible) {
         Field<float>(pane, PaneY) = y;
@@ -312,45 +352,56 @@ namespace {
         f = uint8_t((visible ? f | PaneVisible : f & ~PaneVisible) | PaneMoved);
     }
 
-    // what the build left before the layout runs: the list and each pane's y; our rows start off the page
-    void Capture(void* s) {
-        Array<ListItem>& list = Field<Array<ListItem>>(s, ScreenList);
-        if (!list.items || list.count > MaxRows || list.count < settingCount) return;
-        const uint32_t gameCount = list.count - uint32_t(settingCount);
-        for (size_t k = 0; k < settingCount; k++) {
-            const RowKind want = settings[order[k]].kind == Toggle ? RowToggle : RowChoice;
-            if (list.items[gameCount + k].kind != want) return;
-        }
-        Screen* v = FindScreen(s);
-        if (!v) v = &screens[nextScreen++ % MaxScreens];
-        *v = {};
-        v->screen = s;
-        v->count = list.count;
-        v->gameCount = gameCount;
-        for (uint32_t i = 0; i < list.count; i++) {
-            v->list[i] = list.items[i];
-            void* pane = PaneOf(RowAt(s, list.items[i]), list.items[i].kind);
-            v->panes[i] = pane;
-            v->rest[i] = pane ? Field<float>(pane, PaneY) : 0.0f;
-            v->shown[i] = pane && (Field<uint8_t>(pane, PaneFlags) & PaneVisible);
-            if (pane && i >= gameCount) Place(pane, v->rest[i] + Away, false);
-        }
-        list.count = gameCount;
-    }
-
     // every row back to its y before the layout, then the page's rows listed and laid out by the game
-    void Arrange(Screen& v, size_t page) {
+    void Arrange(Screen& v, Page page) {
         Array<ListItem>& list = Field<Array<ListItem>>(v.screen, ScreenList);
         uint32_t n = 0;
         for (uint32_t i = 0; i < v.count; i++) {
-            const bool on = OnPage(v, i, page);
-            if (v.panes[i]) Place(v.panes[i], v.rest[i] + (on ? 0.0f : Away), on && v.shown[i]);
-            if (on) list.items[n++] = v.list[i];
+            const Row& r = v.rows[i];
+            const bool on = r.page == page;
+            if (r.pane) Place(r.pane, r.rest + (on ? 0.0f : Away), on && r.shown);
+            if (on) list.items[n++] = r.item;
         }
         list.count = n;
         At<void (*)(void*)>(game::OptionsLayout)(v.screen);
         v.page = page;
         v.stray = false;
+    }
+
+    // what the build left before the layout runs: the button's row moves under the amiibo button, our page's rows hide
+    void Capture(void* s) {
+        Array<ListItem>& list = Field<Array<ListItem>>(s, ScreenList);
+        if (!list.items || list.count > MaxRows || list.count < itemCount + 1) return;
+        const uint32_t ours = list.count - uint32_t(itemCount), at = ours - 1;
+        if (list.items[at].kind != RowToggle) return;
+        for (size_t k = 0; k < itemCount; k++)
+            if (list.items[ours + k].kind != items[k].kind) return;
+        uint32_t under = 0;
+        while (under < at && list.items[under].kind != RowAmiibo) under++;
+        under = under < at ? under + 1 : 0;
+        Screen* v = FindScreen(s);
+        if (!v) v = &screens[nextScreen++ % MaxScreens];
+        *v = {};
+        v->screen = s;
+        v->count = list.count;
+        for (uint32_t i = 0, from = 0; i < list.count; i++) {
+            const uint32_t k = i == under ? at : i >= ours ? i : from++;
+            Row& r = v->rows[i];
+            r.item = list.items[k];
+            r.page = k >= ours ? OurPage : GamePage;
+            void* row = RowAt(s, r.item);
+            if (k == at) v->button = row;
+            r.pane = PaneOf(row, r.item.kind);
+            r.rest = r.pane ? Field<float>(r.pane, PaneY) : 0.0f;
+            r.shown = r.pane && (Field<uint8_t>(r.pane, PaneFlags) & PaneVisible);
+        }
+        uint32_t n = 0;
+        for (uint32_t i = 0; i < v->count; i++) {
+            const Row& r = v->rows[i];
+            if (r.page == GamePage) list.items[n++] = r.item;
+            else if (r.pane) Place(r.pane, r.rest + Away, false);
+        }
+        list.count = n;
     }
 
     // ASCII into UTF-16; the length in units
@@ -361,88 +412,119 @@ namespace {
         return n;
     }
 
-    void Title(void* s, size_t page) {
-        uint16_t text[LabelSize];
-        const int32_t n = page ? int32_t(Widen(pages[page].owner->name, text, LabelSize)) : kc_text(OptionsFile, TitlePane, text, LabelSize);
-        if (n >= 0) kc_pane_text(kc_screen_layout(s), TitlePane, text, uint32_t(n));
+    // text into lines of at most CaptionColumns, broken at spaces; breaks already in text stay
+    void Wrap(const char* text, char* out, size_t size) {
+        size_t n = 0, line = 0, space = SIZE_MAX;
+        for (; *text && n + 1 < size; text++) {
+            const char c = *text;
+            out[n] = c;
+            if (c == '\n') line = 0, space = SIZE_MAX;
+            else if (c == ' ') space = n;
+            if (c != '\n' && ++line > CaptionColumns && space != SIZE_MAX) {
+                out[space] = '\n';
+                line = n - space;
+                space = SIZE_MAX;
+            }
+            n++;
+        }
+        out[n] = 0;
     }
 
-    void Claim(const Screen& v, bool input) {
-        const uint32_t mask = input && pageCount > 1 ? PageButtons | (v.page ? ResetButton : 0) : 0;
+    void Title(void* s, const char* text) {
+        uint16_t wide[LabelSize];
+        const int32_t n = text ? int32_t(Widen(text, wide, LabelSize)) : kc_text(OptionsFile, TitlePane, wide, LabelSize);
+        if (n >= 0) kc_pane_text(Field<void*>(s, ScreenLayout), TitlePane, wide, uint32_t(n));
+    }
+
+    // claimed while our page takes input, and after that until the button is let go, so the game sees no half press
+    void Claim(const Screen& v, bool input, uint32_t held) {
+        const uint32_t ours = BackButton | ResetButton;
+        const uint32_t mask = ((input && v.page == OurPage) ? ours : 0) | (claimed.load(std::memory_order_relaxed) & held & ours);
         quiet.store(0, std::memory_order_relaxed);
         if (claimed.exchange(mask, std::memory_order_relaxed) != mask) ClaimCoreButtons(mask);
     }
 
-    // the caption and focus the game's own call gives its rows
-    void FocusOurs(void* s, void* button, size_t setting) {
-        Field<int32_t>(s, ScreenDecided) = -1;
-        At<void (*)(void*, uint32_t)>(game::OptionsCaption)(s, FirstId + uint32_t(setting));
-        Field<void*>(s, ScreenFocused) = button;
+    uint32_t IdOf(void* row, RowKind kind) {
+        if (!row) return 0;
+        return kind == RowToggle ? Field<uint32_t>(row, ToggleId) : kind == RowChoice ? Field<uint32_t>(row, ChoiceId) : 0;
     }
 
+    // what the game's own call does, with the row found by its button, as the list no longer follows the table
     void (*FocusNext)(void*, void*);
     void Focus(void* s, void* button) {
         Screen* v = FindScreen(s);
-        const int i = v ? RowOf(*v, button) : -1;
-        if (i < 0 || (v->page == 0 && OnPage(*v, uint32_t(i), 0))) return FocusNext(s, button);
-        if (!OnPage(*v, uint32_t(i), v->page)) {
+        if (!v) return FocusNext(s, button);
+        const int i = RowOf(*v, button);
+        if (i >= 0 && v->rows[i].page != v->page) {
             v->stray = true;
             return;
         }
-        FocusOurs(s, button, size_t(SettingOf(*v, i)));
+        Field<int32_t>(s, ScreenDecided) = -1;
+        const uint32_t id = i >= 0 ? IdOf(RowAt(s, v->rows[i].item), v->rows[i].item.kind) : 0;
+        At<void (*)(void*, uint32_t)>(game::OptionsCaption)(s, id);
+        Field<void*>(s, ScreenFocused) = button;
     }
 
-    void Turn(Screen& v, int dir) {
-        const size_t page = (v.page + (dir > 0 ? 1 : pageCount - 1)) % pageCount;
-        Arrange(v, page);
-        Title(v.screen, page);
-        for (uint32_t i = 0; i < v.count; i++) {
-            if (!OnPage(v, i, page) || v.list[i].kind == RowSeparator) continue;
-            void* button = ButtonOf(RowAt(v.screen, v.list[i]), v.list[i].kind);
-            if (!button) continue;
-            Field<void*>(v.screen, ScreenFocused) = button;
-            At<bool (*)(void*, void*)>(game::FocusButton)(v.screen, button);
-            Focus(v.screen, button);
-            break;
-        }
+    void Select(Screen& v, void* button) {
+        if (!button) return;
+        Field<void*>(v.screen, ScreenFocused) = button;
+        At<bool (*)(void*, void*)>(game::FocusButton)(v.screen, button);
+        Focus(v.screen, button);
     }
 
-    // the page's settings back to their defaults, and their rows set up again
+    void Enter(Screen& v) {
+        Arrange(v, OurPage);
+        Title(v.screen, PageTitle);
+        for (uint32_t i = 0; i < v.count; i++)
+            if (v.rows[i].page == OurPage && v.rows[i].item.kind != RowSeparator)
+                return Select(v, ButtonOf(RowAt(v.screen, v.rows[i].item), v.rows[i].item.kind));
+    }
+
+    void Leave(Screen& v) {
+        Arrange(v, GamePage);
+        Title(v.screen, nullptr);
+        Select(v, ButtonOf(v.button, RowToggle));
+    }
+
+    // our settings back to their defaults, and their rows set up again
     void Reset(const Screen& v) {
-        for (uint32_t k = 0; k < settingCount; k++) {
-            const uint32_t i = order[k];
-            if (rowPage[k] != v.page || settings[i].kind == Action) continue;
-            Store(i, settings[i].def);
-            void* row = RowAt(v.screen, v.list[v.gameCount + k]);
+        for (uint32_t i = 0; i < v.count; i++) {
+            const Item* it = ItemOf(v, i);
+            if (!it || it->setting < 0 || settings[it->setting].kind == Action) continue;
+            Store(size_t(it->setting), settings[it->setting].def);
+            void* row = RowAt(v.screen, v.rows[i].item);
             if (!row) continue;
-            const Option* o = &entries[gameEntries + k];
-            if (settings[i].kind == Toggle) At<void (*)(void*, const Option*)>(game::ToggleInit)(row, o);
+            const Option* o = &entries[gameEntries + 1 + (it - items)];
+            if (it->kind == RowToggle) At<void (*)(void*, const Option*)>(game::ToggleInit)(row, o);
             else At<void (*)(void*, const Option*)>(game::ChoiceInit)(row, o);
         }
     }
 
-    // on our pages: Y, and left and right on a toggle (the game reads its own flag for those)
-    void Rows(Screen& v, uint32_t pressed, uint32_t bits) {
-        if (pressed & ResetButton) Reset(v);
+    // left and right on our toggles (the game reads its own flag for those), and the action rows' text
+    void Rows(Screen& v, uint32_t bits) {
         void* focused = Field<void*>(v.screen, ScreenFocused);
         const int row = (bits & (InputLeft | InputRight)) ? RowOf(v, focused) : -1;
-        const int i = row >= 0 ? SettingOf(v, row) : -1;
-        if (i >= 0 && settings[i].kind == Toggle) {
+        const Item* it = row >= 0 ? ItemOf(v, uint32_t(row)) : nullptr;
+        if (it && it->setting >= 0 && settings[it->setting].kind == Toggle) {
             const bool on = Field<uint8_t>(focused, ButtonOn);
             if (((bits & InputRight) && on) || ((bits & InputLeft) && !on)) Virtual<void (*)(void*)>(focused, ButtonPress)(focused);
         }
         if (++v.updates % RefreshUpdates) return;
-        for (uint32_t k = 0; k < settingCount; k++)
-            if (rowPage[k] == v.page && settings[order[k]].kind == Action)
-                if (void* r = RowAt(v.screen, v.list[v.gameCount + k])) At<void (*)(void*)>(game::ChoiceText)(r);
+        for (uint32_t i = 0; i < v.count; i++) {
+            const Item* a = ItemOf(v, i);
+            if (a && a->setting >= 0 && settings[a->setting].kind == Action)
+                if (void* r = RowAt(v.screen, v.rows[i].item)) At<void (*)(void*)>(game::ChoiceText)(r);
+        }
     }
 
     void (*BuildNext)(void*, void*);
     void Build(void* s, void* heap) {
         Install();
-        BuildNext(s, heap);
         void* ui = Global(game::UiMgr);
-        if (ui && Field<Table*>(ui, UiOptions) == &table) Capture(s);
+        const bool ours = ui && Field<Table*>(ui, UiOptions) == &table;
+        if (ours) AddButton(s, heap);
+        BuildNext(s, heap);
+        if (ours) Capture(s);
     }
 
     // on open: back to the game's page
@@ -450,12 +532,12 @@ namespace {
     void Setup(void* s) {
         LoadValues();
         Screen* v = FindScreen(s);
-        if (v && v->page) {
-            Arrange(*v, 0);
-            Title(s, 0);
+        if (v && v->page != GamePage) {
+            Arrange(*v, GamePage);
+            Title(s, nullptr);
         }
         SetupNext(s);
-        if (v) v->stray = false;
+        if (v) v->stray = v->enter = false;
     }
 
     void (*UpdateNext)(void*);
@@ -468,20 +550,38 @@ namespace {
             if (void* button = Field<void*>(s, ScreenFocused)) At<bool (*)(void*, void*)>(game::FocusButton)(s, button);
         }
         void* input = Virtual<void* (*)(void*)>(s, ScreenInput)(s);
-        Claim(*v, input);
-        kc_pad pad;
-        const uint32_t pressed = input && kc_read_pad(&pad) ? pad.pressed : 0;
-        if (pageCount > 1 && (pressed & PageButtons)) {
-            Turn(*v, (pressed & KC_PAD_R) ? 1 : -1);
-            Claim(*v, input);
-        } else if (input && v->page) {
-            Rows(*v, pressed, Field<uint32_t>(input, InputBits));
+        // presses from one update to the next: the pad can read more than once between two
+        kc_pad pad = {};
+        if (!kc_read_pad(&pad)) pad = {};
+        const uint32_t pressed = pad.held & ~v->held;
+        v->held = pad.held;
+        if (v->enter) {
+            v->enter = false;
+            Enter(*v);
+        } else if (input && v->page == OurPage) {
+            if (pressed & BackButton) Leave(*v);
+            else if (pressed & ResetButton) Reset(*v);
+            else Rows(*v, Field<uint32_t>(input, InputBits));
         }
+        Claim(*v, input, pad.held);
         UpdateNext(s);
+    }
+
+    // the button's row: its text, no amiibo picture, and the look the amiibo button has while amiibo is on
+    void ButtonInit(void* row) {
+        Field<uint32_t>(row, ToggleId) = ButtonId;
+        Field<uint32_t>(row, ToggleFlag) = 0;
+        void* part = Field<void*>(row, RowPart);
+        uint16_t text[LabelSize];
+        const uint32_t n = Widen(ButtonText, text, LabelSize);
+        for (const char* pane : ButtonPanes) kc_pane_text(part, pane, text, n);
+        kc_pane_show(kc_pane_find(part, AmiiboPicture), false);
+        if (void* button = At<void* (*)(void*)>(game::ToggleButton)(row)) At<void (*)(void*, bool)>(game::ToggleShow)(button, false);
     }
 
     void (*ToggleInitNext)(void*, const Option*);
     void ToggleInit(void* row, const Option* o) {
+        if (o->id == ButtonId) return ButtonInit(row);
         ToggleInitNext(row, o);
         const int i = Ours(o->id);
         if (i < 0) return;
@@ -491,9 +591,15 @@ namespace {
 
     void (*ToggleDecideNext)(void*, void*);
     void ToggleDecide(void* row, void* button) {
-        const int i = Ours(Field<uint32_t>(row, ToggleId));
-        if (i < 0) return ToggleDecideNext(row, button);
-        if (button && At<void* (*)(void*)>(game::ToggleButton)(row) == button) Store(size_t(i), Field<uint8_t>(button, ButtonOn) ? 1.0f : 0.0f);
+        const uint32_t id = Field<uint32_t>(row, ToggleId);
+        const int i = Ours(id);
+        if (i < 0 && id != ButtonId) return ToggleDecideNext(row, button);
+        if (!button || At<void* (*)(void*)>(game::ToggleButton)(row) != button) return;
+        if (i >= 0) return Store(size_t(i), Field<uint8_t>(button, ButtonOn) ? 1.0f : 0.0f);
+        // the press flipped the button's look; the page turns on the next update, outside the game's decide
+        At<void (*)(void*, bool)>(game::ToggleShow)(button, false);
+        for (Screen& v : screens)
+            if (v.screen && v.button == row) v.enter = true;
     }
 
     // the game keeps the index the row holds when its flag read misses
@@ -541,16 +647,26 @@ namespace {
         return nullptr;
     }
 
+    // a setting's caption: its plugin's name, then its help or its label
+    const char* Caption(const Setting& s, char* buffer, size_t size) {
+        char text[CaptionSize];
+        snprintf(text, sizeof(text), "%s: %s", s.owner->name, s.help[0] ? s.help : s.label);
+        Wrap(text, buffer, size);
+        return buffer;
+    }
+
     // our messages: "10NN" a row's label, "00NN" its caption, "10NN_MM" the text of its position MM
     const char* Message(const char* label, char* buffer, size_t size) {
         auto digit = [](char c) { return c >= '0' && c <= '9'; };
         for (size_t k = 0; k < 4; k++)
             if (!digit(label[k])) return nullptr;
-        const int i = Ours(uint32_t((label[2] - '0') * 10 + label[3] - '0'));
+        const uint32_t id = uint32_t((label[2] - '0') * 10 + label[3] - '0');
+        const bool caption = label[0] == '0' && label[1] == '0', row = label[0] == '1' && label[1] == '0';
+        if (id == ButtonId && !label[4]) return caption ? ButtonHelp : row ? ButtonText : nullptr;
+        const int i = Ours(id);
         if (i < 0) return nullptr;
         const Setting& s = settings[i];
-        const bool caption = label[0] == '0' && label[1] == '0', row = label[0] == '1' && label[1] == '0';
-        if (!label[4]) return caption ? (s.help[0] ? s.help : s.label) : row ? s.label : nullptr;
+        if (!label[4]) return caption ? Caption(s, buffer, size) : row ? s.label : nullptr;
         if (!row || label[4] != '_' || !digit(label[5])) return nullptr;
         uint32_t position = 0;
         for (const char* c = label + 5; *c; c++) {
@@ -563,10 +679,10 @@ namespace {
     uint32_t (*LookupNext)(void*, Text*, const char**, const char**);
     uint32_t Lookup(void* mgr, Text* result, const char** file, const char** label) {
         if (settingCount && result && file && label && *file && *label && !strcmp(*file, OptionsFile)) {
-            char buffer[OptionSize];
+            char buffer[CaptionSize];
             if (const char* text = Message(*label, buffer, sizeof(buffer))) {
                 uint16_t* out = messages[nextMessage.fetch_add(1, std::memory_order_relaxed) % MessageSlots];
-                result->length = Widen(text, out, HelpSize);
+                result->length = Widen(text, out, CaptionSize);
                 result->data = out;
                 result->aux = ~uint64_t(0);
                 return 0;
@@ -599,7 +715,7 @@ namespace {
         int r = kc_on_frame(p, 0, OnFrame, nullptr);
         for (const auto& h : hooks)
             if (r == KC_OK) r = AddFunc(&core, h.offset, CoreOrder, h.fn, h.next);
-        if (r != KC_OK) kc_log("korokcore: no settings pages (%d)", r);
+        if (r != KC_OK) kc_log("korokcore: no settings page (%d)", r);
         armResult = r;
         return r;
     }

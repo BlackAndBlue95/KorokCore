@@ -6,10 +6,11 @@
 extern "C" {
 #endif
 
-// Plugin settings. Register during plugin load. Each plugin with settings gets a page in the game's Options screen after
-// the game's own, titled with the plugin's name; L and R turn the pages. The rows are the game's: a toggle is an
-// Enabled/Disabled row, a choice or a slider is a row with arrows, an action is a row that A runs. Y on a plugin's page
-// puts its settings back to their defaults. The caption box shows the focused setting's help, or its label.
+// Plugin settings. Register during plugin load. The game's Options screen gets a KorokCore button under the amiibo
+// button; it opens a page of every plugin's settings, one plugin after another, apart from the game's options. The rows
+// are the game's: a toggle is an Enabled/Disabled row, a choice or a slider is a row with arrows, an action is a row that
+// A runs. B goes back to the game's options and Y puts every plugin setting back to its default. The caption box shows
+// the plugin's name and the focused setting's help, or its label.
 // Values are kept in memory, loaded from the plugin's config (kc_config_*) on KC's first frame, and written on change.
 // Thread: registration during load; the page and the first load on the game thread; getters from any thread.
 // Labels, help, option names and action text are ASCII. Register returns KC_OK, KC_EARGS, KC_EFULL (32 settings), KC_ECONFLICT
@@ -25,7 +26,7 @@ KC_API int kc_settings_slider(kc_plugin *p, const char *key, const char *label, 
 // getters give 0.
 typedef const char *(*kc_settings_text_fn)(void *user);
 KC_API int kc_settings_action(kc_plugin *p, const char *key, const char *label, kc_fn fn, kc_settings_text_fn text, void *user);
-// the caption for a key the plugin registered (at most 159 characters); KC_EARGS if it has no such key
+// the caption for a key the plugin registered (at most 159 characters, wrapped to the box); KC_EARGS if it has no such key
 KC_API int kc_settings_help(kc_plugin *p, const char *key, const char *text);
 
 // the current value of a registered key; a key the plugin did not register gives 0 (false)
