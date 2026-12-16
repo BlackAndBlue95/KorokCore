@@ -1,0 +1,54 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: devkitpro/devkita64
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Python
+        run: command -v python3 || (apt-get update && apt-get install -y --no-install-recommends python3)
+      # nothing in KorokCore uses compiler TLS, so it builds the same way as on a stock aarch64-none-elf GCC
+      - name: Build
+        run: make -j4 EXL_TP=
+      - uses: actions/upload-artifact@v4
+        with:
+          name: korokcore
+          path: |
+            deploy/subsdk2
+            deploy/main.npdm
+            korokcore.elf
+
+  # every push to main replaces the one dev pre-release; nothing is a proper release yet
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: korokcore
+      - name: Package
+        run: |
+          mkdir -p atmosphere/contents/0100F2C0115B6000/exefs
+          cp deploy/subsdk2 deploy/main.npdm atmosphere/contents/0100F2C0115B6000/exefs/
+          zip -qr korokcore-dev.zip atmosphere
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release delete dev --cleanup-tag --yes || true
+          gh release create dev korokcore-dev.zip korokcore.elf --prerelease --target "$GITHUB_SHA" \
+            --title "dev (${GITHUB_SHA::7})" \
+            --notes "Built from $GITHUB_SHA for TotK 1.2.1. A development build: expect breakage."
