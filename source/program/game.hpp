@@ -282,12 +282,25 @@ namespace kc::game {
     constexpr uintptr_t RumbleModuleVar = 0x462ee90;   // GOT: holds the address of the rumble module variable (0x4727978)
     constexpr uintptr_t RumblePlay = 0x1374e3c;        // (module, const char** name, 0, -1, 1, float seconds, float gain)
 
-    // settings
-    constexpr char OptionsScreen[] = "SystemOption_00";   // the Options screen's layout name
-    constexpr char OptionsList[] = "N_SlideArea_00";      // the game's row list, hidden while the page is up
-    constexpr char OptionsCaption[] = "T_Caption_00";     // caption box; the page writes its heading and rows here
-    constexpr uintptr_t OptionsFocus = 0x1b28ba4;         // (screen, focused row item): writes the caption for that row
-    constexpr uintptr_t OptionsFocusItem = 0x218;         // screen field: the focused row item
+    // settings: the Options screen (UISystemOptionScreen) and its rows
+    constexpr uintptr_t OptionsVtable = 0x43e9d70;
+    constexpr uintptr_t OptionsBuild = 0x1b27584;         // vt+0x2a0 (screen, heap): a row for each shown table entry
+    constexpr uintptr_t OptionsLayout = 0x1b27d34;        // (screen): adds each listed row's stacked offset to its y; scroll to 0
+    constexpr uintptr_t OptionsSetup = 0x1b280d0;         // vt+0x2c0 (screen): rows read their values; the amiibo button takes focus
+    constexpr uintptr_t OptionsUpdate = 0x1b283f8;        // vt+0x2b0 (screen)
+    constexpr uintptr_t OptionsFocus = 0x1b28ba4;         // vt+0x168 (screen, button): the cursor moved to button
+    constexpr uintptr_t OptionsCaption = 0x1b28258;       // (screen, id): the caption box shows message "%04d" of id
+    constexpr uintptr_t FocusButton = 0x12338b0;          // (screen, button) -> bool: puts the screen's cursor on button
+    constexpr uintptr_t AmiiboButton = 0x1ad2bd4;         // (amiibo row) -> its button
+    constexpr uintptr_t ToggleInit = 0x1ad36f0;           // (row, table entry): label, then the state from the entry's flag
+    constexpr uintptr_t ToggleDecide = 0x1ad382c;         // (row, button): a press flipped button; writes its state to the flag
+    constexpr uintptr_t ToggleButton = 0x1ad37f0;         // (row) -> its button
+    constexpr uintptr_t ToggleShow = 0x1ad2ba4;           // (button, bool): sets the button's state and look
+    constexpr uintptr_t ChoiceInit = 0x1ad2f20;           // (row, table entry): label, index from the flag, arrows, value text
+    constexpr uintptr_t ChoiceStep = 0x1ad3430;           // (row, bool back): one option along, written to the flag
+    constexpr uintptr_t ChoiceDecide = 0x1ad3230;         // (row, button): A on button; the next option, wrapping, to the flag
+    constexpr uintptr_t ChoiceButton = 0x1ad3224;         // (row) -> its button
+    constexpr uintptr_t ChoiceText = 0x1ad3168;           // (row): value text, message "10%02d_%02d" of id and index
 
     // physics
     constexpr uintptr_t CctBody = 0x1346e94;             // (actor) -> the character body, NULL when it has none
