@@ -122,7 +122,7 @@ namespace kc::game {
     constexpr uintptr_t JustAvoidRecord = 0x6a1bb0;     // (balance client) -> record or null
     constexpr uintptr_t JustAvoidAttacker = 0x848f8c;   // (record) -> attacker link
     constexpr uintptr_t JustAvoidDispatch = 0x6ab564;   // (balance module, message {client, type})
-    constexpr uintptr_t JustAvoidModule = 0x46af328;    // holds the balance module pointer
+    constexpr uintptr_t BalanceModule = 0x46af328;      // global: the game balance module; its view for the in-view test is at +0x42d8
     constexpr uintptr_t TargetReset = 0xed8330;         // (target comp, slot)
     constexpr uintptr_t TargetClear = 0x160eedc;        // (target comp), resets slots 0 to 17
     constexpr uintptr_t TargetAssign = 0xb279c0;        // (target info entry, target)
@@ -316,7 +316,6 @@ namespace kc::game {
     constexpr uintptr_t RailList = 0xaddc48;             // (actor) -> the rail list
     constexpr uintptr_t RailTangent = 0xa1b260;          // (rail, float t, Vec3* pos, Vec3* tangent or NULL, 0)
     constexpr uintptr_t RailElement = 0x1110844;         // (rail, index) -> element
-    constexpr uintptr_t RailElementPos = 0x1110834;      // (element) -> Vec3*
     constexpr uintptr_t RailProject = 0x24924cc;         // (Vec3* out, float* t, elemA, elemB, Vec3* pos) -> squared distance
 
     // perception
@@ -431,7 +430,6 @@ namespace kc::game {
     constexpr uintptr_t SetWeather = 0x1e0d604;           // (wm, weather, now)
     constexpr uintptr_t WeatherQuery = 0x1f9f078;         // (world info) -> weather
     constexpr uintptr_t WmReady = 0x1333114;              // (wm) -> bool
-    constexpr uintptr_t BloodyMoonDay = 0x212a114;        // (x0 = wm+0x20 lock owner) -> bool
     constexpr uintptr_t BloodyMoonStart = 0x1f41774;      // (wm)
     constexpr uintptr_t SetWind = 0x18fafc0;              // (wm, azimuth, elevation, speed), under the WM lock
     constexpr uintptr_t LayerAt = 0xd23780;               // (pos, 1) -> 0 surface, 1 sky, 2 depths
@@ -607,7 +605,6 @@ namespace kc::game {
     constexpr uintptr_t CameraModeStore = 0x1237024;    // switcher, after its mode store (x19 = node, w9 = mode)
     constexpr uintptr_t ShakeRequest = 0x12eca68;       // (camera mgr, request) -> handle or -1
     constexpr uintptr_t ShakeStop = 0x1ccd8b4;          // (camera mgr, handle, fade)
-    constexpr uintptr_t ViewState = 0x46af328;          // global: the view state; its view is at +0x42d8
     constexpr uintptr_t InView = 0xa2cc0c;              // (view, pos, radius) -> bool
     constexpr uintptr_t CameraSetTarget = 0x1bd5ab8;    // ExecuteCameraSetTarget body (node)
     constexpr uintptr_t CameraNearFar = 0x289ef18;      // SetTargetNearFar update (node)

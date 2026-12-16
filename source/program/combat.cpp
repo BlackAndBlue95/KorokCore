@@ -258,7 +258,7 @@ int kc_on_just_avoid(kc_plugin* p, kc_just_avoid_fn fn, void* user) {
 
 bool kc_just_avoid_add(void* actor) {
     void* client = actor ? kc_component(actor, kc::GameBalanceClientRef) : nullptr;
-    void* module = *At<void**>(kc::game::JustAvoidModule);
+    void* module = *At<void**>(kc::game::BalanceModule);
     if (!client || !module) return false;
     struct {
         void* client;

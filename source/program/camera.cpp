@@ -17,7 +17,7 @@ namespace {
 
     constexpr uintptr_t ModeField = 0x24;          // switcher node -> mode
     constexpr uintptr_t PlayerCameraComponent = 0x270;
-    constexpr uintptr_t View = 0x42d8;             // the view state's view, as the in-view test takes it
+    constexpr uintptr_t View = 0x42d8;             // the balance module's view, as the in-view test takes it
 
     // a stand-in node: the updates read their inputs through pointers from +0x20 on and reach the actor through two
     // links
@@ -160,7 +160,7 @@ bool kc_camera(float eye[3], float target[3], float up[3], float* fovy) {
 }
 
 bool kc_in_view(const float pos[3], float radius) {
-    char* state = static_cast<char*>(kc::Global(game::ViewState));
+    char* state = static_cast<char*>(kc::Global(game::BalanceModule));
     return state && pos && (At<uint32_t (*)(void*, const float*, float)>(game::InView)(state + kc::View, pos, radius) & 1);
 }
 
