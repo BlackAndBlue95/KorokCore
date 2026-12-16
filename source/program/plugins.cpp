@@ -66,6 +66,7 @@ void RunModuleReady(uint32_t index) { moduleReady.Run(index); }
 
 void RunFrame() {
     frames.fetch_add(1, std::memory_order_relaxed);
+    TickWorldFlags();
     RunTasks();
     frame.Run();
 }

@@ -422,4 +422,46 @@ namespace kc::game {
     constexpr uintptr_t LogicBoolSet = 0x16a06bc;       // (board, key, const bool*): queues the write while the board is writable
     constexpr uintptr_t LogicRunActor = 0x83ae08;       // actor logic update, x0 = actor
     constexpr uintptr_t LogicRunActorUpdate = 0x9dc7a8; // actor update, x0 = actor
+
+    // world
+    constexpr uintptr_t WorldMgr = 0x46cdf78;             // WorldMgr global (its value is the manager)
+    constexpr uintptr_t WorldRoot = 0x4696d88;            // terrain world global (value); the terrain manager is world+0x70
+    constexpr uintptr_t LocationalLightRoot = 0x46b5f80;  // global; (*(value)+0x128)+0xa38 is the light object
+    constexpr uintptr_t MainFieldName = 0x373f3dd;        // "MainField"
+    constexpr uintptr_t SetClock = 0x110f958;             // (request, immediate, day, seconds); request = WM+0x98
+    constexpr uintptr_t SetWeather = 0x1e0d604;           // (wm, weather, now)
+    constexpr uintptr_t WeatherQuery = 0x1f9f078;         // (world info) -> weather
+    constexpr uintptr_t WmReady = 0x1333114;              // (wm) -> bool
+    constexpr uintptr_t BloodyMoonDay = 0x212a114;        // (x0 = wm+0x20 lock owner) -> bool
+    constexpr uintptr_t BloodyMoonStart = 0x1f41774;      // (wm)
+    constexpr uintptr_t SetWind = 0x18fafc0;              // (wm, azimuth, elevation, speed), under the WM lock
+    constexpr uintptr_t LayerAt = 0xd23780;               // (pos, 1) -> 0 surface, 1 sky, 2 depths
+    constexpr uintptr_t FieldScene = 0x1669ed4;           // (world, pos, 1, 0, 300.0f) -> scene
+    constexpr uintptr_t SceneGround = 0x7fe7c0;           // (float* out, xz, scene, -1, 0, 1, 0) -> status
+    constexpr uintptr_t SceneCell = 0x7ff2a8;             // (u32* cell, xz, scene, -1) -> status
+    constexpr uintptr_t TerrainLayerIndex = 0x1334ea8;    // (u32* out, scene, layer) -> bool
+    constexpr uintptr_t NamedScene = 0x1334bac;           // (unused, const char* const* name) -> scene
+    constexpr uintptr_t SceneWater = 0xce8c94;            // (float out[2], xz, scene, -1, 0) -> status
+    constexpr uintptr_t GloomLevel = 0x17282b0;           // (condition component) -> level
+    constexpr uintptr_t ChemIgnite = 0xa070f4;            // (chemical, kind, index)
+    constexpr uintptr_t ChemExtinguish = 0x9f64c0;        // (chemical, kind, index)
+    constexpr uintptr_t ChemDetonate = 0x158b304;         // (chemical, reason, -1, const float* nan)
+    constexpr uintptr_t ChemDry = 0x14c9d24;              // (chemical)
+    constexpr uintptr_t ChemStrike = 0x15694ec;           // (chemical, 2, 0)
+    constexpr uintptr_t LightRequest = 0x189eb98;         // (light object, &request)
+    constexpr uintptr_t MiasmaCheck = 0x1565bf0;          // (condition word) -> byte pointer
+    constexpr uintptr_t MiasmaLevel = 0xadea54;           // (world info) -> level
+    constexpr uintptr_t ReleaseRef = 0x8f323c;            // (&holder)
+    constexpr uintptr_t EnvPalette = 0x18f9fc0;           // (wm, palette, time table, speed, apply, priority)
+    constexpr uintptr_t MutexLock = 0x2b17270;            // (mutex)
+    constexpr uintptr_t MutexUnlock = 0x2b17280;         // (mutex)
+    constexpr uintptr_t LocationBanner = 0x159291c;       // (ui, name, needOpen, overrideCave, distSq)
+    constexpr uintptr_t ActorComponent = 0x228;           // actor -> component
+    constexpr uintptr_t ActorCondition = 0x1a8;           // component -> condition (gloom)
+    constexpr uintptr_t ActorChemical = 0x180;            // component -> chemical
+    constexpr uintptr_t ActorWorldInfo = 0x518;           // component -> world info
+    constexpr uintptr_t WmClock = 0xd0;                   // WM+0xd0: clock object; vt+0x38 returns seconds of day
+    constexpr uintptr_t ClockSecondsSlot = 0x38;          // clock vtable slot (HoldWmGetDateTime)
+    constexpr uintptr_t WmClockRequest = 0x98;            // WM+0x98: clock request (SetClock, immediate, day, seconds)
+    constexpr uintptr_t WmTimeScale = 0x2c04;             // WM+0x2c04: multiplier on the frame delta that drives the clock (1.0)
 }
