@@ -35,7 +35,7 @@ KC_API void kc_pane_alpha(void *pane, uint8_t alpha);
 // is not loaded
 KC_API bool kc_screen_open(const char *name, int32_t mode);
 KC_API bool kc_screen_close(const char *name, int32_t mode);
-// load a screen that is not loaded yet; waits for the game's load step. NULL if the name is unknown.
+// load a screen that is not loaded yet; waits for the game's load step. NULL if the name is unknown or loaded.
 KC_API void *kc_screen_load(const char *name);
 // unload a loaded screen
 KC_API void kc_screen_unload(const char *name);

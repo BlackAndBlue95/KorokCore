@@ -77,7 +77,14 @@ bool kc_screen_close(const char* name, int32_t mode) {
 
 void* kc_screen_load(const char* name) {
     void* ui = kc::Global(kc::game::UiMgr);
-    return ui && name ? At<void* (*)(void*, uint32_t)>(kc::game::ScreenLoad)(ui, kc::Hash(name)) : nullptr;
+    void* mgr = ui && name ? *At<void**>(kc::game::ScreenMgr) : nullptr;
+    void* names = mgr ? Field<void*>(mgr, 0x28) : nullptr;
+    if (!names) return nullptr;
+    // the game marks an unknown name's index as loaded and builds a loaded screen a second time
+    const uint32_t hash = kc::Hash(name);
+    const uint32_t i = kc::Virtual<uint32_t (*)(void*, uint32_t)>(names, 0x48)(names, hash);
+    if (i >= Field<uint32_t>(mgr, 8) || Field<void**>(mgr, 0x10)[i]) return nullptr;
+    return At<void* (*)(void*, uint32_t)>(kc::game::ScreenLoad)(ui, hash);
 }
 
 void kc_screen_unload(const char* name) {
