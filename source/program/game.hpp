@@ -623,6 +623,7 @@ namespace kc::game {
     constexpr uintptr_t ChallengeMgr = 0x46a4848;       // global: the quest manager
     constexpr uintptr_t QuestFind = 0x6c020c;           // (mgr, Challenge** out, name hash) -> bool
     constexpr uintptr_t QuestSetStep = 0x1e89f6c;       // (mgr, const char** quest, const char** step, ignore, 0)
+    constexpr uintptr_t QuestStepFind = 0x14d3128;      // (quest entry + 0x18, step hash) -> the step, NULL if the quest has none
     constexpr uintptr_t QuestStepWrite = 0x14d2fe8;     // (entry, complete, step hash, ignore, 1)
     constexpr uintptr_t DeathGate = 0x1202780;          // (player actor) state gate before the game-over request
     constexpr uintptr_t SceneName = 0x1435a40;          // (sead string) -> bool

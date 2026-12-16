@@ -18,9 +18,9 @@ namespace {
 
     // the event sequence the manager holds: its events array, count and current index
     constexpr uintptr_t Sequence = 0x58, SeqEvents = 0xeb8, SeqCount = 0xeb0, SeqIndex = 0xf18;
-    constexpr uintptr_t EventName = 0x98, EventFlags = 0x3b8;
+    constexpr uintptr_t EventName = 0x8, EventFlags = 0x3b8;
 
-    constexpr uintptr_t QuestEntryName = 0x8, QuestEntryStep = 0x10;
+    constexpr uintptr_t QuestEntryName = 0x8, QuestEntryStep = 0x10, QuestEntrySteps = 0x18;
 
     constexpr uintptr_t CameraFlags = 0x1b0;
     constexpr uint16_t EventCameraBit = 0x80;
@@ -304,6 +304,10 @@ bool kc_quest_step(const char* quest, uint32_t* step) {
 bool kc_quest_set_step(const char* quest, const char* step) {
     void* mgr = kc::Global(game::ChallengeMgr);
     if (!mgr || !quest || !step) return false;
+    // the game takes any step hash, so only a step the quest has is passed on
+    void* entry = nullptr;
+    if (!(At<uint32_t (*)(void*, void**, uint32_t)>(game::QuestFind)(mgr, &entry, kc::Hash(quest)) & 1) || !entry) return false;
+    if (!At<void* (*)(void*, uint32_t)>(game::QuestStepFind)(static_cast<char*>(entry) + kc::QuestEntrySteps, kc::Hash(step))) return false;
     const char* q = quest;
     const char* s = step;
     return At<uint64_t (*)(void*, const char**, const char**, uint32_t)>(game::QuestSetStep)(mgr, &q, &s, 0) & 1;
