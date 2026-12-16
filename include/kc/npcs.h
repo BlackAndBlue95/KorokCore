@@ -1,0 +1,60 @@
+#pragma once
+
+#include "../kc.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+// send the sage on the actor back to the shrine, as the game's unsummon message does; game thread
+KC_API bool kc_sage_unsummon(void *actor);
+// the sage type of the actor (0 none, 1 Zora, 2 Goron, 3 Gerudo, 4 Rito, 5 Zonau); game thread
+KC_API int32_t kc_sage_type(void *actor);
+typedef enum {
+    KC_SAGE_WARP = 0,       // the sages warp to x, z, as the game's WarplSageFormation does
+    KC_SAGE_WARP_SOUL = 1,  // the sage soul warps to x, z, as WarpSoulSageFormation does
+    KC_SAGE_FOLLOW = 2,     // set (flag true) or clear the follow bit for value (0 to 31)
+    KC_SAGE_BRAKE_AWAY = 3, // brake away the sage type value (0 to 5), as the game's BrakeAway does
+} kc_sage_kind;
+
+// the sage manager's formation value (+0xf50), the mode the game's formation query returns; false if there is no sage manager; game thread
+KC_API bool kc_sage_slot(uint32_t *out);
+// run a sage command; x and z are the warp position (warp kinds), value and flag as in kc_sage_kind; false for an unknown kind or a bad value; game thread
+KC_API bool kc_sage_command(kc_sage_kind kind, float x, float z, uint32_t value, bool flag);
+// summon a sage soul by its item name: SageSoul_Fire, SageSoul_Water, SageSoul_Wind, SageSoul_Electric, SageSoul_Soul, or the SageSoulPlus_ names; sets the GameData bool the game's summon sets; false for another name or when the GameData path is missing; game thread
+KC_API bool kc_sage_summon(const char *name);
+// mount the rider on the horse actor, as the game's ride node does: kind and seat are the node's values (kind 0 does nothing); false if the horse actor is gone or the mount was refused; game thread
+KC_API bool kc_mount(void *rider, void *horse, uint32_t kind, uint32_t seat);
+// dismount the rider; mode goes to the game as its low 32 bits, used when the rider state is 1; flag as the game's bool (1 in its own calls); false if the rider has no rider component; game thread
+KC_API bool kc_dismount(void *rider, uint32_t mode, bool flag);
+// register the horse actor as the player's horse (on) or clear it (off, only when the horse is the registered one); false if there is no horse registry or the actor is gone; game thread
+KC_API bool kc_horse_register(void *horse, bool on);
+// the registered horse's familiarity in *out (-1 when unknown); false if no horse is registered; game thread
+KC_API bool kc_horse_familiarity(float *out);
+// the affiliation type of the actor, one of the kc_affiliation_type values (the game's AffiliationType names in order); false if the actor has no affiliation component; game thread
+KC_API bool kc_affiliation(void *actor, int32_t *out);
+typedef enum {
+    KC_AFFILIATION_NONE = 0,
+    KC_AFFILIATION_ENEMY = 1,
+    KC_AFFILIATION_ENEMY_ZONAU = 2,
+    KC_AFFILIATION_PREDATOR = 3,
+    KC_AFFILIATION_ENEMY_LIKE_LIKE = 4,
+    KC_AFFILIATION_NEUTRAL = 5,
+    KC_AFFILIATION_PLAYER = 6,
+    KC_AFFILIATION_SAGE = 7,
+    KC_AFFILIATION_FRIENDLY = 8,
+    KC_AFFILIATION_DOMESTIC_ANIMAL = 9,
+    KC_AFFILIATION_PLAYER_CREATED = 10,
+    KC_AFFILIATION_ENEMY_ASSASSIN = 11,
+} kc_affiliation_type;
+// the HaveTalked flag of the actor in GameData, read as the game's query reads it; true when the key is missing. false if there is no GameData; game thread
+KC_API bool kc_talked_get(void *actor, bool *talked);
+// set the talked state of an NPC (bit 3 of its schedule flags) and write the GameData HaveTalked bool when the game's gates allow it, else the write waits for the game's schedule update; false if the actor has no AI schedule; game thread
+KC_API bool kc_talked_set(void *actor, bool talked);
+// each time an event is finished; name is the event's name, event the game's event record; runs on the game thread
+typedef void (*kc_talk_end_fn)(const char *name, void *event, void *user);
+KC_API int kc_on_talk_end(kc_plugin *p, kc_talk_end_fn fn, void *user);
+
+#ifdef __cplusplus
+}
+#endif

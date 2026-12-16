@@ -132,3 +132,4 @@ KC_API int kc_task(kc_fn fn, void *user);
 #include "kc/net.h"
 #include "kc/combat.h"
 #include "kc/equipment.h"
+#include "kc/npcs.h"

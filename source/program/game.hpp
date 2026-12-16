@@ -43,6 +43,8 @@ namespace kc::game {
     constexpr uintptr_t StructGetInt = 0x882864;        // (mgr, int32* out, ref, hash) -> bool
     constexpr uintptr_t StructSetInt = 0x80eb0c;        // (mgr, value, ref, hash)
     constexpr uintptr_t StructAddInt = 0x15d6930;       // (mgr, delta, ref, hash)
+    constexpr uintptr_t StructSetBool = 0x7ab63c;       // (mgr, value, ref, hash)
+    constexpr uintptr_t StructGetBool = 0xba7238;       // (mgr, bool* out, ref, hash) -> bool
 
     constexpr uintptr_t InitWorldSaveData = 0x19b32b0;   // (world mgr), new games only
     constexpr uintptr_t WorldOnLoad = 0x110f210;         // (world mgr), the end of every save load
@@ -145,4 +147,34 @@ namespace kc::game {
     constexpr uintptr_t ShopComp = 0x1b1d748;           // (actor) -> shop comp
     constexpr uintptr_t ShopGoodName = 0xe89efc;        // (good, const char** name) -> bool; NUL-terminates the good's name
     constexpr uintptr_t ShopPrice = 0x156f510;          // (good) -> s32 price
+
+    // npcs
+    constexpr uintptr_t EventEndBranch = 0xcfefc4;      // inline in the event-finished branch; x19 = event manager
+    constexpr uintptr_t BsaPush = 0xc6f540;             // (bsa comp, const uint32* message), ring push
+    constexpr uintptr_t SageParam = 0x1011428;          // (actor) -> sage common param comp
+    constexpr uintptr_t SageParamItem = 0x113b3bc;      // (sage param comp) -> object with the u32 sage type at +0xc4
+    constexpr uintptr_t RiderComp = 0x1152394;          // (actor) -> rider comp (comp 107)
+    constexpr uintptr_t ActorLinkVt = 0x42d6468;        // ActorLink class data; its vtable is this + 0x10
+    constexpr uintptr_t ActorLinkSet = 0x809ecc;        // (link, actor, u32 flag) -> bool; fills the link from the actor, flag 0 registers nothing
+    constexpr uintptr_t ActorLinkRelease = 0x76eb88;    // (link), ends the link's hold on its actor
+    constexpr uintptr_t Mount = 0x80a274;               // (rider comp, ActorLink*, u32 kind, u32 seat) -> bool; kind 0 does nothing
+    constexpr uintptr_t Dismount = 0x8096a8;            // (rider comp, u64 mode, bool flag) -> bool; mode is used as u32
+    constexpr uintptr_t AffiliationComp = 0xfa8004;     // (actor) -> affiliation comp (comp 7); its s32 at +0x28 is the type
+    constexpr uintptr_t ActorIdHash = 0x89011c;         // (const char* name, seed) -> u32 actor id
+    constexpr uintptr_t SystemItem = 0x11dc374;         // (mgr, index) -> system item; item 22 is the sage manager
+    constexpr uintptr_t SageWarp = 0x1965ef0;           // (sage mgr, float x, float z), warps the sages
+    constexpr uintptr_t SageWarpSoul = 0x19655d4;       // (sage mgr, float x, float z), warps the soul
+    constexpr uintptr_t SageFormationStep = 0x1964228;  // (sage mgr), one step for each of the five sage entries
+    constexpr uintptr_t SageBrakeAway = 0x1f0622c;      // (sage mgr, u32 type)
+    constexpr uintptr_t ItemNameIndex = 0x10c7840;      // (u32* out, const char** name) -> bool; index in the game's item name table
+    constexpr uintptr_t SageSoulHashes = 0x3828fb0;     // u32[20]: the GameData member hash of item index - 6
+    constexpr uintptr_t TalkedOwnerComp = 0x686048;     // (actor) -> the comp at actor+0x228 +0x88, the talked write's target
+    constexpr uintptr_t TalkedBusy = 0x10abb24;         // (comp, u64 0) -> bool; true while the comp is busy
+    constexpr uintptr_t TalkedWrite = 0x1579334;        // (mgr, bool talked, ref, u32 actor id), writes the HaveTalked bool
+    constexpr uintptr_t PlayerDataRoot = 0x4728538;     // holds the system scene PlayerData reads
+    constexpr uintptr_t PlayerData = 0xcdc904;          // (scene) -> player data: count at +0x50, system item list at +0x58
+    constexpr uintptr_t HorseOfItem = 0x15becd0;        // (system item 21) -> the horse comp
+    constexpr uintptr_t HorseRegister = 0x197ff00;      // (horse comp, ActorLink* or null, u32 flag)
+    constexpr uintptr_t HorseRegistered = 0x1995a54;    // (horse comp, ActorLink*) -> bool; the link is the registered horse
+    constexpr uintptr_t HorseFamiliarity = 0x197ec54;   // (horse comp) -> float familiarity, -1 when unknown
 }
