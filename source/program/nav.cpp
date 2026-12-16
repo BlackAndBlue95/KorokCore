@@ -1,0 +1,158 @@
+#include <cmath>
+#include <cstring>
+
+#include "core.hpp"
+
+namespace kc {
+namespace {
+    constexpr uint32_t PendingOffset = 0x2b8;
+    constexpr uint32_t FlagsOffset = 0x304;
+    constexpr uint32_t TerminatedBit = 1u << 5;
+    constexpr uint32_t GoalOffset = 0x1f8;
+    constexpr uint32_t GoalZOffset = 0x200;
+    constexpr float Arrived = 1e-4f;
+
+    // the path agent: [[actor+0x228]+0x370]+0x20
+    void* Agent(void* actor) {
+        void* comp = actor ? At<void* (*)(void*)>(game::PathComponent)(actor) : nullptr;
+        return comp ? Field<void*>(comp, 0x20) : nullptr;
+    }
+
+    // the agent's path object, whose point count the game reads at +0x28
+    void* Path(void* agent) { return agent ? Field<void*>(agent, 8) : nullptr; }
+
+    bool Terminated(void* agent) { return Field<uint32_t>(agent, FlagsOffset) & TerminatedBit; }
+    bool Pending(void* agent) { return Field<uint8_t>(agent, PendingOffset) != 0; }
+
+    // the goal the agent last took; a request is only made when it changes
+    bool SameGoal(void* agent, const float goal[3]) {
+        return memcmp(static_cast<char*>(agent) + GoalOffset, goal, 2 * sizeof(float)) == 0 &&
+               memcmp(static_cast<char*>(agent) + GoalZOffset, goal + 2, sizeof(float)) == 0;
+    }
+
+    void SetVelocity(void* actor, const float v[3]) { kc_body_velocity_set(actor, v); }
+}
+}
+
+using kc::At;
+using kc::Field;
+namespace game = kc::game;
+
+bool kc_nav_move_to(void* actor, const float goal[3], float speed) {
+    void* agent = kc::Agent(actor);
+    float pos[3];
+    if (!agent || !goal || !(speed >= 0.0f) || !kc_actor_pos(actor, pos)) return false;
+    if (!kc_body(actor)) return false;
+    if (!kc::SameGoal(agent, goal)) At<void (*)(void*, const float*)>(game::PathRequest)(agent, goal);
+    if (kc::Terminated(agent)) {
+        const float zero[3] = {};
+        kc::SetVelocity(actor, zero);
+        return true;
+    }
+    float target[3];
+    At<void (*)(void*, float*)>(game::PathGoal)(agent, target);
+    if (std::isnan(target[0])) memcpy(target, goal, sizeof target);
+    float d[3] = {target[0] - pos[0], target[1] - pos[1], target[2] - pos[2]};
+    const float length = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+    if (length < kc::Arrived) {
+        const float zero[3] = {};
+        kc::SetVelocity(actor, zero);
+        return false;
+    }
+    const float scale = speed / length;
+    const float v[3] = {d[0] * scale, d[1] * scale, d[2] * scale};
+    kc::SetVelocity(actor, v);
+    return false;
+}
+
+int32_t kc_nav_path_count(void* actor) {
+    void* path = kc::Path(kc::Agent(actor));
+    return path ? At<int32_t (*)(void*)>(game::PathCount)(path) : 0;
+}
+
+bool kc_nav_path_point(void* actor, int32_t index, float out[3]) {
+    void* path = kc::Path(kc::Agent(actor));
+    if (!path || !out || index < 0 || index >= At<int32_t (*)(void*)>(game::PathCount)(path)) return false;
+    At<void (*)(void*, int32_t, float*)>(game::PathPoint)(path, index, out);
+    return true;
+}
+
+bool kc_nav_goal(void* actor, float out[3]) {
+    void* agent = kc::Agent(actor);
+    if (!agent || !out) return false;
+    At<void (*)(void*, float*)>(game::PathGoal)(agent, out);
+    return !std::isnan(out[0]);
+}
+
+float kc_nav_path_length(void* actor, float limit) {
+    void* agent = kc::Agent(actor);
+    return agent ? At<float (*)(void*, float)>(game::PathLength)(agent, limit) : -1.0f;
+}
+
+bool kc_nav_path_terminated(void* actor) {
+    void* agent = kc::Agent(actor);
+    return agent && kc::Terminated(agent);
+}
+
+bool kc_nav_requesting(void* actor) {
+    void* agent = kc::Agent(actor);
+    return agent && kc::Pending(agent);
+}
+
+bool kc_nav_reachable(void* actor) {
+    void* agent = kc::Agent(actor);
+    return agent && !kc::Pending(agent) && kc_nav_path_count(actor) >= 1;
+}
+
+bool kc_nav_los(void* actor, const float from[3], const float to[3], float* out) {
+    void* agent = kc::Agent(actor);
+    if (!agent || !from || !to) return false;
+    float distance;
+    void* world = reinterpret_cast<void*>(Field<uintptr_t>(actor, 0x30) & ~uintptr_t(3));
+    return At<bool (*)(void*, const float*, void*, const float*, float*)>(game::LineOfSight)(
+        actor, from, world, to, out ? out : &distance);
+}
+
+bool kc_nav_closest(void* actor, const float pos[3], float radius, float out[3]) {
+    void* agent = kc::Agent(actor);
+    if (!agent || !pos || !out) return false;
+    uint16_t flags = 0;
+    const uint32_t found = At<uint32_t (*)(void*, const float*, float*, uintptr_t, uint16_t*, bool, float)>(game::ClosestNavPoint)(
+        agent, pos, out, 0, &flags, false, radius);
+    return (found & 1) != 0;
+}
+
+void* kc_rail_get(void* actor, uint32_t key) { return actor ? At<void* (*)(void*, uint32_t)>(game::RailOf)(actor, key) : nullptr; }
+
+void* kc_rail_list(void* actor) { return actor ? At<void* (*)(void*)>(game::RailList)(actor) : nullptr; }
+
+bool kc_rail_nearest(void* rail, const float pos[3], float out[3], float* t) {
+    if (!rail || !pos || !out) return false;
+    const int32_t count = Field<int32_t>(rail, 0x10);
+    const int32_t total = count + Field<int8_t>(rail, 0x40);
+    if (count < 1 || total < 2) return false;
+    float best = __builtin_inff();
+    float best_t = 0.0f;
+    for (int32_t i = 1; i < total; ++i) {
+        void* a = At<void* (*)(void*, int32_t)>(game::RailElement)(rail, i - 1);
+        void* b = At<void* (*)(void*, int32_t)>(game::RailElement)(rail, i % count);
+        float p[3];
+        float local_t = 0.0f;
+        const float dist = At<float (*)(float*, float*, void*, void*, const float*)>(game::RailProject)(p, &local_t, a, b, pos);
+        if (dist < best) {
+            best = dist;
+            out[0] = p[0];
+            out[1] = p[1];
+            out[2] = p[2];
+            best_t = static_cast<float>(i - 1) + local_t;
+        }
+    }
+    if (t) *t = best_t;
+    return true;
+}
+
+bool kc_rail_point(void* rail, float t, float pos[3], float tangent[3]) {
+    if (!rail || !pos) return false;
+    At<void (*)(void*, float, float*, float*, uintptr_t)>(game::RailTangent)(rail, t, pos, tangent, 0);
+    return true;
+}

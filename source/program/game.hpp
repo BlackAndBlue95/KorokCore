@@ -299,4 +299,20 @@ namespace kc::game {
     constexpr uintptr_t ContactOwner = 0x9f9c38;         // (entry {Body*, u8 flags}) -> the other body's owner
     constexpr uintptr_t LinkHolderLock = 0x2b17270;      // (link holder) lock, paired with LinkUnlock
     constexpr uintptr_t LinkTarget = 0x74ad6c;           // (link {holder, id}) -> entity, NULL when none or of an excluded kind
+
+    // navigation
+    constexpr uintptr_t PathComponent = 0xea10c8;        // (actor) -> the path component
+    constexpr uintptr_t PathRequest = 0x1340090;         // (agent, const Vec3* goal); sets agent+0x1f8, +0x200 and pending +0x2b8
+    constexpr uintptr_t PathGoal = 0x1024428;            // (agent, Vec3* out); point 0, NaN x when none
+    constexpr uintptr_t PathCount = 0x1024490;           // (path) -> int
+    constexpr uintptr_t PathPoint = 0x1024498;           // (path, index, Vec3* out)
+    constexpr uintptr_t PathLength = 0x23acabc;          // (agent, float limit) -> float, -1 without a path
+    constexpr uintptr_t LineOfSight = 0xc7120c;          // (actor, from, world, to, float* out) -> bool
+    constexpr uintptr_t ClosestNavPoint = 0x1103ff4;     // (agent, pos, out, 0, uint16* flags, bool, float radius) -> bool
+    constexpr uintptr_t RailOf = 0x14c93d0;              // (actor, key) -> rail, NULL when empty
+    constexpr uintptr_t RailList = 0xaddc48;             // (actor) -> the rail list
+    constexpr uintptr_t RailTangent = 0xa1b260;          // (rail, float t, Vec3* pos, Vec3* tangent or NULL, 0)
+    constexpr uintptr_t RailElement = 0x1110844;         // (rail, index) -> element
+    constexpr uintptr_t RailElementPos = 0x1110834;      // (element) -> Vec3*
+    constexpr uintptr_t RailProject = 0x24924cc;         // (Vec3* out, float* t, elemA, elemB, Vec3* pos) -> squared distance
 }
