@@ -110,4 +110,20 @@ namespace kc::game {
     constexpr uintptr_t LifeRest = 0x156c2e0;           // (&life comp slot) -> s32, life left after the record offset
     constexpr uintptr_t AiRedirectArgA = 0xd3d9e0;      // () -> static object, the argument of the first battle redirect
     constexpr uintptr_t AiRedirectArgB = 0xdd59c0;      // () -> static object, the argument of the second battle redirect
+
+    // equipment
+    constexpr uintptr_t EquipSlot = 0x15d22e0;          // (slot value) -> internal slot, 0 when not a slot
+    constexpr uintptr_t EquipOccupied = 0xcaf228;       // (equip comp, slot) -> bool
+    constexpr uintptr_t EquipCreate = 0xd40ea4;         // (equip comp, slot, &name, state, -1, -1, &attach, 1, effType, effValue, 0, -1)
+    constexpr uintptr_t NameBase = 0x7af0b4;            // (name buffer, const char** source), base name
+    constexpr uintptr_t WeaponType = 0x102a018;         // (&weapon comp) -> weapon type
+    constexpr uintptr_t ArmorSeriesIndex = 0xb7cec8;    // (&armor comp) -> series index
+    constexpr uintptr_t ArmorSeriesNames = 0x4311390;   // const char* table indexed by armor series (0 None .. 45 ThunderHelm)
+    constexpr uintptr_t EquipDrop = 0x1342dac;          // (equip comp, DropRequest*, slot, 0, weapon flag, 0)
+    constexpr uintptr_t DropVectors = 0x16ce490;        // (equip comp, slot, float* velocity, float* angular), scales both by 0.3 for kind 3 equipment
+    constexpr uintptr_t DropMemoryUnlink = 0x1709ec0;   // (actor, slot), releases the memory equipment for slots 0, 3, 4
+    constexpr uintptr_t DropRateRoot = 0x471dcb0;       // its +0xc8 +0xc0 +0x70 float is the drop rate
+    constexpr uintptr_t DropSlowScale = 0x3811cd0;      // float 0.6, the drop scale when the rate is below 1
+    constexpr uintptr_t DropSpinScale = 0x3812720;      // float -0.5236, the spin factor of a drop
+    constexpr uintptr_t DurabilityNotify = 0xf13628;    // (life comp), stores a new durability
 }
