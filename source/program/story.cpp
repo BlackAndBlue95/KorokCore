@@ -236,7 +236,7 @@ bool kc_event_playing(void) {
 
 bool kc_event_skip(void) {
     void* mgr = kc::Global(game::EventMgr);
-    if (!mgr || !(At<uint64_t (*)(void*, uint32_t)>(game::EventPlaying)(mgr, 0) & 1)) return false;
+    if (!mgr || !(At<uint64_t (*)(void*, uint32_t)>(game::EventPlaying)(mgr, 1) & 1)) return false;
     void* ev = kc::CurrentEvent(mgr);
     if (!ev) return false;
     At<void (*)(void*, uint32_t)>(game::EventSkipMark)(ev, 1);
