@@ -5,7 +5,7 @@
 .hidden korok_func_stubs
 korok_func_stubs:
 .set i, 0
-.rept 64
+.rept 128
     adrp x16, korok_func_heads + 8 * i
     ldr x16, [x16, #:lo12:korok_func_heads + 8 * i]
     br x16

@@ -8,7 +8,7 @@
 extern "C" {
     extern char __code_start__[], __code_end__[];
     extern char korok_func_stubs[], korok_branch_stubs[];
-    constinit uintptr_t korok_func_heads[64];
+    constinit uintptr_t korok_func_heads[128];
     uintptr_t korok_branch_run(kc_regs* r, uint32_t slot);
 }
 
@@ -16,7 +16,7 @@ namespace kc {
 namespace {
     enum Kind : uint8_t { Func, Inline, Branch, Kinds };
 
-    constexpr size_t Slots[Kinds] = {64, 96, 96};
+    constexpr size_t Slots[Kinds] = {128, 96, 96};
     constexpr size_t MaxHandlers = 8;
     constexpr size_t StubSize = 16;
 
@@ -132,7 +132,10 @@ namespace {
         if (s && (s->kind != kind || kind == Branch)) return KC_ECONFLICT;
         if (s && s->count == MaxHandlers) return KC_EFULL;
         if (!s) {
-            if (used[kind] == Slots[kind]) return KC_EFULL;
+            if (used[kind] == Slots[kind]) {
+                kc_log("korokcore: %s's hook at main+%#lx: all %zu sites of its kind are taken", p->name, offset, Slots[kind]);
+                return KC_EFULL;
+            }
             s = &sites[siteCount++];
             s->offset = offset;
             s->kind = kind;
