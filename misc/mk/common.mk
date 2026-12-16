@@ -162,6 +162,19 @@ $(OFILES_SRC)	: $(HFILES_BIN)
 	@echo $(notdir $<)
 	@$(bin2o)
 
+#---------------------------------------------------------------------------------
+# textures go in as they are, between <name>_bntx and <name>_bntx_end; no bin2s needed
+#---------------------------------------------------------------------------------
+define incbin
+	@printf '\t.section .rodata.$(1), "a"\n\t.balign 16\n\t.global $(1), $(1)_end\n$(1):\n\t.incbin "$<"\n$(1)_end:\n' | $(AS) -o $(<F).o
+	@printf '#pragma once\n#include <stdint.h>\nextern const uint8_t $(1)[], $(1)_end[];\n' > $(1).h
+endef
+
+%.bntx.o	%_bntx.h :	%.bntx
+#---------------------------------------------------------------------------------
+	@echo $(notdir $<)
+	$(call incbin,$(subst .,_,$(<F)))
+
 -include $(DEPENDS)
 
 #---------------------------------------------------------------------------------------
