@@ -24,11 +24,30 @@ When the game has mounted its files, the loader reads `korokcore/plugins/` from 
    ([details](../troubleshooting#a-plugin-that-crashed-the-game-while-starting)).
 3. Each plugin gets a row on the settings list, with its load toggle. Plugins turned off there are skipped.
 4. The rest are checked: that each is an NRO, that everything it imports exists, and that it isn't a copy of another.
-   Their hashes go to `nn::ro`, which loads only registered code.
+   The loader also reads each one's [`kc_plugin_needs`](../reference/kc#kc_plugin_needs) here, from the file. Their
+   hashes go to `nn::ro`, which loads only registered code.
 5. One at a time, each is loaded and its `kc_plugin_main` called. The plugin's name is in `starting.txt` while that
-   runs.
+   runs. A plugin with needs waits until all of them have started; if one of them is missing, turned off or failed,
+   it doesn't start at all, and its row says which one.
 
 A hook a plugin sets in `kc_plugin_main` is written into the game's code before the call returns.
+
+## Plugins that need other plugins
+
+A plugin built on top of another one, say a weapon pack that uses a shared framework plugin, names that plugin's file
+in `kc_plugin_needs`:
+
+```c
+const char kc_plugin_needs[] = "gz_core";
+```
+
+Several names go in one string, separated by spaces. With that, the plugin's `kc_plugin_main` runs after
+`gz_core.nro`'s, so [`kc_find`](../reference/kc#kc_find) already sees whatever `gz_core` published. If `gz_core.nro`
+is turned off or missing, the plugin stays off too instead of running half-connected, and its caption on the settings
+list reads "needs gz_core.nro, which is not running" (or "not installed").
+
+Plugins built with `plugin.mk` export `kc_plugin_needs` already. A plugin built some other way has to export it as a
+global symbol, as it does `kc_plugin_main`.
 
 ## Registration closes
 
@@ -38,7 +57,7 @@ Next the game builds its list of modules. KorokCore adds itself as the 78th, aft
 
 Being in the module list is how KorokCore gets its callbacks. As the game initialises each module,
 [`kc_on_module`](../reference/kc#kc_on_module) runs with its index; once all of them are done,
-[`kc_on_init`](../reference/kc#kc_on_init) runs once. Plugins can register in any order, so
+[`kc_on_init`](../reference/kc#kc_on_init) runs once. Apart from needs, plugins can register in any order, so
 [`kc_find`](../reference/kc#kc_find) is reliable from `kc_on_init` on.
 
 ## Every frame
