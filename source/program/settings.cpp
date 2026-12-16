@@ -14,7 +14,7 @@ namespace {
     constexpr uint32_t PageToggle = KC_PAD_RSTICK;
     constexpr char PageHeading[] = "Mod settings (R stick: back to the list)";
 
-    enum Kind : uint8_t { Toggle, Choice, Slider };
+    enum Kind : uint8_t { Toggle, Choice, Slider, Action };
 
     struct Setting {
         kc_plugin* owner;
@@ -24,6 +24,9 @@ namespace {
         uint32_t count;
         char option[MaxOptions][OptionSize];
         float min, max, step, def;
+        kc_fn fn;
+        kc_settings_text_fn text;
+        void* user;
     };
 
     constinit Setting settings[MaxSettings];
@@ -51,12 +54,14 @@ namespace {
                 return v < 0 ? 0.0f : v > top ? top : std::round(v);
             }
             case Slider: return v < s.min ? s.min : v > s.max ? s.max : v;
+            case Action: return 0.0f;
         }
         return s.def;
     }
 
     void Save(size_t i) {
         const Setting& s = settings[i];
+        if (s.kind == Action) return;
         const float v = values[i].load(std::memory_order_relaxed);
         char text[OptionSize];
         if (s.kind == Slider) snprintf(text, sizeof(text), "%g", v);
@@ -69,6 +74,7 @@ namespace {
         if (loaded) return;
         loaded = true;
         for (size_t i = 0; i < settingCount; i++) {
+            if (settings[i].kind == Action) continue;
             float v;
             if (kc_config_float(settings[i].owner, settings[i].key, &v)) {
                 values[i].store(Sanitize(settings[i], v), std::memory_order_relaxed);
@@ -122,6 +128,7 @@ namespace {
             case Toggle: next = v >= 0.5f ? 0.0f : 1.0f; break;
             case Choice: next = float((int(v) + dir + int(s.count)) % int(s.count)); break;
             case Slider: next = Sanitize(s, s.min + (std::round((v - s.min) / s.step) + dir) * s.step); break;
+            case Action: return;
         }
         values[i].store(next, std::memory_order_relaxed);
         Save(i);
@@ -145,8 +152,13 @@ namespace {
         if (y > 0) cursor = cursor ? cursor - 1 : settingCount - 1;
         if (y < 0) cursor = cursor + 1 < settingCount ? cursor + 1 : 0;
         const Setting& s = settings[cursor];
-        if (x) Change(cursor, x);
-        else if ((pad.pressed & KC_PAD_A) && s.kind != Slider) Change(cursor, 1);
+        if (s.kind == Action) {
+            if (pad.pressed & KC_PAD_A) s.fn(s.user);
+        } else if (x) {
+            Change(cursor, x);
+        } else if ((pad.pressed & KC_PAD_A) && s.kind != Slider) {
+            Change(cursor, 1);
+        }
     }
 
     void ValueText(size_t i, char* out, size_t size) {
@@ -156,6 +168,11 @@ namespace {
             case Toggle: snprintf(out, size, "%s", v >= 0.5f ? "On" : "Off"); break;
             case Choice: snprintf(out, size, "%s", s.option[int(v)]); break;
             case Slider: snprintf(out, size, "%g", v); break;
+            case Action: {
+                const char* t = s.text ? s.text(s.user) : nullptr;
+                snprintf(out, size, "%s", t && *t ? t : "Press A");
+                break;
+            }
         }
     }
 
@@ -270,6 +287,16 @@ int kc_settings_slider(kc_plugin* p, const char* key, const char* label, float m
     s.max = max;
     s.step = step;
     s.def = def;
+    return kc::Register(p, key, label, s);
+}
+
+int kc_settings_action(kc_plugin* p, const char* key, const char* label, kc_fn fn, kc_settings_text_fn text, void* user) {
+    if (!fn) return KC_EARGS;
+    kc::Setting s = {};
+    s.kind = kc::Action;
+    s.fn = fn;
+    s.text = text;
+    s.user = user;
     return kc::Register(p, key, label, s);
 }
 
