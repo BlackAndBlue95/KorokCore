@@ -349,7 +349,8 @@ int32_t kc_spawn_state(const kc_handle* handle) {
 bool kc_spawn_take(kc_handle* handle) {
     if (kc_spawn_state(handle) != KC_SPAWN_READY) return false;
     kc::PrepareLink(handle);
-    return At<uint32_t (*)(void*, void*, uint32_t, uint32_t)>(game::HandleTake)(handle->data, kc::LinkOf(handle), 0, 0) & 1;
+    // the take's wake flag: a made actor waits asleep until something wakes it, and nothing does for one made here
+    return At<uint32_t (*)(void*, void*, uint32_t, uint32_t)>(game::HandleTake)(handle->data, kc::LinkOf(handle), 1, 0) & 1;
 }
 
 bool kc_with_spawned(kc_handle* handle, kc_actor_fn fn, void* user) {

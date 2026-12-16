@@ -108,7 +108,8 @@ enum {
     KC_SPAWN_FAILED,   // the game gave up
 };
 KC_API int32_t kc_spawn_state(const kc_handle *handle);
-// take a ready actor into the handle and end the request; false in any other state
+// take a ready actor into the handle, end the request and wake the actor so it starts to update; false in any other
+// state
 KC_API bool kc_spawn_take(kc_handle *handle);
 // runs fn with the handle's actor under the game's lock; false when the handle has none
 KC_API bool kc_with_spawned(kc_handle *handle, kc_actor_fn fn, void *user);
