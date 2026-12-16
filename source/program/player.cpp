@@ -19,8 +19,6 @@ namespace {
     constexpr uintptr_t TemperatureValue = 0x14c;
     constexpr uintptr_t LockWord = 0x28;
     constexpr uintptr_t BuffDisabled = 0x1a8;
-    constexpr uintptr_t SlowMotionReason = 0x130c;  // u32
-    constexpr uintptr_t SlowMotionActive = 0x1314;  // u8, the start's flag argument; the end clears it
     constexpr uint32_t FlurryReason = 5;
     constexpr int32_t JustAvoidAttackVerb = 144;
     constexpr int TemperatureLock = 35;
@@ -176,7 +174,7 @@ int kc_on_flurry(kc_plugin* p, kc_flurry_fn fn, void* user) { return kc::OnFlurr
 
 bool kc_flurry_active(void* actor) {
     void* comp = kc::PlayerComp(actor);
-    return comp && Field<uint32_t>(comp, kc::SlowMotionReason) == kc::FlurryReason && Field<uint8_t>(comp, kc::SlowMotionActive);
+    return comp && (At<uint32_t (*)(void*, const uint32_t*)>(game::SlowMotionIs)(comp, &kc::FlurryReason) & 1);
 }
 
 bool kc_slow_motion(uint32_t reason, float scale, bool on) {

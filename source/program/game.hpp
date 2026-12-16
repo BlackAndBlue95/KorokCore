@@ -547,6 +547,7 @@ namespace kc::game {
     constexpr uintptr_t FlurryEnd = 0x1d67774;        // ExecutePlayerJustAvoidAttack leave (node)
     constexpr uintptr_t SlowMotion = 0x1725044;       // (player comp, u32* reason, float scale, flag)
     constexpr uintptr_t SlowMotionEnd = 0x1d2d91c;    // (player comp)
+    constexpr uintptr_t SlowMotionIs = 0x1721abc;     // (player comp, u32* reason) -> bool; the reason now running, once a start is taken up
     constexpr uintptr_t RestartPos = 0x156d948;       // (&player slot) -> float[3]
     constexpr uintptr_t RestartYaw = 0x156d97c;       // (&player slot) -> float yaw
     constexpr uintptr_t Temperature = 0x6de6e4;       // (actor) -> world info, holder + 0x518
