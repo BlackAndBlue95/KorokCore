@@ -337,7 +337,8 @@ int kc_node_class(kc_plugin* p, const char* name, kc_node_kind kind, uint32_t st
 }
 
 int kc_node_class_def(kc_plugin* p, const char* category, const char* name, kc_node_kind kind, uint32_t state_size, const kc_node_def* def, void* user) {
-    if (!def) return KC_EARGS;
+    static constexpr kc_node_def none = {};
+    if (!def && (kind == KC_NODE_PULSE_AND || kind == KC_NODE_PULSE_OR)) def = &none;
     return kc::Register(p, category, name, kind, state_size, def, user);
 }
 
