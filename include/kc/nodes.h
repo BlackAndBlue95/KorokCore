@@ -99,6 +99,12 @@ KC_API void kc_node_set_actor(void *node, int slot, void *actor);
 KC_API void *kc_node_actor(void *node);
 KC_API void *kc_node_state(void *node);
 
+// from any node callback or kc_task (game objects; not from another thread)
+// the brain verb of an actor (the game's BSA brain), force as the file's ForceActionSequenceChange
+KC_API bool kc_brain_verb(void *actor, int32_t verb, bool force);
+// an action verb in the action slot of an actor's BSA
+KC_API bool kc_action_verb(void *actor, int32_t slot, int32_t verb);
+
 #ifdef __cplusplus
 }
 #endif

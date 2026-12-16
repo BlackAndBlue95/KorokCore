@@ -402,4 +402,9 @@ namespace kc::game {
     constexpr uintptr_t ActorLinkVtable = 0x42d6478;     // the 0x48-byte ActorLink of an output
     constexpr uintptr_t LinkClear = 0x9de880;            // (link)
     constexpr uintptr_t PointerPublish = 0x129aa24;      // (&slot, value): writes the output's target
+
+    // brain
+    constexpr uintptr_t BrainVerb = 0xfa6b78;            // (bsa, verb, force, unused)
+    constexpr uintptr_t ActionVerb = 0xa29340;           // (bsa, request[0x60], 1)
+    constexpr uint32_t BsaComponent = 20;                // kc_component index of BSARef (0x158)
 }
