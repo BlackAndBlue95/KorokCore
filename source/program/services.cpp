@@ -92,5 +92,8 @@ void kc_log(const char* fmt, ...) {
     const int n = vsnprintf(buf, sizeof(buf), fmt, ap);
     va_end(ap);
     kc::logBusy.clear(std::memory_order_release);
-    if (n > 0) svcOutputDebugString(buf, std::min<size_t>(n, sizeof(buf) - 1));
+    if (n <= 0) return;
+    const size_t size = std::min<size_t>(n, sizeof(buf) - 1);
+    svcOutputDebugString(buf, size);
+    kc::AppendLog(buf, size);
 }

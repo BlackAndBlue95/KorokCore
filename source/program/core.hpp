@@ -86,4 +86,5 @@ namespace kc {
     void StartPlacement();
     void StartVersion();
     bool BuildOk();
+    void AppendLog(const char* text, size_t size);
 }
