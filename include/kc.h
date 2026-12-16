@@ -139,3 +139,4 @@ KC_API int kc_task(kc_fn fn, void *user);
 #include "kc/files.h"
 #include "kc/fx.h"
 #include "kc/sound.h"
+#include "kc/settings.h"

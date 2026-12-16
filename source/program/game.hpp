@@ -259,4 +259,11 @@ namespace kc::game {
     // rumble
     constexpr uintptr_t RumbleModuleVar = 0x462ee90;   // GOT: holds the address of the rumble module variable (0x4727978)
     constexpr uintptr_t RumblePlay = 0x1374e3c;        // (module, const char** name, 0, -1, 1, float seconds, float gain)
+
+    // settings
+    constexpr char OptionsScreen[] = "SystemOption_00";   // the Options screen's layout name
+    constexpr char OptionsList[] = "N_SlideArea_00";      // the game's row list, hidden while the page is up
+    constexpr char OptionsCaption[] = "T_Caption_00";     // caption box; the page writes its heading and rows here
+    constexpr uintptr_t OptionsFocus = 0x1b28ba4;         // (screen, focused row item): writes the caption for that row
+    constexpr uintptr_t OptionsFocusItem = 0x218;         // screen field: the focused row item
 }
