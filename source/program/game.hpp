@@ -152,6 +152,7 @@ namespace kc::game {
     constexpr uintptr_t DropSlowScale = 0x3811cd0;      // float 0.6, the drop scale when the rate is below 1
     constexpr uintptr_t DropSpinScale = 0x3812720;      // float -0.5236, the spin factor of a drop
     constexpr uintptr_t DurabilityNotify = 0xf13628;    // (life comp), stores a new durability
+    constexpr uintptr_t LifeSave = 0x64bf28;            // (life comp) saves counters tied to game data, as the weapon in hand's are
 
     // items
     constexpr uintptr_t GameFlagS32 = 0xf39b90;         // (mgr, int32* out, hash) -> bool

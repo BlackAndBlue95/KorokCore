@@ -50,6 +50,8 @@ namespace {
         const int32_t v = life < 0 ? 0 : life > top ? top : life;
         if (void* damage = Field<void*>(comp, LifeDamage)) Field<int32_t>(damage, CounterValue) = top - v;
         Field<int32_t>(value, CounterValue) = v;
+        // counters tied to game data are loaded back from it every frame
+        At<void (*)(void*)>(game::LifeSave)(comp);
         return true;
     }
 
