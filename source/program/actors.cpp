@@ -35,6 +35,13 @@ namespace {
         reinterpret_cast<void (*)(void*, const Message*)>(vt[0x90 / 8])(life, &msg);
         return true;
     }
+
+    // the game moves a character's body itself; a prop's main body gets the same matrix the game gives a character's
+    void Place(void* actor, const float m[12], uint32_t move) {
+        At<void (*)(void*, const float*, uint32_t)>(game::SetTransform)(actor, m, move);
+        if (At<void* (*)(void*)>(game::CctBody)(actor)) return;
+        if (void* body = kc_body(actor)) At<void (*)(void*, const float*)>(game::BodySetMatrix)(body, m);
+    }
 }
 
 void SeenPlayer(void* actor) { player.store(actor, std::memory_order_relaxed); }
@@ -378,13 +385,13 @@ const char* kc_actor_info_by_hash(uint32_t hash) {
 
 bool kc_actor_transform_set(void* actor, const float m[12]) {
     if (!actor || !m) return false;
-    At<void (*)(void*, const float*, uint32_t)>(game::SetTransform)(actor, m, 0);
+    kc::Place(actor, m, 0);
     return true;
 }
 
 bool kc_actor_move_to(void* actor, const float m[12]) {
     if (!actor || !m) return false;
-    At<void (*)(void*, const float*, uint32_t)>(game::SetTransform)(actor, m, 1);
+    kc::Place(actor, m, 1);
     return true;
 }
 

@@ -322,6 +322,7 @@ namespace kc::game {
     // physics
     constexpr uintptr_t CctBody = 0x1346e94;             // (actor) -> the character body, NULL when it has none
     constexpr uintptr_t CctController = 0xc6d118;        // (actor) -> the controller wrapper: entities at +0xe0, controller at +8
+    constexpr uintptr_t BodySetMatrix = 0x748c30;        // (body, const float m[12]) under the body lock; NaN refused
     constexpr uintptr_t BodySetVelocity = 0xacc874;      // (body, const float vel[3]); a NaN vel is refused
     constexpr uintptr_t BodySetAngularVelocity = 0xacc65c;   // (body, const float vel[3])
     constexpr uintptr_t ControllerVelocity = 0x1321ad4;  // (controller wrapper, Vec3* out)
