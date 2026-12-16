@@ -1,30 +1,42 @@
-#include <array>
 #include <cstddef>
 #include <cstring>
 #include <atomic>
-#include <utility>
 
 #include "core.hpp"
 #include "nn/os.hpp"
+
+extern "C" {
+    extern char korok_tag_stubs[];
+    struct TagJump {
+        void* target;
+        uint64_t tagged;
+    };
+    TagJump korok_tag_push(uint32_t index, uintptr_t lr);
+    uintptr_t korok_tag_pop(void);
+}
 
 namespace kc {
 namespace {
     constexpr size_t MaxFilters = 32;
     constexpr uint32_t NameBuffer = 256;
 
-    // the game's entries take up to ten argument words; each tagged entry forwards all of them
-    using Entry = uint64_t (*)(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
-
     constinit Callbacks<kc_spawn_fn, MaxFilters> spawns;
     constinit Callbacks<kc_damage_filter_fn, MaxFilters> damages;
     constinit Callbacks<kc_anim_filter_fn, MaxFilters> anims;
     constinit Callbacks<kc_cook_fn, MaxFilters> cooks;
 
-    // the source tag of the innermost tagged entry on each thread, keyed by the thread handle
-    constexpr size_t ThreadSlots = 16;
+    // the source tag of the innermost tagged entry on each thread, keyed by the thread handle; each entry keeps the
+    // return address it replaced and the tag it hid
+    constexpr size_t ThreadSlots = 16, TagDepth = 8;
+    struct TagFrame {
+        uintptr_t lr;
+        kc_spawn_source source;
+    };
     struct SourceTag {
         std::atomic<void*> thread;
         kc_spawn_source source;
+        uint32_t depth;
+        TagFrame frames[TagDepth];
     };
     constinit SourceTag sourceTags[ThreadSlots];
 
@@ -68,29 +80,15 @@ namespace {
     constexpr size_t Tags = 6;
     constexpr kc_spawn_source TagSource[Tags] = {KC_SPAWN_PLACEMENT, KC_SPAWN_DROP, KC_SPAWN_EQUIPMENT, KC_SPAWN_ATTACHMENT, KC_SPAWN_CONNECTED, KC_SPAWN_CONNECTED};
     constexpr uintptr_t TagSite[Tags] = {game::PlacementWalk, game::DropCreate, game::EquipmentUserCreate, game::AttachmentCreate, game::ConnectedCreate, game::ConnectedCreateSync};
-    constinit Entry tagNext[Tags];
-
-    template <size_t I> uint64_t Tagged(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5, uint64_t a6, uint64_t a7, uint64_t a8, uint64_t a9) {
-        SourceTag* t = TagFor(nn::os::GetCurrentThread(), true);
-        if (!t) return tagNext[I](a0, a1, a2, a3, a4, a5, a6, a7, a8, a9);
-        const kc_spawn_source prev = t->source;
-        t->source = TagSource[I];
-        const uint64_t r = tagNext[I](a0, a1, a2, a3, a4, a5, a6, a7, a8, a9);
-        t->source = prev;
-        return r;
-    }
-
-    template <size_t... I> constexpr std::array<Entry, sizeof...(I)> TaggedEntries(std::index_sequence<I...>) {
-        return {&Tagged<I>...};
-    }
-    constexpr auto taggedEntries = TaggedEntries(std::make_index_sequence<Tags>());
+    constinit void* tagNext[Tags];
+    constexpr size_t TagStubSize = 8;
 
     int ArmSpawn() {
         static constinit int armed = -1;
         if (armed < 0) {
             armed = AddFunc(&core, game::ActorSlotCreate, CoreOrder, reinterpret_cast<void*>(Create), reinterpret_cast<void**>(&CreateNext));
             for (size_t i = 0; armed == KC_OK && i < Tags; i++)
-                armed = AddFunc(&core, TagSite[i], CoreOrder, reinterpret_cast<void*>(taggedEntries[i]), reinterpret_cast<void**>(&tagNext[i]));
+                armed = AddFunc(&core, TagSite[i], CoreOrder, korok_tag_stubs + i * TagStubSize, &tagNext[i]);
         }
         return armed;
     }
@@ -156,6 +154,22 @@ namespace {
         return armed;
     }
 }
+}
+
+extern "C" TagJump korok_tag_push(uint32_t index, uintptr_t lr) {
+    kc::SourceTag* t = kc::TagFor(nn::os::GetCurrentThread(), true);
+    if (!t || t->depth == kc::TagDepth) return {kc::tagNext[index], 0};
+    t->frames[t->depth++] = {lr, t->source};
+    t->source = kc::TagSource[index];
+    return {kc::tagNext[index], 1};
+}
+
+// only reached through a return korok_tag_push replaced on this thread
+extern "C" uintptr_t korok_tag_pop(void) {
+    kc::SourceTag* t = kc::TagFor(nn::os::GetCurrentThread(), false);
+    const kc::TagFrame f = t->frames[--t->depth];
+    t->source = f.source;
+    return f.lr;
 }
 
 int kc_filter_spawn(kc_plugin* p, int order, kc_spawn_fn fn, void* user) {

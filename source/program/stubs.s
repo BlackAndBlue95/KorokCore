@@ -104,3 +104,59 @@ korok_branch_entry:
     ldr x30, [sp, #0xf0]
     add sp, sp, #0x110
     br x17
+
+// Spawn source tags: the game's function runs on the caller's own stack and returns through korok_tag_leave, which
+// drops the tag; korok_tag_push declines (and the return is left alone) when the thread has no room
+.balign 8
+.global korok_tag_stubs
+.hidden korok_tag_stubs
+korok_tag_stubs:
+.set i, 0
+.rept 6
+    mov w16, #i
+    b korok_tag_enter
+.set i, i + 1
+.endr
+
+korok_tag_enter:
+    sub sp, sp, #0xd0
+    stp x0, x1, [sp, #0x00]
+    stp x2, x3, [sp, #0x10]
+    stp x4, x5, [sp, #0x20]
+    stp x6, x7, [sp, #0x30]
+    stp x8, x30, [sp, #0x40]
+    stp q0, q1, [sp, #0x50]
+    stp q2, q3, [sp, #0x70]
+    stp q4, q5, [sp, #0x90]
+    stp q6, q7, [sp, #0xb0]
+    mov w0, w16
+    mov x1, x30
+    bl korok_tag_push
+    mov x16, x0
+    mov x17, x1
+    ldp q6, q7, [sp, #0xb0]
+    ldp q4, q5, [sp, #0x90]
+    ldp q2, q3, [sp, #0x70]
+    ldp q0, q1, [sp, #0x50]
+    ldp x8, x30, [sp, #0x40]
+    ldp x6, x7, [sp, #0x30]
+    ldp x4, x5, [sp, #0x20]
+    ldp x2, x3, [sp, #0x10]
+    ldp x0, x1, [sp, #0x00]
+    add sp, sp, #0xd0
+    cbz x17, 1f
+    adr x30, korok_tag_leave
+1:  br x16
+
+korok_tag_leave:
+    sub sp, sp, #0x50
+    stp x0, x1, [sp, #0x00]
+    stp q0, q1, [sp, #0x10]
+    stp q2, q3, [sp, #0x30]
+    bl korok_tag_pop
+    mov x30, x0
+    ldp q2, q3, [sp, #0x30]
+    ldp q0, q1, [sp, #0x10]
+    ldp x0, x1, [sp, #0x00]
+    add sp, sp, #0x50
+    ret
