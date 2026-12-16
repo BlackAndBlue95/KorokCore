@@ -28,7 +28,7 @@ KC_API bool kc_terror(void *actor, float level, int32_t emit_type, float radius,
 // set target slot (0..17) to target as a perceived target, with the game's param and sense type. False without a
 // target ref. kc_target_reset and kc_target_clear (combat.h) clear slots.
 KC_API bool kc_target_perceive(void *actor, int32_t slot, void *target, uint8_t param, uint32_t sense);
-// turn the actor's attention prompt for one do action on or off, for one player user (0..7); do_action is below 0x40
+// turn the actor's attention prompt for one do action on or off, for one player user (0..7); do_action is 1..0x3f
 KC_API bool kc_attention(void *actor, uint32_t do_action, uint32_t user, bool on);
 // turn the actor's whole attention sender on or off
 KC_API bool kc_attention_sender(void *actor, bool on);

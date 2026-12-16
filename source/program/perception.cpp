@@ -153,7 +153,7 @@ bool kc_target_perceive(void* actor, int32_t slot, void* target, uint8_t param, 
 
 bool kc_attention(void* actor, uint32_t do_action, uint32_t user, bool on) {
     void* sender = kc::Component(actor, 0x130);
-    if (!sender || user >= kc::DoActionUsers || do_action >= kc::DoActionTypes) return false;
+    if (!sender || user >= kc::DoActionUsers || !do_action || do_action >= kc::DoActionTypes) return false;
     At<void (*)(void*, uint32_t, uint32_t, uint32_t)>(game::AttentionDoAction)(sender, user, do_action, on ? 0 : 1);
     return true;
 }
