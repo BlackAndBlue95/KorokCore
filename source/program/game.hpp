@@ -540,7 +540,7 @@ namespace kc::game {
     constexpr uintptr_t CameraLinkOwner = 0x4722be0;    // global: the camera link owner
     constexpr uintptr_t CameraMgr = 0x4698b88;          // global: the camera manager
     constexpr uintptr_t StringCopy = 0xb51c14;          // (sead string, const char**, -1)
-    constexpr uintptr_t ScreenFind = 0x1277804;         // (screen mgr, hash) -> screen
+    constexpr uintptr_t ScreenFind = 0x1277804;         // (screen mgr, hash) -> screen, NULL unless it is of the lookup's kind
     constexpr uintptr_t ListPush = 0xd40300;            // (screen + 0xb0 list, entry) queue a screen entry
     constexpr uintptr_t WindowState = 0x194f50c;        // (window) -> state; 6 when shown
     constexpr uintptr_t TitleOpen = 0x1e9662c;          // (screen mgr, title hash) -> window, opens it
@@ -581,4 +581,13 @@ namespace kc::game {
     constexpr uintptr_t AutoSaveSystem = 0xa;           // the AutoSaveMgr's system index
     constexpr uintptr_t AutoSave = 0x103e84c;           // (AutoSaveMgr, kind)
     constexpr uintptr_t GameDataResetPending = 0xcb8;   // GameDataMgr field: reset type bits
+
+    // map
+    constexpr uintptr_t MapScreenFind = 0x1085a18;      // (screen mgr, hash) -> screen, NULL unless it is of the map screen's kind
+    constexpr uintptr_t MapEmphasize = 0x1afa2ac;       // (map screen, type, const char** name)
+    constexpr uintptr_t MapShow = 0x1afc5ec;            // (map screen, const float center[3], zoom, icon, navi, challenge)
+    constexpr uintptr_t MapIconInit = 0x1da5540;        // (record at icon + 0x20) the map icon record's init
+    constexpr uintptr_t MapRevealDepths = 0x1f0363c;    // (field mask) sets the depths bit at +0x3680
+    constexpr uintptr_t MapRevealClear = 0x103de88;     // (field mask) clears the flag at +0x353c
+    constexpr uintptr_t MapRevealRest = 0x103dea4;      // (field mask) the rest of the reveal-all step
 }
