@@ -135,3 +135,4 @@ KC_API int kc_task(kc_fn fn, void *user);
 #include "kc/npcs.h"
 #include "kc/resources.h"
 #include "kc/filters.h"
+#include "kc/version.h"

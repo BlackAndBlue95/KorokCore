@@ -2,13 +2,14 @@
 
 extern "C" void exl_main(void*, void*) {
     exl::hook::Initialize();
+    kc::StartVersion();
     kc::StartModule();
     kc::StartSites();
     kc::StartInput();
     kc::StartEvents();
     kc::StartSaves();
     kc::StartPlacement();
-    kc::ArmHooks();
+    if (kc::BuildOk()) kc::ArmHooks();
 }
 
 extern "C" NORETURN void exl_exception_entry() {

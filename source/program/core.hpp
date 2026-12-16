@@ -84,4 +84,6 @@ namespace kc {
     void ForgetActor(void* actor);
     int OnScene(kc_scene_fn fn, void* user);
     void StartPlacement();
+    void StartVersion();
+    bool BuildOk();
 }

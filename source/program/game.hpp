@@ -202,4 +202,7 @@ namespace kc::game {
     constexpr uintptr_t CookAdd = 0x1a5f684;            // (pouch, dish) adds a cooked dish; dish fields as in kc_dish
     constexpr uintptr_t CookNames = 0x4307bb0;          // 8-byte pointers to the dish actor names, one per cooking kind
     constexpr uint32_t CookKinds = 0x48;
+
+    // version
+    constexpr uint8_t BuildId[8] = {0x9b, 0x4e, 0x43, 0x65, 0x05, 0x01, 0xa4, 0xd4};   // main's build id, TotK 1.2.1 (first 8 of 20 bytes)
 }
