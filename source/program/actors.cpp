@@ -226,8 +226,9 @@ void* kc_actor_from_link(void* link) {
 }
 
 const char* kc_actor_name(void* actor) {
+    if (!actor) return "";
     void* a = actor;
-    return At<const char* (*)(void**)>(game::NameOf)(&a);
+    return *At<const char* const* (*)(void**)>(game::NameOf)(&a);
 }
 
 const char* kc_actor_instance_name(void* actor) { return actor ? At<const char* (*)(void*)>(game::InstanceNameOf)(actor) : nullptr; }

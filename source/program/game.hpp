@@ -321,7 +321,7 @@ namespace kc::game {
     // perception
     constexpr uintptr_t ReceiverOf = 0xfa7f68;           // (actor) -> the perception receiver, actor+0x228 +0x380
     constexpr uintptr_t EmitterOf = 0xfc12cc;            // (actor) -> the perception emitter, actor+0x228 +0x378
-    constexpr uintptr_t SenseFilter = 0x7df414;          // (sense list, entry) -> bool
+    constexpr uintptr_t SenseFilter = 0x7df414;          // (sense list, entry) -> true to skip the entry, as the list iterator 0x7df384 does
     constexpr uintptr_t SenseScaleSet = 0x1c49c30;       // (receiver, sense type < 6, float scale)
     constexpr uintptr_t EmitEnable = 0x648150;           // (emitter+0x20, const uint32* key, bool)
     constexpr uintptr_t EmitterKey = 0x3828044;          // rodata: the key the game passes to EmitEnable
