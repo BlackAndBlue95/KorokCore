@@ -60,7 +60,8 @@ KC_API bool kc_horse_speed_row_set(void *horse, int32_t row);
 // register the horse actor as the player's horse (on) or clear it (off, only when the horse is the registered one);
 // false if there is no horse registry or the actor is gone; game thread
 KC_API bool kc_horse_register(void *horse, bool on);
-// the registered horse's familiarity in *out (-1 when unknown); false if no horse is registered; game thread
+// the registered horse's familiarity in *out (-1 when unknown or no horse is registered); false if there is no
+// horse registry; game thread
 KC_API bool kc_horse_familiarity(float *out);
 // the affiliation type of the actor, one of the kc_affiliation_type values (the game's AffiliationType names in order);
 // false if the actor has no affiliation component; game thread
