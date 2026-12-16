@@ -10,6 +10,7 @@ extern "C" void exl_main(void*, void*) {
     kc::StartEvents();
     kc::StartPlayer();
     kc::StartSaves();
+    kc::StartPlugins();
     if (kc::BuildOk()) kc::ArmHooks();
 }
 

@@ -1,0 +1,262 @@
+#include <algorithm>
+#include <cstdio>
+#include <cstring>
+
+#include <nn/fs.hpp>
+#include <nn/ro.hpp>
+
+#include "core.hpp"
+#include "lib/nx/kernel/svc.h"
+
+namespace nn::crypto {
+    void GenerateSha256Hash(void* out, size_t outSize, const void* data, size_t size);
+}
+
+namespace kc {
+namespace {
+    constexpr char Folder[] = "content:/korokcore/plugins";
+    constexpr char Starting[] = "starting.txt";
+    constexpr size_t MaxNros = 16, NameSize = 64, HashSize = 32;
+    constexpr size_t Page = 0x1000, MaxImage = 64 << 20;
+    // rtld's module object, which nn::ro writes where the NRO's MOD0 header points
+    constexpr uint64_t ModuleObjectSize = 0xd0;
+    constexpr size_t NrrHeaderSize = 0x350;
+    constexpr uint32_t NrrProgramId = 0x330, NrrSize = 0x338, NrrHashes = 0x340, NrrCount = 0x344;
+    constexpr int64_t DtNull = 0, DtRela = 7, DtRelaSize = 8, DtStrtab = 5, DtSymtab = 6, DtStrSize = 10, DtJmprel = 23, DtPltRelSize = 2;
+    constexpr uint8_t BindWeak = 2;
+
+    struct Nro {
+        char file[NameSize];
+        uint8_t* image;
+        uint64_t size;
+        uint8_t hash[HashSize];
+        const char* refused;
+        char missing[NameSize];
+        bool loaded;
+        nn::ro::Module module;
+    };
+
+    constinit Nro nros[MaxNros];
+    constinit size_t nroCount;
+    constinit nn::ro::RegistrationInfo registration;
+    constinit bool tried;
+    void* (*alignedAlloc)(size_t, size_t);
+    int (*MountContentNext)(void*, void*);
+
+    kc_plugin* Self() { return const_cast<kc_plugin*>(&core); }
+
+    constexpr uint32_t Magic(const char (&s)[5]) { return s[0] | s[1] << 8 | s[2] << 16 | uint32_t(s[3]) << 24; }
+    constexpr uint64_t AlignUp(uint64_t v, uint64_t a) { return (v + a - 1) & ~(a - 1); }
+
+    template <typename T> bool Read(const Nro& n, uint64_t at, T* out) {
+        if (at > n.size || n.size - at < sizeof(T)) return false;
+        memcpy(out, n.image + at, sizeof(T));
+        return true;
+    }
+
+    // the NUL-terminated string at, or null
+    const char* String(const Nro& n, uint64_t at, uint64_t end) {
+        if (at >= end || end > n.size) return nullptr;
+        const void* nul = memchr(n.image + at, 0, end - at);
+        return nul ? reinterpret_cast<const char*>(n.image + at) : nullptr;
+    }
+
+    // every symbol a relocation table imports has to be there to bind, or the load would fail inside nn::ro
+    const char* CheckImports(Nro& n, uint64_t table, uint64_t size, uint64_t symtab, uint64_t strtab, uint64_t strsz) {
+        for (uint64_t at = table; at < table + size; at += 24) {
+            uint64_t info, sym;
+            uint32_t name;
+            uint8_t bind;
+            uint16_t section;
+            if (!Read(n, at + 8, &info)) return "a broken relocation table";
+            if (!(sym = info >> 32)) continue;
+            const uint64_t entry = symtab + sym * 24;
+            if (!Read(n, entry, &name) || !Read(n, entry + 4, &bind) || !Read(n, entry + 6, &section)) return "a broken symbol table";
+            if (section || bind >> 4 == BindWeak) continue;
+            const char* s = String(n, strtab + name, strtab + strsz);
+            if (!s) return "a broken string table";
+            uintptr_t address;
+            if (nn::ro::LookupSymbol(&address, s) != 0) {
+                snprintf(n.missing, sizeof(n.missing), "%s", s);
+                return "an import nothing loaded defines";
+            }
+        }
+        return nullptr;
+    }
+
+    // the reason the NRO cannot load, or null
+    const char* Check(Nro& n) {
+        uint32_t magic, size, mod, bss;
+        if (!Read(n, 0x10, &magic) || magic != Magic("NRO0") || !Read(n, 0x18, &size) || size != n.size || !Read(n, 0x38, &bss)) return "not an NRO";
+        int32_t dynamic, bssStart, bssEnd, object;
+        if (!Read(n, 4, &mod) || !Read(n, mod, &magic) || magic != Magic("MOD0") || !Read(n, mod + 4, &dynamic) || !Read(n, mod + 8, &bssStart) ||
+            !Read(n, mod + 0xc, &bssEnd) || !Read(n, mod + 0x18, &object))
+            return "no MOD0 header";
+        const int64_t from = int64_t(mod) + bssStart, to = int64_t(mod) + bssEnd, at = int64_t(mod) + object;
+        if (from > at || at + int64_t(ModuleObjectSize) > to || to > int64_t(n.size + bss)) return "no room in its bss for the module object";
+
+        uint64_t symtab = 0, strtab = 0, strsz = 0, rela = 0, relasz = 0, jmprel = 0, pltsz = 0;
+        for (uint64_t d = uint64_t(int64_t(mod) + dynamic);; d += 16) {
+            int64_t tag;
+            uint64_t value;
+            if (!Read(n, d, &tag) || !Read(n, d + 8, &value)) return "a broken dynamic section";
+            if (tag == DtNull) break;
+            if (tag == DtSymtab) symtab = value;
+            else if (tag == DtStrtab) strtab = value;
+            else if (tag == DtStrSize) strsz = value;
+            else if (tag == DtRela) rela = value;
+            else if (tag == DtRelaSize) relasz = value;
+            else if (tag == DtJmprel) jmprel = value;
+            else if (tag == DtPltRelSize) pltsz = value;
+        }
+        if (!symtab || !strtab) return "no symbol table";
+        if (const char* r = CheckImports(n, rela, relasz, symtab, strtab, strsz)) return r;
+        return CheckImports(n, jmprel, pltsz, symtab, strtab, strsz);
+    }
+
+    bool Off(const char* file) {
+        char value[8];
+        return kc_config_string(Self(), file, value, sizeof(value)) && !strcmp(value, "off");
+    }
+
+    // reads the plugin into a page-aligned buffer of the game's heap, which nn::ro maps as the module's memory
+    const char* Open(Nro& n) {
+        char path[0x300];
+        snprintf(path, sizeof(path), "%s/%s", Folder, n.file);
+        nn::fs::FileHandle h;
+        if (nn::fs::OpenFile(&h, path, nn::fs::OpenMode_Read) != 0) return "cannot be opened";
+        long length = 0;
+        const char* r = nullptr;
+        if (nn::fs::GetFileSize(&length, h) != 0 || length <= 0 || uint64_t(length) > MaxImage || uint64_t(length) % Page) r = "not an NRO";
+        else if (!(n.image = static_cast<uint8_t*>(alignedAlloc(Page, uint64_t(length))))) r = "too big for the game's heap";
+        else if (nn::fs::ReadFile(h, 0, n.image, uint64_t(length)) != 0) r = "cannot be read";
+        nn::fs::CloseFile(h);
+        n.size = uint64_t(length);
+        return r;
+    }
+
+    void Find() {
+        nn::fs::DirectoryHandle dir;
+        if (nn::fs::OpenDirectory(&dir, Folder, nn::fs::OpenDirectoryMode_File) != 0) return;
+        nn::fs::DirectoryEntry entry;
+        long count;
+        while (nn::fs::ReadDirectory(&count, &entry, dir, 1) == 0 && count == 1) {
+            const size_t length = strlen(entry.m_Name);
+            if (length < 5 || strcmp(entry.m_Name + length - 4, ".nro")) continue;
+            if (length >= NameSize || nroCount == MaxNros) {
+                kc_log("korokcore: %s not loaded: %s", entry.m_Name, length >= NameSize ? "its name is too long" : "too many plugins");
+                continue;
+            }
+            memcpy(nros[nroCount++].file, entry.m_Name, length + 1);
+        }
+        nn::fs::CloseDirectory(dir);
+        std::sort(nros, nros + nroCount, [](const Nro& a, const Nro& b) { return strcmp(a.file, b.file) < 0; });
+    }
+
+    bool Register() {
+        struct Hash {
+            uint8_t b[HashSize];
+        } hashes[MaxNros];
+        size_t count = 0;
+        for (size_t i = 0; i < nroCount; i++)
+            if (!nros[i].refused) memcpy(hashes[count++].b, nros[i].hash, HashSize);
+        if (!count) return false;
+        // nn::ro wants the hashes sorted
+        std::sort(hashes, hashes + count, [](const Hash& a, const Hash& b) { return memcmp(a.b, b.b, HashSize) < 0; });
+        const size_t size = AlignUp(NrrHeaderSize + count * HashSize, Page);
+        auto* nrr = static_cast<uint8_t*>(alignedAlloc(Page, size));
+        if (!nrr) return false;
+        memset(nrr, 0, size);
+        uint64_t program = 0;
+        svcGetInfo(&program, InfoType_ProgramId, CUR_PROCESS_HANDLE, 0);
+        const uint32_t magic = Magic("NRR0"), total = uint32_t(size), offset = NrrHeaderSize, n = uint32_t(count);
+        memcpy(nrr, &magic, 4);
+        memcpy(nrr + NrrProgramId, &program, 8);
+        memcpy(nrr + NrrSize, &total, 4);
+        memcpy(nrr + NrrHashes, &offset, 4);
+        memcpy(nrr + NrrCount, &n, 4);
+        memcpy(nrr + NrrHeaderSize, hashes, count * HashSize);
+        const Result r = nn::ro::RegisterModuleInfo(&registration, nrr);
+        if (r != 0) kc_log("korokcore: no plugins loaded: nn::ro refused their list (%#x)", r);
+        return r == 0;
+    }
+
+    // its main runs inside the safe-mode window: a crash there turns the plugin off at the next boot
+    void Start(Nro& n) {
+        kc_file_write(Self(), Starting, n.file, uint32_t(strlen(n.file)));
+        size_t bss = 0;
+        Result r = nn::ro::GetBufferSize(&bss, n.image);
+        void* buffer = r == 0 ? alignedAlloc(Page, AlignUp(bss, Page)) : nullptr;
+        if (r != 0 || !buffer) {
+            n.refused = "no memory for its bss";
+            return;
+        }
+        if ((r = nn::ro::LoadModule(&n.module, n.image, buffer, AlignUp(bss, Page), nn::ro::BindFlag_Now)) != 0) {
+            n.refused = "nn::ro could not load it";
+            kc_log("korokcore: %s: nn::ro::LoadModule failed (%#x)", n.file, r);
+            return;
+        }
+        // nn::ro now maps the image as the module, so the buffer is not read again
+        n.image = nullptr;
+        n.loaded = true;
+        uintptr_t main = 0;
+        if (nn::ro::LookupModuleSymbol(&main, &n.module, "kc_plugin_main") != 0 || !main) {
+            n.refused = "it exports no kc_plugin_main";
+            return;
+        }
+        reinterpret_cast<void (*)()>(main)();
+    }
+
+    void LoadPlugins() {
+        Find();
+        if (!nroCount) return;
+        char last[NameSize] = {};
+        if (kc_file_read(Self(), Starting, last, sizeof(last) - 1) > 0) {
+            kc_config_set(Self(), last, "off");
+            kc_file_write(Self(), Starting, "", 0);
+            kc_log("korokcore: %s stopped the game while it started last time; it is off until its line in KorokCore/config.txt says on", last);
+        }
+        nn::ro::Initialize();
+        uintptr_t alloc = 0;
+        if (nn::ro::LookupSymbol(&alloc, "aligned_alloc") != 0 || !alloc) {
+            kc_log("korokcore: no plugins loaded: the game exports no aligned_alloc");
+            return;
+        }
+        alignedAlloc = reinterpret_cast<void* (*)(size_t, size_t)>(alloc);
+        for (size_t i = 0; i < nroCount; i++) {
+            Nro& n = nros[i];
+            if (Off(n.file)) n.refused = "turned off";
+            else if (!(n.refused = Open(n)) && !(n.refused = Check(n))) {
+                nn::crypto::GenerateSha256Hash(n.hash, HashSize, n.image, n.size);
+                for (size_t j = 0; j < i; j++)
+                    if (!nros[j].refused && !memcmp(nros[j].hash, n.hash, HashSize)) n.refused = "a copy of another plugin";
+            }
+        }
+        if (Register())
+            for (size_t i = 0; i < nroCount; i++)
+                if (!nros[i].refused) Start(nros[i]);
+        kc_file_write(Self(), Starting, "", 0);
+        for (size_t i = 0; i < nroCount; i++) {
+            const Nro& n = nros[i];
+            if (!n.refused) kc_log("korokcore: %s loaded", n.file);
+            else if (n.missing[0]) kc_log("korokcore: %s not loaded: %s (%s)", n.file, n.refused, n.missing);
+            else kc_log("korokcore: %s %s: %s", n.file, n.loaded ? "loaded, not started" : "not loaded", n.refused);
+        }
+    }
+
+    // after the game mounts its files; plugins load before the module list closes registration
+    int MountContent(void* self, void* heap) {
+        const int r = MountContentNext(self, heap);
+        if (r == 0 && !tried) {
+            tried = true;
+            LoadPlugins();
+        }
+        return r;
+    }
+}
+
+void StartPlugins() {
+    if (AddFunc(&core, game::MountContent, CoreOrder, reinterpret_cast<void*>(MountContent), reinterpret_cast<void**>(&MountContentNext)) != KC_OK)
+        kc_log("korokcore: no plugins will load: the mount hook was refused");
+}
+}

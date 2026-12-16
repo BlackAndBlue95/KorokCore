@@ -9,6 +9,7 @@ namespace kc::game {
     constexpr uintptr_t AddJob = 0xf86ec0;             // (graph, desc)
     constexpr uintptr_t AddJobEdge = 0xf86dec;         // (graph, before, after) by job key
     constexpr uintptr_t HeapAlloc = 0x931700;          // (heap, size, align, 0)
+    constexpr uintptr_t MountContent = 0xe7c8a4;       // (loader, heap): mounts the game's files as content:
     constexpr uintptr_t SceneModuleSubVtable = 0x4638c80;   // GOT
 
     constexpr uint32_t ModuleCount = 77;

@@ -86,6 +86,7 @@ namespace kc {
     };
 
     void StartModule();
+    void StartPlugins();
     void** Modules(uint32_t* count);
 
     void RunInit();
