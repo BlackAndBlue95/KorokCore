@@ -74,7 +74,7 @@ namespace kc::game {
     constexpr uintptr_t ScreenClose = 0x2a6908c;        // every screen's vt+0x30 (screen, mode)
     constexpr uintptr_t ScreenUpdate = 0x11e5d68;       // vt+0x2a8 of 81 screen classes; calls the screen's own vt+0x2b0
     constexpr uintptr_t ScreenMgr = 0x471ae40;
-    constexpr uintptr_t PouchAdd = 0xce0eec;            // (pouch, const char** name, x2, category, count, ...), stack arguments too
+    constexpr uintptr_t PouchAdd = 0xce0eec;            // (pouch, const char** name, x2, category, count, ...) -> taken; stack arguments too
     constexpr uintptr_t Pouch = 0x46cbc98;
     constexpr uintptr_t EmptyName = 0x42d68e8;          // global: the empty name the game passes for no attachment or start point
     constexpr uintptr_t ItemCategory = 0x1706d80;       // (int* category, const char** name) -> bool

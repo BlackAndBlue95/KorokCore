@@ -6,7 +6,7 @@ namespace game = kc::game;
 namespace kc {
 namespace {
     using Name = const char* const*;
-    using AddFn = void (*)(void*, Name, Name, int32_t, int32_t, int32_t, int32_t, bool, int32_t, int32_t, int32_t, int32_t,
+    using AddFn = bool (*)(void*, Name, Name, int32_t, int32_t, int32_t, int32_t, bool, int32_t, int32_t, int32_t, int32_t,
                            int32_t, int32_t, int32_t*, bool);
 
     void* Pouch(const char* name, int32_t count, kc_pouch_reason reason) {
@@ -38,13 +38,12 @@ namespace {
         void* pouch = Pouch(name, count, reason);
         int32_t category = 0;
         if (!pouch || !At<bool (*)(int32_t*, Name)>(game::ItemCategory)(&category, &name)) return -1;
-        const int32_t before = kc_pouch_count(name);
         int32_t index = -1;
-        At<AddFn>(game::PouchAdd)(pouch, &name, At<Name>(game::EmptyName), category, count, 1, reason, false, effectType,
-                                   effectValue, -1, -1, -1, -1, &index, true);
+        if (!At<AddFn>(game::PouchAdd)(pouch, &name, At<Name>(game::EmptyName), category, count, 1, reason, false, effectType,
+                                        effectValue, -1, -1, -1, -1, &index, true))
+            return -1;
         // the game gives the index only when the item takes a new element; one that stacks is looked up
-        if (index < 0 && kc_pouch_count(name) > before) index = IndexOf(name);
-        return index;
+        return index < 0 ? IndexOf(name) : index;
     }
 }
 }
