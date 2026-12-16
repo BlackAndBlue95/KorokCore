@@ -36,11 +36,15 @@ namespace {
     constexpr size_t ShrineNodeBytes = 0x80;
     constexpr uintptr_t ShrineOut = 0x20, ShrineCap = 0x28, ShrineIsSmallDungeon = 0x38, ShrineName = 0x40;
 
-    // screen requests, as kc_screen_open and kc_screen_close make them
-    constexpr uintptr_t ScreenOpenSlot = 0x28, ScreenCloseSlot = 0x30;
-    constexpr int32_t WindowShown = 6;
-    constexpr int32_t CloseMode = -1;
+    // a screen open request, as kc_screen_open makes it
+    constexpr uintptr_t ScreenOpenSlot = 0x28;
     constexpr int32_t FadeOpenMode = 3;
+
+    // the title logo's show and hide take a flag (bit 0 of window+0x1a8) and a float they do not read
+    struct TitleParams {
+        uint8_t flag;
+        float unused;
+    };
 
     constexpr uint32_t TitleScreen = 0x6ca05990;   // the title logo screen's name hash
     constexpr uint32_t FadeScreen = Hash("EventFade_00");
@@ -335,11 +339,11 @@ int kc_on_loading_end(kc_plugin* p, kc_loading_fn fn, void* user) {
 
 bool kc_title_open(bool on) {
     void* screens = kc::Global(game::ScreenMgr);
-    if (!screens) return false;
-    if (on) return At<void* (*)(void*, uint32_t)>(game::TitleOpen)(screens, kc::TitleScreen) != nullptr;
-    void* window = At<void* (*)(void*, uint32_t)>(game::ScreenWindow)(screens, kc::TitleScreen);
-    if (!window || At<int32_t (*)(void*)>(game::WindowState)(window) != kc::WindowShown) return false;
-    kc::Virtual<void (*)(void*, int32_t)>(window, kc::ScreenCloseSlot)(window, kc::CloseMode);
+    void* window = screens ? At<void* (*)(void*, uint32_t)>(game::TitleWindow)(screens, kc::TitleScreen) : nullptr;
+    if (!window) return false;
+    // what the game's open and close nodes pass when their AI file leaves the inputs at default
+    const kc::TitleParams params = {1, 0};
+    At<void (*)(void*, const kc::TitleParams*)>(on ? game::TitleShow : game::TitleHide)(window, &params);
     return true;
 }
 

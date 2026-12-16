@@ -595,8 +595,9 @@ namespace kc::game {
     constexpr uintptr_t StringCopy = 0xb51c14;          // (sead string, const char**, -1)
     constexpr uintptr_t ScreenFind = 0x1277804;         // (screen mgr, hash) -> screen, NULL unless it is of the lookup's kind
     constexpr uintptr_t ListPush = 0xd40300;            // (screen + 0xb0 list, entry) queue a screen entry
-    constexpr uintptr_t WindowState = 0x194f50c;        // (window) -> state; 6 when shown
-    constexpr uintptr_t TitleOpen = 0x1e9662c;          // (screen mgr, title hash) -> window, opens it
+    constexpr uintptr_t TitleWindow = 0x1e9662c;        // (screen mgr, title hash) -> the title logo window or NULL
+    constexpr uintptr_t TitleShow = 0x1edca50;          // (window, const TitleParams*)
+    constexpr uintptr_t TitleHide = 0x1e96694;          // (window, const TitleParams*)
     constexpr uintptr_t FadeSet = 0x11ba544;            // (fade, int value, type, flag) sets the fade colour and amount
     constexpr uintptr_t FadeFrame = 0x11ba4cc;          // (fade, float frame) sets the fade animation's frame
     constexpr uintptr_t TextMgr = 0x471acc8;            // global: the message manager
