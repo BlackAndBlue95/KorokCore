@@ -36,6 +36,24 @@ namespace {
         return true;
     }
 
+    // Life's update works an enemy's life out again each time as its max less its damage, and nothing applies a
+    // message's life to those two, so the damage counter is set to give the life asked for
+    constexpr uintptr_t LifeValue = 0x1830, LifeMax = 0x1838, LifeDamage = 0x1848, CounterValue = 8;
+
+    bool SetDamage(void* actor, int32_t life, const int32_t* max_life) {
+        void* comp = Life(actor);
+        void* max = comp ? Field<void*>(comp, LifeMax) : nullptr;
+        if (!max) return false;
+        if (max_life) Field<int32_t>(max, CounterValue) = *max_life;
+        const int32_t top = Field<int32_t>(max, CounterValue);
+        const int32_t value = life < 0 ? 0 : life > top ? top : life;
+        void* damage = Field<void*>(comp, LifeDamage);
+        if (!damage) return value == top;
+        Field<int32_t>(damage, CounterValue) = top - value;
+        if (void* v = Field<void*>(comp, LifeValue)) Field<int32_t>(v, CounterValue) = value;
+        return true;
+    }
+
     // the game moves a character's body itself; a prop's main body gets the same matrix the game gives a character's
     void Place(void* actor, const float m[12], uint32_t move) {
         At<void (*)(void*, const float*, uint32_t)>(game::SetTransform)(actor, m, move);
@@ -187,13 +205,15 @@ bool kc_life_get(void* actor, int32_t* out) {
 
 // the player's set-life node sends flags 0x281, an enemy's AI node 0
 bool kc_life_set(void* actor, int32_t life, int32_t extra_life, int32_t break_life) {
-    const uint16_t flags = actor == kc_player_actor() ? 0x281 : 0;
-    return kc::SendLife(actor, {life, 0, extra_life, break_life, flags});
+    const bool player = actor == kc_player_actor();
+    if (!kc::SendLife(actor, {life, 0, extra_life, break_life, uint16_t(player ? 0x281 : 0)})) return false;
+    return player || kc::SetDamage(actor, life, nullptr);
 }
 
 bool kc_life_set_max(void* actor, int32_t life, int32_t max_life, int32_t extra_life, int32_t break_life) {
-    const uint16_t flags = actor == kc_player_actor() ? 0x291 : 0x10;
-    return kc::SendLife(actor, {life, max_life, extra_life, break_life, flags});
+    const bool player = actor == kc_player_actor();
+    if (!kc::SendLife(actor, {life, max_life, extra_life, break_life, uint16_t(player ? 0x291 : 0x10)})) return false;
+    return player || kc::SetDamage(actor, life, &max_life);
 }
 
 bool kc_delete(void* actor, uint32_t reason) {
