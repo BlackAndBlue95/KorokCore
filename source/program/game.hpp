@@ -186,4 +186,18 @@ namespace kc::game {
     constexpr uintptr_t ContentFlush = 0x2a27004;       // vt+0x78 (device, FileObj*) -> bool
     constexpr uintptr_t ContentRead = 0x2a270d4;        // vt+0x90 (device, u64* count, FileObj*, buf, u32 size) -> bool
     constexpr uintptr_t ContentSize = 0x2a2735c;        // vt+0xb8 (device, u32* size, FileObj*) -> bool
+
+    // filters
+    constexpr uintptr_t ActorSlotCreate = 0xabab98;     // (mgr, kind, const char** name, ctx, u32* out, flag) -> slot item or 0
+    constexpr uintptr_t PlacementWalk = 0xb85d98;       // the Banc placement walk, calls PlacementEntry per Actors entry
+    constexpr uintptr_t DropCreate = 0x16b3af0;         // (x0..x4) drop item creation; x1 is the dropping actor
+    constexpr uintptr_t EquipmentUserCreate = 0x12a8b44;  // equipment user creation (EquipmentUser_*)
+    constexpr uintptr_t AttachmentCreate = 0x12b13dc;   // attachment creation (Attachment_*)
+    constexpr uintptr_t ConnectedCreate = 0x117f4a4;    // create and connect (from sub_117ac64)
+    constexpr uintptr_t ConnectedCreateSync = 0x140cb58;  // create and connect, synchronous (from sub_140cae0)
+    constexpr uintptr_t DamageTotal = 0x64b490;         // str w9 in the Life apply (life x19): w9 = calc counters +0x1a8 and +0x1230, stored to life+0x18e8
+    constexpr uintptr_t AsRequest = 0x6b4fd0;           // (request, flag): request+0 actor, +8 command, +0x18 rate, +0x28 who
+    constexpr uintptr_t CookAdd = 0x1a5f684;            // (pouch, dish) adds a cooked dish; dish fields as in kc_dish
+    constexpr uintptr_t CookNames = 0x4307bb0;          // 8-byte pointers to the dish actor names, one per cooking kind
+    constexpr uint32_t CookKinds = 0x48;
 }
