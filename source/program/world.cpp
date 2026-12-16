@@ -21,7 +21,7 @@ namespace {
     constexpr uintptr_t SceneTerrain = 0x70, TerrainLayerCount = 0x540, TerrainNames = 0x568, NameList = 8;
     constexpr size_t MaterialPrefix = 2;
     constexpr uintptr_t InfoMiasma = 0x28, MiasmaRefs = 0x164, MiasmaRequirement = 0x150;
-    constexpr uintptr_t LightHolder = 0x128, LightObject = 0xa38;
+    constexpr uintptr_t FieldState = 0x128, LightObject = 0xa38;
 
     void* Wm() { return *At<void**>(game::WorldMgr); }
 
@@ -360,9 +360,9 @@ bool kc_freeze(void* actor) {
 
 bool kc_locational_light(const char* name, const float color[3], float intensity, int32_t frames) {
     if (!name || !color) return false;
-    void* root = *At<void**>(game::LocationalLightRoot);
-    void* holder = root ? Field<void*>(root, kc::LightHolder) : nullptr;
-    void* light = holder ? Field<void*>(holder, kc::LightObject) : nullptr;
+    void* root = *At<void**>(game::FieldRoot);
+    void* field = root ? Field<void*>(root, kc::FieldState) : nullptr;
+    void* light = field ? Field<void*>(field, kc::LightObject) : nullptr;
     if (!light) return false;
     kc::LightRequest request = {name, {color[0], color[1], color[2]}, 1.0f, intensity, frames};
     At<void (*)(void*, const kc::LightRequest*)>(game::LightRequest)(light, &request);

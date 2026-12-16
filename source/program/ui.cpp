@@ -135,7 +135,7 @@ bool kc_ctrl_guide(bool on) {
 
 bool kc_action_guide(int32_t type) {
     void* registry = kc::Registry();
-    void* screen = registry ? At<void* (*)(void*, uint32_t)>(kc::game::ActionGuideScreen)(registry, kc::ActionGuide) : nullptr;
+    void* screen = registry ? At<void* (*)(void*, uint32_t)>(kc::game::ScreenWindow)(registry, kc::ActionGuide) : nullptr;
     if (!screen) return false;
     At<void (*)(void*, int32_t)>(kc::game::ActionGuideSetType)(screen, type);
     return true;

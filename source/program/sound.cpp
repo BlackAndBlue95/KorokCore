@@ -58,7 +58,7 @@ namespace {
     };
     static_assert(offsetof(MetaPath, buf) == 0xc);
 
-    void* EventManager() { return **At<void***>(game::EventManagerGot); }
+    void* EventManager() { return *At<void**>(game::EventMgr); }
 
     // the GameEventMetadata entry named name (the entry's name pointer at +8, its buffer size at +0x10)
     void* MetaEntry(void* manager, const char* name) {

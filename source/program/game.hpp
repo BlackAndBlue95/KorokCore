@@ -46,6 +46,10 @@ namespace kc::game {
     constexpr uintptr_t StructAddInt = 0x15d6930;       // (mgr, delta, ref, hash)
     constexpr uintptr_t StructSetBool = 0x7ab63c;       // (mgr, value, ref, hash)
     constexpr uintptr_t StructGetBool = 0xba7238;       // (mgr, bool* out, ref, hash) -> bool
+    constexpr uintptr_t StructMemberCount = 0x11eaf24;  // (mgr, int32* count, parent ref, hash) -> bool; elements of an array member
+    constexpr uintptr_t StructElement = 0x942fe8;       // (mgr, ref out, parent ref, hash, index) -> bool; one element of an array member
+    constexpr uintptr_t StructGetIntElem = 0x92ff20;    // (mgr, int32* out, element ref, hash) -> bool
+    constexpr uintptr_t StructGetStringElem = 0xd44600; // (mgr, const char** out, element ref, hash) -> bool
 
     constexpr uintptr_t InitWorldSaveData = 0x19b32b0;   // (world mgr), new games only
     constexpr uintptr_t WorldOnLoad = 0x110f210;         // (world mgr), the end of every save load
@@ -64,7 +68,7 @@ namespace kc::game {
     constexpr uintptr_t ScreenMgr = 0x471ae40;
     constexpr uintptr_t PouchAdd = 0xce0eec;            // (pouch, const char** name, x2, category, count, ...), stack arguments too
     constexpr uintptr_t Pouch = 0x46cbc98;
-    constexpr uintptr_t NoAttachment = 0x42d68e8;       // the empty name the game passes for "no attachment"
+    constexpr uintptr_t EmptyName = 0x42d68e8;          // global: the empty name the game passes for no attachment or start point
     constexpr uintptr_t ItemCategory = 0x1706d80;       // (int* category, const char** name) -> bool
     constexpr uintptr_t PouchCanRemove = 0x12e39c8;     // (pouch, const char** name, count, false, true) -> bool
     constexpr uintptr_t PouchRemove = 0xcdd8f8;         // (pouch, const char** name, count, true, reason, false)
@@ -140,10 +144,6 @@ namespace kc::game {
     // items
     constexpr uintptr_t GameFlagS32 = 0xf39b90;         // (mgr, int32* out, hash) -> bool
     constexpr uintptr_t PouchCategory = 0xd4499c;       // (pouch mgr, category) -> 16-byte category ref
-    constexpr uintptr_t PouchElementCount = 0x11eaf24;  // (mgr, int32* count, category ref, tag) -> bool
-    constexpr uintptr_t PouchElement = 0x942fe8;        // (mgr, ref out, category ref, tag, index) -> bool
-    constexpr uintptr_t PouchElementS32 = 0x92ff20;     // (mgr, int32* out, element ref, hash) -> bool
-    constexpr uintptr_t PouchElementName = 0xd44600;    // (mgr, const char** out, element ref, hash) -> bool
     constexpr uintptr_t PouchActive = 0x1a7a010;        // (pouch mgr, int32* category, int32* index)
     constexpr uintptr_t ShopComp = 0x1b1d748;           // (actor) -> shop comp
     constexpr uintptr_t ShopGoodName = 0xe89efc;        // (good, const char** name) -> bool; NUL-terminates the good's name
@@ -229,7 +229,7 @@ namespace kc::game {
     constexpr uintptr_t VoiceManager = 0xfa853c;       // () -> the first live entry of the manager list at 0x46a4100 (0 if none)
     constexpr uintptr_t VoiceStart = 0x1a1b2d0;        // (voices, evtm name, cue, u32 0, const char* "", u32 0); the return value is not used
     constexpr uintptr_t EmptyString = 0x462e1b8;       // GOT: holds the address of the game's empty string
-    constexpr uintptr_t EventManagerGot = 0x462e3e8;   // GOT: holds the address of the event manager variable (0x47258c8)
+    constexpr uintptr_t EventMgr = 0x47258c8;          // global: the event manager
     constexpr uintptr_t EventMetaCount = 0xeb0, EventMetaEntries = 0xeb8, EventMetaList = 0x58;   // list object +0x58 of the event manager: entry count, entry array
     constexpr uintptr_t MetaLoaderGot = 0x462fe48;     // GOT: holds the address of the loader variable (0x46ba270); its object +0x38 is the metadata manager
     constexpr uintptr_t MetaLoaderField = 0x38;
@@ -242,7 +242,7 @@ namespace kc::game {
     constexpr uintptr_t ScreenLoad = 0xec8714;         // (UI manager, u32 hash) -> screen
     constexpr uintptr_t ScreenUnload = 0x1145f8c;      // (UI manager, u32 hash)
     constexpr uintptr_t CtrlGuideScreen = 0x11eb06c;   // (registry, u32 hash) -> screen
-    constexpr uintptr_t ActionGuideScreen = 0x194f448; // (registry, u32 hash) -> screen
+    constexpr uintptr_t ScreenWindow = 0x194f448;      // (registry, u32 hash) -> screen
     constexpr uintptr_t ActionGuideSetType = 0x1ad5084; // (screen, int type)
     constexpr uintptr_t DoCommandScreen = 0x19a4aec;   // (registry, u32 hash) -> screen
     constexpr uintptr_t PaneText = 0xb519b0;           // (layout, const char* pane, text*, bool, 0)
@@ -419,7 +419,7 @@ namespace kc::game {
     // world
     constexpr uintptr_t WorldMgr = 0x46cdf78;             // WorldMgr global (its value is the manager)
     constexpr uintptr_t WorldRoot = 0x4696d88;            // terrain world global (value); the terrain manager is world+0x70
-    constexpr uintptr_t LocationalLightRoot = 0x46b5f80;  // global; (*(value)+0x128)+0xa38 is the light object
+    constexpr uintptr_t FieldRoot = 0x46b5f80;            // global; +0x128 holds the field state: the locational light, the map field mask
     constexpr uintptr_t MainFieldName = 0x373f3dd;        // "MainField"
     constexpr uintptr_t SetClock = 0x110f958;             // (request, immediate, day, seconds); request = WM+0x98
     constexpr uintptr_t SetWeather = 0x1e0d604;           // (wm, weather, now)

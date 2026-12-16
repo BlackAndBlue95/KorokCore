@@ -121,7 +121,7 @@ bool kc_equip_create(void* actor, uint32_t slot, const char* name, uint32_t stat
         kc::MakeBaseName(attachText, attach);
         attachName = attachText.data;
     }
-    const char* const* attachArg = hasAttach ? &attachName : At<const char* const*>(game::NoAttachment);
+    const char* const* attachArg = hasAttach ? &attachName : At<const char* const*>(game::EmptyName);
 
     At<void (*)(void*, uint32_t, const char* const*, uint32_t, int32_t, int32_t, const char* const*, uint32_t, uint32_t, uint32_t, bool, int32_t)>(
         game::EquipCreate)(comp, internal, &baseName, state, -1, -1, attachArg, 1, effect_type, effect_value, false, -1);

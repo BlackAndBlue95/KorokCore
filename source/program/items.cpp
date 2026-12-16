@@ -49,7 +49,7 @@ namespace {
     }
 
     bool Element(void* gmd, GameRef* out, void* category, uint32_t index) {
-        return At<bool (*)(void*, GameRef*, void*, uint32_t, uint32_t)>(game::PouchElement)(gmd, out, category, ContentTag, index);
+        return At<bool (*)(void*, GameRef*, void*, uint32_t, uint32_t)>(game::StructElement)(gmd, out, category, ContentTag, index);
     }
 
     bool Shop(void* actor, void** comp) {
@@ -94,7 +94,7 @@ int32_t kc_pouch_each(uint32_t category, kc_pouch_fn fn, void* user) {
     if (!gmd || !pouch || !fn) return 0;
     void* list = kc::Category(pouch, category);
     int32_t total = 0;
-    if (!At<bool (*)(void*, int32_t*, void*, uint32_t)>(kc::game::PouchElementCount)(gmd, &total, list, kc::ContentTag) || total < 1) return 0;
+    if (!At<bool (*)(void*, int32_t*, void*, uint32_t)>(kc::game::StructMemberCount)(gmd, &total, list, kc::ContentTag) || total < 1) return 0;
     int32_t selected = -1;
     kc::GetS32(gmd, &selected, static_cast<kc::GameRef*>(list), kc::EquipIndexHash);
     int32_t visited = 0;
@@ -103,9 +103,9 @@ int32_t kc_pouch_each(uint32_t category, kc_pouch_fn fn, void* user) {
         if (!kc::Element(gmd, &elem, list, static_cast<uint32_t>(i))) continue;
         const char* name = "";
         const char* text = nullptr;
-        if (At<bool (*)(void*, const char**, kc::GameRef*, uint32_t)>(kc::game::PouchElementName)(gmd, &text, &elem, kc::NameHash) && text) name = text;
+        if (At<bool (*)(void*, const char**, kc::GameRef*, uint32_t)>(kc::game::StructGetStringElem)(gmd, &text, &elem, kc::NameHash) && text) name = text;
         int32_t count = 0;
-        At<bool (*)(void*, int32_t*, kc::GameRef*, uint32_t)>(kc::game::PouchElementS32)(gmd, &count, &elem, kc::ElementCountHash);
+        At<bool (*)(void*, int32_t*, kc::GameRef*, uint32_t)>(kc::game::StructGetIntElem)(gmd, &count, &elem, kc::ElementCountHash);
         int32_t durability = -1;
         int32_t life = 0;
         if (kc::GetS32(gmd, &life, &elem, kc::LifeHash)) durability = life;
@@ -132,7 +132,7 @@ int32_t kc_arrow_count(void) {
     kc::GameRef content = {};
     if (!At<bool (*)(void*, kc::GameRef*, void*, uint32_t)>(kc::game::StructChild)(gmd, &content, arrows, kc::ContentTag)) return 0;
     int32_t count = 0;
-    if (!At<bool (*)(void*, int32_t*, kc::GameRef*, uint32_t)>(kc::game::PouchElementS32)(gmd, &count, &content, kc::ElementCountHash)) return 0;
+    if (!At<bool (*)(void*, int32_t*, kc::GameRef*, uint32_t)>(kc::game::StructGetIntElem)(gmd, &count, &content, kc::ElementCountHash)) return 0;
     return count;
 }
 

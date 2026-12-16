@@ -20,7 +20,7 @@ namespace {
         int32_t category = 0;
         if (!pouch || !At<bool (*)(int32_t*, Name)>(game::ItemCategory)(&category, &name)) return -1;
         int32_t index = -1;
-        At<AddFn>(game::PouchAdd)(pouch, &name, At<Name>(game::NoAttachment), category, count, 1, reason, false, effectType,
+        At<AddFn>(game::PouchAdd)(pouch, &name, At<Name>(game::EmptyName), category, count, 1, reason, false, effectType,
                                    effectValue, -1, -1, -1, -1, &index, true);
         return index;
     }

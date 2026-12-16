@@ -124,7 +124,7 @@ void ForgetActor(void* actor) {
 
     // the named-actor lookup that QueryFindActorPositionByName uses, with no flags; the event manager keeps the names
     void* FindByName(const char* name, const char* instance) {
-        void* registry = **At<void***>(game::EventManagerGot);
+        void* registry = *At<void**>(game::EventMgr);
         if (!registry || !name) return nullptr;
         const char* nameRef = name;
         const char* instanceRef = instance ? instance : "";
