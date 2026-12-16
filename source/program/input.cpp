@@ -94,6 +94,31 @@ namespace {
         return r;
     }
 
+    // the player's controls read the controller's three words; the reads are KorokCore's from the first filter on
+    struct ButtonRead {
+        uintptr_t site, field;
+        uint32_t kind, reg;
+    };
+    constexpr ButtonRead ButtonReads[] = {
+        {game::MapPressed, Pressed, KC_BUTTONS_PRESSED, 8},
+        {game::MapHeld, Held, KC_BUTTONS_HELD, 9},
+        {game::MapReleased, Released, KC_BUTTONS_RELEASED, 8},
+    };
+    constexpr size_t MaxFilters = 32;
+    constinit Callbacks<kc_buttons_fn, MaxFilters> filters;
+
+    uintptr_t MapRead(kc_regs* r, uintptr_t site, void* user) {
+        const ButtonRead& read = *static_cast<const ButtonRead*>(user);
+        void* c = reinterpret_cast<void*>(r->x[20]);
+        uint32_t word = Field<uint32_t>(c, read.field);
+        kc_pad pad;
+        Read(c, &pad);
+        for (size_t i = 0; i < filters.count; i++)
+            if (!filters.at[i].fn(&word, read.kind, &pad, filters.at[i].user)) break;
+        r->x[read.reg] = word;
+        return site + 4;
+    }
+
     int Claim(kc_plugin* p, std::atomic<uint32_t>* claims, uint32_t value) {
         if (!p) return KC_EARGS;
         claims[p->index].store(value, std::memory_order_relaxed);
@@ -147,6 +172,16 @@ bool kc_input_press(uint32_t buttons, uint32_t frames) {
         if (slot.compare_exchange_strong(expected, v, std::memory_order_acq_rel)) return true;
     }
     return false;
+}
+
+int kc_on_buttons(kc_plugin* p, int order, kc_buttons_fn fn, void* user) {
+    int r = kc::On(p, kc::filters, order, fn, user);
+    if (r != KC_OK || kc::filters.count != 1) return r;
+    for (const auto& read : kc::ButtonReads)
+        if ((r = kc::AddBranch(&kc::core, read.site, kc::MapRead, const_cast<kc::ButtonRead*>(&read))) != KC_OK) break;
+    // reads already taken pass the word through while there are no filters
+    if (r != KC_OK) kc::filters.count = 0;
+    return r;
 }
 
 int kc_remap(kc_plugin* p, uint32_t from, uint32_t to) {

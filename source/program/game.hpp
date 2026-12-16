@@ -22,6 +22,8 @@ namespace kc::game {
     constexpr uintptr_t VfrStep = 0xec98cc;
     constexpr uintptr_t PadManager = 0x462ff90;   // GOT
     constexpr uintptr_t ControllerCalc = 0x2a2dda8;   // sead::Controller::calc (controller)
+    // the player's button mapper (0x1d30cbc) reads player 1's controller (x20): ldr w8,[x20,#8] / ldr w9,[x20,#0x114] / ldr w8,[x20,#0xc]
+    constexpr uintptr_t MapPressed = 0x1d30d78, MapHeld = 0x1d30db4, MapReleased = 0x1d30dec;
     constexpr uintptr_t HasTag = 0x1232db4;
     constexpr uintptr_t LinkValid = 0x9ee828, LinkLock = 0xb583e0;
     constexpr uintptr_t MutexLock = 0x2b17270, MutexUnlock = 0x2b17280;

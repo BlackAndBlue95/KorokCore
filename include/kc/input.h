@@ -57,6 +57,18 @@ KC_API bool kc_rumble(const char *name, float seconds, float gain);
 // buttons (or to is 0).
 KC_API int kc_remap(kc_plugin *p, uint32_t from, uint32_t to);
 
+enum {
+    KC_BUTTONS_PRESSED = 0,
+    KC_BUTTONS_HELD = 1,
+    KC_BUTTONS_RELEASED = 2,
+};
+
+// Button filters change what the player does, not what the controller reports: the player's controls read the pressed,
+// held and released words of player 1's controller (claims and remaps already applied), and each read passes the word
+// through the filters. pad is the controller at that read. A filter that returns false keeps the word from later ones.
+typedef bool (*kc_buttons_fn)(uint32_t *buttons, uint32_t kind, const kc_pad *pad, void *user);
+KC_API int kc_on_buttons(kc_plugin *p, int order, kc_buttons_fn fn, void *user);
+
 // the gyroscope of a player (0 to 7) in revolutions per second; false if the game has no sensor for that player
 KC_API bool kc_gyro(int32_t player, float gyro[3]);
 
