@@ -100,7 +100,8 @@ KC_API uint64_t kc_step(void);
 KC_API double kc_time(void);
 // the latest player step's delta in 30 fps frames
 KC_API float kc_step_delta(void);
-// this thread's game delta in 30 fps frames (TotK's VFR)
+// this thread's game delta in 30 fps frames (TotK's VFR). The game keeps one per core for its actor threads; on another
+// thread, such as a kc_on_frame callback's, it can read 0, where kc_step_delta is the frame's.
 KC_API float kc_delta(void);
 
 typedef void (*kc_message_fn)(const char *sender, const void *data, uint32_t size, void *user);
