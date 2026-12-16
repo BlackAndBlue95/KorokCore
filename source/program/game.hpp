@@ -112,8 +112,8 @@ namespace kc::game {
     constexpr uintptr_t JustAvoidAttacker = 0x848f8c;   // (record) -> attacker link
     constexpr uintptr_t JustAvoidDispatch = 0x6ab564;   // (balance module, message {client, type})
     constexpr uintptr_t JustAvoidModule = 0x46af328;    // holds the balance module pointer
-    constexpr uintptr_t TargetSet = 0xed8330;           // (target comp, slot)
-    constexpr uintptr_t TargetClear = 0x160eedc;        // (target comp)
+    constexpr uintptr_t TargetReset = 0xed8330;         // (target comp, slot)
+    constexpr uintptr_t TargetClear = 0x160eedc;        // (target comp), resets slots 0 to 17
     constexpr uintptr_t TargetAssign = 0xb279c0;        // (target info entry, target)
     constexpr uintptr_t LifeRead = 0x133b3bc;           // (&life comp slot) -> s32, the current life
     constexpr uintptr_t LifeRest = 0x156c2e0;           // (&life comp slot) -> s32, life left after the record offset
@@ -315,4 +315,21 @@ namespace kc::game {
     constexpr uintptr_t RailElement = 0x1110844;         // (rail, index) -> element
     constexpr uintptr_t RailElementPos = 0x1110834;      // (element) -> Vec3*
     constexpr uintptr_t RailProject = 0x24924cc;         // (Vec3* out, float* t, elemA, elemB, Vec3* pos) -> squared distance
+
+    // perception
+    constexpr uintptr_t ReceiverOf = 0xfa7f68;           // (actor) -> the perception receiver, actor+0x228 +0x380
+    constexpr uintptr_t EmitterOf = 0xfc12cc;            // (actor) -> the perception emitter, actor+0x228 +0x378
+    constexpr uintptr_t SenseFilter = 0x7df414;          // (sense list, entry) -> bool
+    constexpr uintptr_t SenseScaleSet = 0x1c49c30;       // (receiver, sense type < 6, float scale)
+    constexpr uintptr_t EmitEnable = 0x648150;           // (emitter+0x20, const uint32* key, bool)
+    constexpr uintptr_t EmitterKey = 0x3828044;          // rodata: the key the game passes to EmitEnable
+    constexpr uintptr_t EmitNoise = 0x69987c;            // (emitter+0x20, noise desc)
+    constexpr uintptr_t EmitTerror = 0x6a1c08;           // (emitter+0x20, terror desc)
+    constexpr uintptr_t TargetRefOf = 0xfa7f20;          // (actor) -> the target ref, actor+0x228 +0x4b0
+    constexpr uintptr_t TargetSlotOf = 0xfa8038;         // (target ref, index < 0x12, else 0) -> slot
+    constexpr uintptr_t TargetSetInfo = 0x6d9d44;        // (slot, Actor*, opt {u16 0x100, u8 param at +2, u32 sense at +4})
+    constexpr uintptr_t AttentionDoAction = 0xe90058;    // (sender, user, do-action type, flag: 0 valid, 1 invalid)
+    constexpr uintptr_t AttentionReserve = 0x158513c;    // (receiver, do-action type, sender link)
+    constexpr uintptr_t PromptAccept = 0x161f350;        // (player actor, flag: 1 sends, 0 does not)
+    constexpr uintptr_t EqsFleeBuild = 0x1fedc0c;        // (flee query node: holders +0x20 base, +0x30 target, +0x38 radius, +0x40 valid, +0x48 result; node+8 = AI context)
 }

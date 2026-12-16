@@ -298,7 +298,7 @@ bool kc_weak_point_life(void* actor, uint32_t index, int32_t* life, int32_t* res
 bool kc_target_reset(void* actor, uint32_t slot) {
     void* target = actor ? kc_component(actor, kc::TargetRef) : nullptr;
     if (!target || slot >= kc::TargetSlotCount) return false;
-    At<void (*)(void*, uint32_t)>(kc::game::TargetSet)(target, slot);
+    At<void (*)(void*, uint32_t)>(kc::game::TargetReset)(target, slot);
     return true;
 }
 

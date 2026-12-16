@@ -142,3 +142,4 @@ KC_API int kc_task(kc_fn fn, void *user);
 #include "kc/settings.h"
 #include "kc/physics.h"
 #include "kc/nav.h"
+#include "kc/perception.h"
