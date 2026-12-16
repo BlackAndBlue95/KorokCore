@@ -57,6 +57,8 @@ KC_API bool kc_area_name(const float pos[3], const char **out);
 typedef void (*kc_location_fn)(const char *name, bool need_open, bool override_cave, float dist_sq, void *user);
 // each location banner the game opens; name is the game's location name
 KC_API int kc_on_location_banner(kc_plugin *p, kc_location_fn fn, void *user);
+// the name of the location the game reports as current; the string is the game's. Game thread.
+KC_API bool kc_location_name(const char **out);
 
 // 0 surface, 1 sky, 2 depths at pos; -1 if the game has no answer there
 KC_API int32_t kc_layer_at(const float pos[3]);

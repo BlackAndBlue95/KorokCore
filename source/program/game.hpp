@@ -464,4 +464,11 @@ namespace kc::game {
     constexpr uintptr_t ClockSecondsSlot = 0x38;          // clock vtable slot (HoldWmGetDateTime)
     constexpr uintptr_t WmClockRequest = 0x98;            // WM+0x98: clock request (SetClock, immediate, day, seconds)
     constexpr uintptr_t WmTimeScale = 0x2c04;             // WM+0x2c04: multiplier on the frame delta that drives the clock (1.0)
+
+    // world places
+    constexpr uintptr_t SystemScene = 0x4728538;       // global (value): the scene that holds the system array
+    constexpr uintptr_t SceneSystems = 0xcdc904;       // (scene) -> the system array at +0x1e8, by thread
+    constexpr uint32_t LocationSystem = 7;             // array index of the location manager (count >= 8)
+    constexpr uintptr_t LocationUi = 0x194d2b0;        // (array entry) -> the location UI, dyncast or null
+    constexpr uintptr_t LocationName = 0x172f6b8;      // (location UI) -> name record; the first word is the char*
 }
