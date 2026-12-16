@@ -129,9 +129,9 @@ namespace {
         char* link = static_cast<char*>(comp) + CompLink;
         void* holder = Field<void*>(link, LinkHolder);
         if (!holder || Field<int32_t>(link, LinkId) == -1) return nullptr;
-        At<void (*)(void*)>(game::LinkHolderLock)(holder);
+        At<void (*)(void*)>(game::MutexLock)(holder);
         void* actor = At<void* (*)(void*)>(game::LinkTarget)(link);
-        At<void (*)(void*)>(game::LinkUnlock)(holder);
+        At<void (*)(void*)>(game::MutexUnlock)(holder);
         return actor;
     }
 

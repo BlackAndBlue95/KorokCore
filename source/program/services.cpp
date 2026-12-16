@@ -39,7 +39,7 @@ bool kc_with_link(void* link, kc_actor_fn fn, void* user) {
     if (!link || !fn || !(At<uint32_t (*)(void*)>(kc::game::LinkValid)(link) & 1)) return false;
     const kc::Locked l = At<kc::Locked (*)(void*, uintptr_t, uint32_t)>(kc::game::LinkLock)(link, 0, 1);
     if (l.actor) fn(l.actor, user);
-    if (l.held && l.lock) At<void (*)(void*)>(kc::game::LinkUnlock)(static_cast<char*>(l.lock) + 0x20);
+    if (l.held && l.lock) At<void (*)(void*)>(kc::game::MutexUnlock)(static_cast<char*>(l.lock) + 0x20);
     return l.actor != nullptr;
 }
 

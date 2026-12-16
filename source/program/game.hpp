@@ -22,7 +22,8 @@ namespace kc::game {
     constexpr uintptr_t PadManager = 0x462ff90;   // GOT
     constexpr uintptr_t ControllerCalc = 0x2a2dda8;   // sead::Controller::calc (controller)
     constexpr uintptr_t HasTag = 0x1232db4;
-    constexpr uintptr_t LinkValid = 0x9ee828, LinkLock = 0xb583e0, LinkUnlock = 0x2b17280;
+    constexpr uintptr_t LinkValid = 0x9ee828, LinkLock = 0xb583e0;
+    constexpr uintptr_t MutexLock = 0x2b17270, MutexUnlock = 0x2b17280;
 
     // gmd::GameDataMgr; every accessor is (mgr, value or out, hash, index) unless noted
     constexpr uintptr_t GameDataMgr = 0x4721b98;
@@ -297,7 +298,6 @@ namespace kc::game {
     constexpr uintptr_t ContactCursorInit = 0xacc4a0;    // (body) -> 0x48-byte cursor through x8, at the first entry
     constexpr uintptr_t ContactCursorNext = 0xeda418;    // (cursor*) advances to the next entry the walk yields
     constexpr uintptr_t ContactOwner = 0x9f9c38;         // (entry {Body*, u8 flags}) -> the other body's owner
-    constexpr uintptr_t LinkHolderLock = 0x2b17270;      // (link holder) lock, paired with LinkUnlock
     constexpr uintptr_t LinkTarget = 0x74ad6c;           // (link {holder, id}) -> entity, NULL when none or of an excluded kind
 
     // navigation
@@ -335,7 +335,6 @@ namespace kc::game {
 
     // actors
     constexpr uintptr_t ActorRegistry = 0x462ded8;     // GOT: **GOT is the registry, its tree root at +0x38
-    constexpr uintptr_t RegistryLock = 0x2b17270, RegistryUnlock = 0x2b17280;   // (registry)
     constexpr uintptr_t EntryValid = 0x14c40fc, EntryActor = 0x140d310;         // (registry entry) -> bool, actor
     constexpr uintptr_t NamedActors = 0x462e3e8;      // GOT: **GOT is the named-actor registry
     constexpr uintptr_t FindNamedActor = 0xf0abf8;     // (registry, const char** name, const char** instance) -> link or 0
@@ -453,8 +452,6 @@ namespace kc::game {
     constexpr uintptr_t MiasmaLevel = 0xadea54;           // (world info) -> level
     constexpr uintptr_t ReleaseRef = 0x8f323c;            // (&holder)
     constexpr uintptr_t EnvPalette = 0x18f9fc0;           // (wm, palette, time table, speed, apply, priority)
-    constexpr uintptr_t MutexLock = 0x2b17270;            // (mutex)
-    constexpr uintptr_t MutexUnlock = 0x2b17280;         // (mutex)
     constexpr uintptr_t LocationBanner = 0x159291c;       // (ui, name, needOpen, overrideCave, distSq)
     constexpr uintptr_t ActorComponent = 0x228;           // actor -> component
     constexpr uintptr_t ActorCondition = 0x1a8;           // component -> condition (gloom)

@@ -100,9 +100,9 @@ void ForgetActor(void* actor) {
         void* mgr = Registry();
         if (!mgr || !fn) return 0;
         Walk w = {keep, arg, fn, user, 0};
-        At<void (*)(void*)>(game::RegistryLock)(mgr);
+        At<void (*)(void*)>(game::MutexLock)(mgr);
         Node(Field<void*>(mgr, RegistryTree), w);
-        At<void (*)(void*)>(game::RegistryUnlock)(mgr);
+        At<void (*)(void*)>(game::MutexUnlock)(mgr);
         return w.count;
     }
 
