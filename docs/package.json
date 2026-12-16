@@ -1,0 +1,13 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/reference.js && vitepress dev",
+    "build": "node scripts/reference.js && vitepress build",
+    "preview": "vitepress preview"
+  },
+  "devDependencies": {
+    "@fontsource-variable/figtree": "5.3.1",
+    "vitepress": "1.6.4"
+  }
+}
