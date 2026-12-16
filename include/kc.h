@@ -145,3 +145,4 @@ KC_API int kc_task(kc_fn fn, void *user);
 #include "kc/nav.h"
 #include "kc/perception.h"
 #include "kc/player.h"
+#include "kc/abilities.h"

@@ -489,4 +489,36 @@ namespace kc::game {
     constexpr uintptr_t RestartPos = 0x156d948;       // (&player slot) -> float[3]
     constexpr uintptr_t RestartYaw = 0x156d97c;       // (&player slot) -> float yaw
     constexpr uintptr_t Temperature = 0x6de6e4;       // (actor) -> world info, holder + 0x518
+
+    // abilities
+    constexpr uintptr_t Receiver = 0x11e5534;         // (actor) -> special power receiver, holder + 0x480
+    constexpr uintptr_t ReceiverGrabbed = 0xda69c0;   // (&receiver slot) -> bool
+    constexpr uintptr_t ReceiverManipulated = 0x15e8a60;   // (&receiver slot) -> bool
+    constexpr uintptr_t ReceiverRewinding = 0x16f6210;     // (&receiver slot) -> bool
+    constexpr uintptr_t ReceiverRewound = 0x635460;   // (receiver) -> bool
+    constexpr uintptr_t BondCreate = 0x165175c;       // (receiver, self id, other comp, float[12] matrix, param)
+    constexpr uintptr_t BondRemoveAll = 0x6670d4;     // (receiver, 0, 0)
+    constexpr uintptr_t BondOtherOwner = 0x13c4628;   // (other actor) -> bond owner, same code as PhysicsComponent
+    constexpr uintptr_t BondSelfSlot = 0x656be0;      // (owner, id) -> slot
+    constexpr uintptr_t BondOtherSlot = 0x667454;     // (owner, id) -> slot
+    constexpr uintptr_t BondCheck = 0xccb4d4;         // (slot, float* out)
+    constexpr uintptr_t BondMatrix = 0x3812d1c;       // 3x4 float matrix copied for each bond
+    constexpr uintptr_t AttachOn = 0x15d093c;         // (equipment user, bool*, slot)
+    constexpr uintptr_t AttachOff = 0x6a9e30;         // (equipment user, slot)
+    constexpr uintptr_t AttachStored = 0x6dfb60;      // after the attach state 4 store (x19 attach comp, x20 actor)
+    constexpr uintptr_t CombinedSelf = 0x1411738;     // (&actor ref) -> actor != 0 && combined self (0x6a5230)
+    constexpr uintptr_t ManipulatedWithFlag = 0x11b462c;   // (receiver) -> manipulation test, query flag set
+    constexpr uintptr_t ManipulatedNoFlag = 0x140942c;     // (receiver) -> manipulation test, query flag clear
+    constexpr uintptr_t AscendEnter = 0x1c560f0;      // ExecuteEventPlayerCeilingClipper Calc enter (node)
+    constexpr uintptr_t AscendLeave = 0x1c56ecc;      // the same node's leave (node)
+    constexpr uintptr_t IntegratorOf = 0x1cb88ac;     // (holder + 0x328 of the linked actor) -> integrator
+    constexpr uintptr_t IntegratorFire = 0x1ecc29c;   // (integrator)
+    constexpr uintptr_t IntegratorIgnore = 0x1ecc76c; // (integrator)
+    constexpr uintptr_t SpecialPowerUser = 0x105495c; // (actor) -> holder + 0x280 component
+    constexpr uintptr_t SetSpecialPowerUser = 0x1f2460c;   // (component, bool)
+
+    constexpr uintptr_t EnergyOf = 0x13c2ab0;         // (system manager) -> energy
+    constexpr uintptr_t EnergySet = 0x16fb454;        // (energy + 0x18, message)
+    constexpr uintptr_t EnergyFill = 0x10abc18;       // (energy, kind)
+    constexpr uintptr_t EnergyCapacity = 0xafd01d68;  // GameData float: battery capacity
 }
