@@ -147,8 +147,13 @@ bool kc_target_perceive(void* actor, int32_t slot, void* target, uint8_t param, 
     Field<uint16_t>(opt, 0x00) = kc::TargetOptTag;
     Field<uint8_t>(opt, 0x02) = param;
     Field<uint32_t>(opt, 0x04) = sense;
-    At<void (*)(void*, void*, const void*)>(game::TargetSetInfo)(info, target, opt);
-    return true;
+    // the game takes the target as an actor link, as the set-target node holds it
+    alignas(8) uint8_t link[kc::ActorLinkSize] = {};
+    kc::InitActorLink(link);
+    const bool linked = At<bool (*)(void*, void*, uint32_t)>(game::ActorLinkSet)(link, target, 0);
+    if (linked) At<void (*)(void*, void*, const void*)>(game::TargetSetInfo)(info, link, opt);
+    At<void (*)(void*)>(game::ActorLinkRelease)(link);
+    return linked;
 }
 
 bool kc_attention(void* actor, uint32_t do_action, uint32_t user, bool on) {

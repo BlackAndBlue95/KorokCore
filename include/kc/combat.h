@@ -70,7 +70,7 @@ KC_API bool kc_just_avoid_add(void *actor);
 
 // state of target slot (0 to 17; 2 is set); -1 if the actor has no target component or the slot is out of range
 KC_API int32_t kc_target_info_state(void *actor, uint32_t slot);
-// set the target of a target slot (0 to 17) to target, as the game's set-target node does
+// set target slot (0 to 17) to target, as the game's set-target node does (kc_target_perceive with param 0, sense 1)
 KC_API bool kc_target_set(void *actor, uint32_t slot, void *target);
 // reset one target slot (0 to 17)
 KC_API bool kc_target_reset(void *actor, uint32_t slot);

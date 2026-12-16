@@ -132,7 +132,6 @@ namespace kc::game {
     constexpr uintptr_t BalanceModule = 0x46af328;      // global: the game balance module; its view for the in-view test is at +0x42d8
     constexpr uintptr_t TargetReset = 0xed8330;         // (target comp, slot)
     constexpr uintptr_t TargetClear = 0x160eedc;        // (target comp), resets slots 0 to 17
-    constexpr uintptr_t TargetAssign = 0xb279c0;        // (target info entry, target)
     constexpr uintptr_t LifeRead = 0x133b3bc;           // (&life comp slot) -> s32, the current life
     constexpr uintptr_t LifeRest = 0x156c2e0;           // (&life comp slot) -> s32, life left after the record offset
     constexpr uintptr_t AiRedirectArgA = 0xd3d9e0;      // () -> static object, the argument of the first battle redirect
@@ -382,7 +381,7 @@ namespace kc::game {
     constexpr uintptr_t EmitTerror = 0x6a1c08;           // (emitter+0x20, terror desc)
     constexpr uintptr_t TargetRefOf = 0xfa7f20;          // (actor) -> the target ref, actor+0x228 +0x4b0
     constexpr uintptr_t TargetSlotOf = 0xfa8038;         // (target ref, index < 0x12, else 0) -> slot
-    constexpr uintptr_t TargetSetInfo = 0x6d9d44;        // (slot, Actor*, opt {u16 0x100, u8 param at +2, u32 sense at +4})
+    constexpr uintptr_t TargetSetInfo = 0x6d9d44;        // (slot, ActorLink*, opt {u16 0x100, u8 param at +2, u32 sense at +4})
     constexpr uintptr_t AttentionDoAction = 0xe90058;    // (sender, user, do-action type, flag: 0 valid, 1 invalid)
     constexpr uintptr_t AttentionReserve = 0x158513c;    // (receiver, do-action type, sender link)
     constexpr uintptr_t PromptAccept = 0x161f350;        // (player actor, flag: 1 sends, 0 does not)

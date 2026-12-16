@@ -20,7 +20,6 @@ namespace {
     constexpr uint64_t ShotHeaderValue = 0x10000000a;
     constexpr uint8_t ShotFlagBits = 0x14;
     constexpr uintptr_t WeakPointCountOffset = 0x20, WeakPointListOffset = 0x28, WeakPointEntrySize = 0x20;
-    constexpr uintptr_t TargetEntryOffset = 0x28;
 
     constexpr uint32_t AIScheduleRef = 8;
     constexpr uintptr_t AIInfoOffset = 0x88, AINodeOffset = 0x8;
@@ -276,11 +275,8 @@ int32_t kc_target_info_state(void* actor, uint32_t slot) {
 }
 
 bool kc_target_set(void* actor, uint32_t slot, void* target) {
-    void* comp = actor ? kc_component(actor, kc::TargetRef) : nullptr;
-    if (!comp || slot >= kc::TargetSlotCount) return false;
-    void* entry = static_cast<char*>(comp) + slot * kc::TargetSlotSize + kc::TargetEntryOffset;
-    At<void (*)(void*, void*)>(kc::game::TargetAssign)(entry, target);
-    return true;
+    // the set-target node's own default: param 0, sense 1
+    return kc_target_perceive(actor, int32_t(slot), target, 0, 1);
 }
 
 bool kc_weak_point_life(void* actor, uint32_t index, int32_t* life, int32_t* rest) {
