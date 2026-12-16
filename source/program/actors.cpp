@@ -189,9 +189,9 @@ bool kc_kill(void* actor, uint32_t reason) {
 
 namespace kc {
 namespace {
-    // the game's create parameters: count, entry array and capacity, then entries of 0xc8 bytes holding a type
-    // (1 = string), the key as a sead string with its own buffer, and the value
-    constexpr uintptr_t ParamCount = 0, ParamEntries = 0x8, ParamCapacity = 0x10, ParamFirst = 0x18;
+    // the game's create parameters: capacity, entry array and count, then entries of 0xc8 bytes holding a type
+    // (1 = string), a pointer to the key's own buffer and its size, the buffer, and the value
+    constexpr uintptr_t ParamCapacity = 0, ParamEntries = 0x8, ParamCount = 0x10, ParamFirst = 0x18;
     constexpr size_t ParamSize = 0xc8;
     constexpr uintptr_t EntryType = 0, EntryKey = 0x8, EntryKeySize = 0x10, EntryKeyText = 0x14, EntryValue = 0x98;
     constexpr uint32_t StringParam = 1;
@@ -222,7 +222,7 @@ namespace {
         char* p = reinterpret_cast<char*>(params->data);
         const uint32_t count = Field<uint32_t>(p, ParamCount);
         Field<char*>(p, ParamEntries) = p + ParamFirst;
-        Field<uint32_t>(p, ParamCapacity) = count;
+        Field<uint32_t>(p, ParamCapacity) = KC_SPAWN_PARAMS_MAX;
         for (uint32_t i = 0; i < count; i++) {
             char* e = p + ParamFirst + i * ParamSize;
             Field<char*>(e, EntryKey) = e + EntryKeyText;
