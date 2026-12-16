@@ -469,4 +469,24 @@ namespace kc::game {
     constexpr uintptr_t LayerLookup = 0x7853a0;           // (manager, layer tag) -> layer object or null, takes manager+0x120
     constexpr uintptr_t LayerTags = 0x4698f08;            // layer tag table: u32 count at +0, u32 array pointer at +8
     constexpr uintptr_t LayerTagsReady = 0x4698f18;       // byte, acquire-loaded before the table is read
+
+    // player
+    constexpr uintptr_t MainChooser = 0x217c41c;      // player AI chooser; x0 = the selector node it runs for
+    constexpr uintptr_t MainSelectorVtable = 0x45aa4b8;   // SelectorPlayerSchedulerMain
+    constexpr uintptr_t SpecialPowerVtable = 0x45ae918;   // SelectorPlayerSpecialPower
+    constexpr uintptr_t StaminaAdd = 0x1202684;       // (player comp, float delta)
+    constexpr uintptr_t StaminaSet = 0x1f1fe58;       // (player comp + 0x1388, message)
+    constexpr uintptr_t WeaponComp = 0x13ab39c;       // (actor) -> weapon component, holder + 0x508
+    constexpr uintptr_t BuffList = 0x6cb510;          // (weapon + 0x20, sret result)
+    constexpr uintptr_t BuffGet = 0x132c154;          // (&ptr) -> object
+    constexpr uintptr_t BuffBit = 0x132c190;          // (&object, bit) -> bool
+    constexpr uintptr_t BuffRef = 0x1d86a80;          // (actor) -> buff ref, holder + 0x160
+    constexpr uintptr_t PlayerWarp = 0x14d5880;       // (actor, float m[12])
+    constexpr uintptr_t FlurryStart = 0x1d66cb4;      // ExecutePlayerJustAvoidAttack enter (node)
+    constexpr uintptr_t FlurryEnd = 0x1d67774;        // ExecutePlayerJustAvoidAttack leave (node)
+    constexpr uintptr_t SlowMotion = 0x1725044;       // (player comp, u32* reason, float scale, flag)
+    constexpr uintptr_t SlowMotionEnd = 0x1d2d91c;    // (player comp)
+    constexpr uintptr_t RestartPos = 0x156d948;       // (&player slot) -> float[3]
+    constexpr uintptr_t RestartYaw = 0x156d97c;       // (&player slot) -> float yaw
+    constexpr uintptr_t Temperature = 0x6de6e4;       // (actor) -> world info, holder + 0x518
 }
