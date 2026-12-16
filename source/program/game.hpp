@@ -390,8 +390,6 @@ namespace kc::game {
     // actors
     constexpr uintptr_t ActorRegistry = 0x462ded8;     // GOT: **GOT is the registry, its tree root at +0x38
     constexpr uintptr_t EntryValid = 0x14c40fc, EntryActor = 0x140d310;         // (registry entry) -> bool, actor
-    constexpr uintptr_t FindNamedActor = 0xf0abf8;     // (registry, const char** name, const char** instance) -> link or 0
-    constexpr uintptr_t LinkToActorRef = 0x86a170;     // (link) -> ActorRef, returned through x8
     constexpr uintptr_t LinkToActor = 0x753530;        // (link) -> ActorRef, returned through x8
     constexpr uintptr_t ActorRefRelease = 0xf85448;    // (ActorRef)
     constexpr uintptr_t NameOf = 0xfc12b0;             // (&actor) -> actor+0x18, where the name pointer is kept

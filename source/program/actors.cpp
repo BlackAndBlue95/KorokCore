@@ -122,18 +122,28 @@ void ForgetActor(void* actor) {
         return dx * dx + dy * dy + dz * dz <= s.r2;
     }
 
-    // the named-actor lookup that QueryFindActorPositionByName uses, with no flags; the event manager keeps the names
+    struct Named {
+        const char* name;
+        const char* instance;
+        void* found;
+    };
+
+    bool NameMatches(void* actor, const void* arg) {
+        const Named& n = *static_cast<const Named*>(arg);
+        if (n.found || strcmp(kc_actor_name(actor), n.name) != 0) return false;
+        if (!n.instance || !*n.instance) return true;
+        const char* instance = kc_actor_instance_name(actor);
+        return instance && strcmp(instance, n.instance) == 0;
+    }
+
+    void Found(void* actor, void* user) { static_cast<Named*>(user)->found = actor; }
+
+    // a match on the live registry, as QueryActorSearchByName does
     void* FindByName(const char* name, const char* instance) {
-        void* registry = *At<void**>(game::EventMgr);
-        if (!registry || !name) return nullptr;
-        const char* nameRef = name;
-        const char* instanceRef = instance ? instance : "";
-        void* link = At<void* (*)(void*, const char**, const char**)>(game::FindNamedActor)(registry, &nameRef, &instanceRef);
-        if (!link) return nullptr;
-        ActorRef ref = At<ActorRef (*)(void*)>(game::LinkToActorRef)(link);
-        void* actor = ref.actor;
-        At<void (*)(ActorRef*)>(game::ActorRefRelease)(&ref);
-        return actor;
+        if (!name) return nullptr;
+        Named n = {name, instance, nullptr};
+        WalkRegistry(NameMatches, &n, Found, &n);
+        return n.found;
     }
 }
 
