@@ -26,8 +26,6 @@ namespace {
         return reinterpret_cast<F>((*static_cast<void***>(obj))[offset / 8]);
     }
 
-    void* LogicBoardOf(void* actor) { return actor ? Field<void*>(actor, LogicBoard) : nullptr; }
-
     void* InstanceBoardOfNode(void* node) {
         void* instance = node ? Field<void*>(node, NodeInstance) : nullptr;
         return instance ? Field<void*>(instance, InstanceBoard) : nullptr;
@@ -38,6 +36,9 @@ namespace {
         void* table = Field<void*>(actor, ActorComponents);
         return table && Field<void*>(table, LogicRoot);
     }
+
+    // +0x30 holds other things on actors without map logic
+    void* LogicBoardOf(void* actor) { return actor && HasLogic(actor) ? Field<void*>(actor, LogicBoard) : nullptr; }
 
     // true the first time an actor is seen in the current frame; the two game sites both run the graph, so this
     // keeps the callbacks to one call per actor per frame. Game thread. The oldest stamp is evicted when the table is full.
