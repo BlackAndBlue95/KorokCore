@@ -7,6 +7,8 @@
 
 A plugin loader and modding API for The Legend of Zelda: Tears of the Kingdom 1.2.1.
 
+The [docs](https://blackandblue95.github.io/KorokCore/) cover installing it, writing a plugin and every call in the API.
+
 ## Credits
 
 - [Ozone](https://github.com/WuBoytH/ozone) by WuBoytH. Its loader showed when to load plugins and which of nn::ro's objects have to stay put.
