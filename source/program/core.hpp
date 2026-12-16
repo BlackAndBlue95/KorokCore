@@ -17,6 +17,15 @@ struct kc_plugin {
 namespace kc {
     template <typename T> T At(uintptr_t offset) { return reinterpret_cast<T>(exl::util::modules::GetTargetOffset(offset)); }
     template <typename T> T& Field(void* base, uintptr_t offset) { return *reinterpret_cast<T*>(static_cast<char*>(base) + offset); }
+    // the object a game global points to
+    inline void* Global(uintptr_t offset) { return *At<void**>(offset); }
+
+    // a hook function and its next pointer as On() takes them
+    template <typename F> void* Fn(F f) { return reinterpret_cast<void*>(f); }
+    template <typename F> void** Next(F* f) { return reinterpret_cast<void**>(f); }
+
+    // the function at a vtable offset of object
+    template <typename F> F Virtual(void* object, uintptr_t slot) { return reinterpret_cast<F>((*static_cast<void***>(object))[slot / 8]); }
 
     constexpr size_t MaxPlugins = 16;
     constexpr int CoreOrder = INT_MIN;

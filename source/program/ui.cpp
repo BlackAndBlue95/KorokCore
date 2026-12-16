@@ -6,8 +6,6 @@ namespace {
     // nn::ui2d::Pane
     constexpr uintptr_t Translate = 0x30, Flags = 0x58;
     constexpr uint8_t Visible = 0x1;
-
-    template <typename F> F Virtual(void* object, uintptr_t slot) { return reinterpret_cast<F>((*static_cast<void***>(object))[slot / 8]); }
 }
 }
 
@@ -54,11 +52,6 @@ namespace {
     // the screen registry and the UI manager, as the screen calls take them
     void* Registry() { return *At<void**>(game::ScreenMgr); }
 
-    void* UiManager() {
-        void* const* var = *At<void* const* const*>(game::UiManagerVar);
-        return var ? *var : nullptr;
-    }
-
     constexpr uint32_t CtrlGuide = Hash("CtrlGuide_00");
     constexpr uint32_t ActionGuide = Hash("ActionGuide_00");
     constexpr uint32_t DoCommand = Hash("DoCommand_00");
@@ -83,12 +76,12 @@ bool kc_screen_close(const char* name, int32_t mode) {
 }
 
 void* kc_screen_load(const char* name) {
-    void* ui = kc::UiManager();
+    void* ui = kc::Global(kc::game::UiMgr);
     return ui && name ? At<void* (*)(void*, uint32_t)>(kc::game::ScreenLoad)(ui, kc::Hash(name)) : nullptr;
 }
 
 void kc_screen_unload(const char* name) {
-    void* ui = kc::UiManager();
+    void* ui = kc::Global(kc::game::UiMgr);
     if (ui && name) At<void (*)(void*, uint32_t)>(kc::game::ScreenUnload)(ui, kc::Hash(name));
 }
 

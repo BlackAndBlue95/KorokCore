@@ -70,8 +70,6 @@ namespace {
         return v;
     }
 
-    template <typename F> F Virtual(void* object, uintptr_t slot) { return reinterpret_cast<F>((*static_cast<void***>(object))[slot / 8]); }
-
     // the game's own file 0 name (progress.sav), from the save file table
     const char* ProgressName() {
         void* mgr = *At<void**>(game::GameDataMgr);

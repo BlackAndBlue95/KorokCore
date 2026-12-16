@@ -244,7 +244,7 @@ namespace kc::game {
     constexpr uintptr_t MetaStartSlot = 0x78;          // metadata entry vtable: start after the bind (vt+0 takes the message system)
 
     // screens
-    constexpr uintptr_t UiManagerVar = 0x462ec80;      // GOT: holds the address of the UI manager variable (0x46cd480)
+    constexpr uintptr_t UiMgr = 0x46cd480;             // global: the UI manager
     constexpr uintptr_t ScreenLoad = 0xec8714;         // (UI manager, u32 hash) -> screen
     constexpr uintptr_t ScreenUnload = 0x1145f8c;      // (UI manager, u32 hash)
     constexpr uintptr_t CtrlGuideScreen = 0x11eb06c;   // (registry, u32 hash) -> screen

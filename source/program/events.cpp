@@ -141,9 +141,6 @@ namespace {
         save.Run(slot);
         return SaveNext(mgr, slot);
     }
-
-    template <typename F> void* Fn(F f) { return reinterpret_cast<void*>(f); }
-    template <typename F> void** Next(F* f) { return reinterpret_cast<void**>(f); }
 }
 
 // new games and loads, once for both events and the save sections
