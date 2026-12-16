@@ -187,18 +187,111 @@ bool kc_kill(void* actor, uint32_t reason) {
     return true;
 }
 
+namespace kc {
+namespace {
+    // the game's create parameters: count, entry array and capacity, then entries of 0xc8 bytes holding a type
+    // (1 = string), the key as a sead string with its own buffer, and the value
+    constexpr uintptr_t ParamCount = 0, ParamEntries = 0x8, ParamCapacity = 0x10, ParamFirst = 0x18;
+    constexpr size_t ParamSize = 0xc8;
+    constexpr uintptr_t EntryType = 0, EntryKey = 0x8, EntryKeySize = 0x10, EntryKeyText = 0x14, EntryValue = 0x98;
+    constexpr uint32_t StringParam = 1;
+    constexpr size_t KeySize = 0x80;
+    static_assert(ParamFirst + KC_SPAWN_PARAMS_MAX * ParamSize <= sizeof(kc_spawn_params));
+
+    // a spawn handle keeps the request at +0 and an actor link at +8, whose id (+0x10 of the link) is -1 when empty
+    constexpr uintptr_t HandleLink = 0x8, LinkId = 0x10;
+    constexpr int32_t NoId = -1;
+
+    char* LinkOf(kc_handle* handle) { return reinterpret_cast<char*>(handle->data) + HandleLink; }
+
+    // a zeroed handle gets the empty link the game's own handles start with
+    void PrepareLink(kc_handle* handle) {
+        char* link = LinkOf(handle);
+        if (Field<void*>(link, 0)) return;
+        Field<void*>(link, 0) = At<void*>(game::SpawnLinkVt);
+        Field<int32_t>(link, LinkId) = NoId;
+    }
+
+    bool HasLink(kc_handle* handle) {
+        char* link = LinkOf(handle);
+        return Field<void*>(link, 0) && Field<int32_t>(link, LinkId) != NoId;
+    }
+
+    // the block's pointers point into itself; set them again in case the caller copied it
+    void PointParams(kc_spawn_params* params) {
+        char* p = reinterpret_cast<char*>(params->data);
+        const uint32_t count = Field<uint32_t>(p, ParamCount);
+        Field<char*>(p, ParamEntries) = p + ParamFirst;
+        Field<uint32_t>(p, ParamCapacity) = count;
+        for (uint32_t i = 0; i < count; i++) {
+            char* e = p + ParamFirst + i * ParamSize;
+            Field<char*>(e, EntryKey) = e + EntryKeyText;
+        }
+    }
+
+    bool Spawn(const char* name, const float pos[3], const float rot[9], const char* tag, kc_spawn_params* params, kc_handle* handle) {
+        void* creator = name && pos && handle ? **At<void***>(game::ActorCreator) : nullptr;
+        if (!creator) return false;
+        alignas(16) char info[0xa0] = {};
+        memcpy(info, pos, 3 * sizeof(float));
+        memcpy(info + 0xc, rot ? static_cast<const void*>(rot) : *At<const void**>(game::IdentityRotation), 9 * sizeof(float));
+        memcpy(info + 0x30, *At<const void**>(game::UnitScale), 3 * sizeof(float));
+        Field<const char*>(info, 0x40) = tag ? tag : "";
+        if (params) {
+            PointParams(params);
+            Field<void*>(info, 0x58) = params->data;
+        }
+        info[0x90] = 1;   // position is valid
+        PrepareLink(handle);
+        using Create = void (*)(void*, const char**, void*, void*, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
+        At<Create>(game::CreateActor)(creator, &name, info, handle->data, 0, 0, 0, 0, 0, 0, 0);
+        return true;
+    }
+}
+}
+
 bool kc_spawn(const char* name, const float pos[3], const float rot[9], const char* tag, kc_handle* handle) {
-    void* creator = name && pos && handle ? **At<void***>(game::ActorCreator) : nullptr;
-    if (!creator) return false;
-    alignas(16) char info[0xa0] = {};
-    memcpy(info, pos, 3 * sizeof(float));
-    memcpy(info + 0xc, rot ? static_cast<const void*>(rot) : *At<const void**>(game::IdentityRotation), 9 * sizeof(float));
-    memcpy(info + 0x30, *At<const void**>(game::UnitScale), 3 * sizeof(float));
-    Field<const char*>(info, 0x40) = tag ? tag : "";
-    info[0x90] = 1;   // position is valid
-    using Create = void (*)(void*, const char**, void*, void*, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
-    At<Create>(game::CreateActor)(creator, &name, info, handle->data, 0, 0, 0, 0, 0, 0, 0);
+    return kc::Spawn(name, pos, rot, tag, nullptr, handle);
+}
+
+bool kc_spawn_params_add(kc_spawn_params* params, const char* key, const char* value) {
+    if (!params || !key || !value) return false;
+    char* p = reinterpret_cast<char*>(params->data);
+    const uint32_t count = Field<uint32_t>(p, kc::ParamCount);
+    const size_t len = strlen(key);
+    if (count >= KC_SPAWN_PARAMS_MAX || len >= kc::KeySize) return false;
+    char* e = p + kc::ParamFirst + count * kc::ParamSize;
+    memset(e, 0, kc::ParamSize);
+    Field<uint32_t>(e, kc::EntryType) = kc::StringParam;
+    Field<uint32_t>(e, kc::EntryKeySize) = kc::KeySize;
+    memcpy(e + kc::EntryKeyText, key, len + 1);
+    Field<const char*>(e, kc::EntryValue) = value;
+    Field<uint32_t>(p, kc::ParamCount) = count + 1;
+    kc::PointParams(params);
     return true;
+}
+
+bool kc_spawn_with(const char* name, const float pos[3], const float rot[9], const char* tag, kc_spawn_params* params, kc_handle* handle) {
+    return kc::Spawn(name, pos, rot, tag, params, handle);
+}
+
+int32_t kc_spawn_state(const kc_handle* handle) {
+    void* h = handle ? const_cast<uint8_t*>(handle->data) : nullptr;
+    if (!h || !Field<void*>(h, 0)) return KC_SPAWN_NONE;
+    if (At<uint32_t (*)(void*)>(game::HandleReady)(h) & 1) return KC_SPAWN_READY;
+    if (At<uint32_t (*)(void*)>(game::HandleFailed)(h) & 1) return KC_SPAWN_FAILED;
+    if (At<uint32_t (*)(void*)>(game::HandleFinished)(h) & 1) return KC_SPAWN_DONE;
+    return KC_SPAWN_PENDING;
+}
+
+bool kc_spawn_take(kc_handle* handle) {
+    if (kc_spawn_state(handle) != KC_SPAWN_READY) return false;
+    kc::PrepareLink(handle);
+    return At<uint32_t (*)(void*, void*, uint32_t, uint32_t)>(game::HandleTake)(handle->data, kc::LinkOf(handle), 0, 0) & 1;
+}
+
+bool kc_with_spawned(kc_handle* handle, kc_actor_fn fn, void* user) {
+    return handle && kc::HasLink(handle) && kc_with_link(kc::LinkOf(handle), fn, user);
 }
 
 void* kc_spawned(kc_handle* handle) {
@@ -209,7 +302,7 @@ void* kc_spawned(kc_handle* handle) {
 
 void kc_release(kc_handle* handle) {
     if (!handle) return;
-    if ((At<uint32_t (*)(void*)>(game::HandleAlive)(handle->data) & 1) && !(At<uint32_t (*)(void*)>(game::HandleFailed)(handle->data) & 1))
+    if ((At<uint32_t (*)(void*)>(game::HandleFinished)(handle->data) & 1) && !(At<uint32_t (*)(void*)>(game::HandleFailed)(handle->data) & 1))
         At<void (*)(void*, uint32_t)>(game::HandleRelease)(handle->data, 1);
 }
 

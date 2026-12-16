@@ -66,7 +66,7 @@ KC_API bool kc_delete(void *actor, uint32_t reason);
 // request the actor's death, as OneShotDeathRequestDeath does; false if it cannot die
 KC_API bool kc_kill(void *actor, uint32_t reason);
 
-// zero it before its first spawn; the game fills it in
+// zero it before its first spawn
 typedef struct {
     uint8_t data[0x120] __attribute__((aligned(16)));
 } kc_handle;
@@ -75,8 +75,35 @@ typedef struct {
 KC_API bool kc_spawn(const char *name, const float pos[3], const float rot[9], const char *tag, kc_handle *handle);
 // the actor once the game has made it, else NULL
 KC_API void *kc_spawned(kc_handle *handle);
-// let go of the actor (the game deletes it)
+// end a done request (kc_spawn_state gives KC_SPAWN_DONE); the actor stays, kc_delete removes it; nothing otherwise
 KC_API void kc_release(kc_handle *handle);
+
+// create parameters: string values by key, as the rider component gives the horse it makes its tack
+// (EquipmentUser_Accessory2 = GameRomHorseReins_02). Zero the block before the first add. The game keeps the value
+// strings by pointer and may read the block after kc_spawn_with returns: keep both until the spawn is done.
+#define KC_SPAWN_PARAMS_MAX 4
+typedef struct {
+    uint8_t data[0x18 + KC_SPAWN_PARAMS_MAX * 0xc8] __attribute__((aligned(16)));
+} kc_spawn_params;
+
+// false when the block is full or the key has 128 characters or more
+KC_API bool kc_spawn_params_add(kc_spawn_params *params, const char *key, const char *value);
+// kc_spawn with create parameters
+KC_API bool kc_spawn_with(const char *name, const float pos[3], const float rot[9], const char *tag, kc_spawn_params *params, kc_handle *handle);
+
+// where a spawn request stands
+enum {
+    KC_SPAWN_NONE,     // no request: never made, or ended
+    KC_SPAWN_PENDING,  // the game is making the actor
+    KC_SPAWN_READY,    // made, waiting for kc_spawn_take
+    KC_SPAWN_DONE,     // made; kc_release ends the request
+    KC_SPAWN_FAILED,   // the game gave up
+};
+KC_API int32_t kc_spawn_state(const kc_handle *handle);
+// take a ready actor into the handle and end the request; false in any other state
+KC_API bool kc_spawn_take(kc_handle *handle);
+// runs fn with the handle's actor under the game's lock; false when the handle has none
+KC_API bool kc_with_spawned(kc_handle *handle, kc_actor_fn fn, void *user);
 
 // calls fn for every live actor, under the registry lock: fn must not call the registry functions in this section
 // or kc_actor_find

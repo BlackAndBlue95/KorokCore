@@ -83,7 +83,12 @@ namespace kc::game {
 
     constexpr uintptr_t ActorCreator = 0x462e3f8;    // GOT, the creator is behind two pointers
     constexpr uintptr_t CreateActor = 0xab92cc;      // (creator, const char** name, info[0xa0], handle, 0 x7)
-    constexpr uintptr_t HandleAlive = 0x11177e4, HandleFailed = 0x158b5b8, HandleRelease = 0xab91a8;
+    // a spawn handle's request: its u16 state is 1 or 2 while busy, 3 when made and waiting to be taken, 5 or 6 when
+    // failed and 9 when done
+    constexpr uintptr_t HandleFinished = 0x11177e4, HandleFailed = 0x158b5b8, HandleRelease = 0xab91a8;
+    constexpr uintptr_t HandleBusy = 0x1240744, HandleReady = 0xfc128c;
+    constexpr uintptr_t SpawnLinkVt = 0x42e55e0;     // vtable of the actor link a spawn handle keeps at +8 (class data 0x42e55d0)
+    constexpr uintptr_t HandleTake = 0xec9c2c;       // (handle, ActorLink*, 0, 0) -> bool; fills the link from a ready request and ends it
     constexpr uintptr_t IdentityRotation = 0x462df00, UnitScale = 0x462e3f0;   // GOT
 
     // Saves: gmd::SaveDataMgr runs file commands on its own thread. GameDataMgr+0xcc8 lists the save files,
