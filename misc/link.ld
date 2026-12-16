@@ -74,9 +74,13 @@ SECTIONS
   .eh_frame : { KEEP (*(.eh_frame)) } :rodata
 
   /* Misc .rodata stuffs (build-id, etc.) */
-  .note.gnu.build-id : { *(.note.gnu.build-id) } :rodata
+  /* Plugins link with a 16 KB common page size: segments follow each other, so this one runs up to the data's page */
+  .note.gnu.build-id : {
+    *(.note.gnu.build-id)
+    . = ALIGN(CONSTANT(COMMONPAGESIZE) > 0x1000 ? CONSTANT(COMMONPAGESIZE) : 1);
+  } :rodata
 
-  /* Read-write sections, on a page of their own (plugins link with a 16 KB common page size) */
+  /* Read-write sections */
   . = ALIGN(CONSTANT(COMMONPAGESIZE));
 
   /* App data */
