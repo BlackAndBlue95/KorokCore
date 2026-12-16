@@ -54,11 +54,12 @@ namespace {
     constexpr uintptr_t OwnerLinkComp = 0x110, CompLink = 0x18, LinkHolder = 0x8, LinkId = 0x10;
     constexpr uintptr_t ContactBodyFlags = 0x4c, ContactEntryFlags = 0x8;
 
-    // the controller wrapper's entity list; the game uses slot 6 once there are more than six entries
+    // entity array at +0xe0, count at +0xd8: entry 6 once there are more than six, else entry 0 (main+0x233f99c)
     void* Entity(void* controller) {
         if (!controller) return nullptr;
         const uint32_t count = Field<uint32_t>(controller, 0xd8);
-        return count ? Field<void*>(controller, count > 6 ? 0xe0 + 0x30 : 0xe0) : nullptr;
+        void** const entities = Field<void**>(controller, 0xe0);
+        return count && entities ? entities[count > 6 ? 6 : 0] : nullptr;
     }
 
     void* Controller(void* actor) { return actor ? At<void* (*)(void*)>(game::CctController)(actor) : nullptr; }
