@@ -14,14 +14,31 @@ namespace {
         return *At<void**>(game::Pouch);
     }
 
+    struct Lookup {
+        const char* name;
+        int32_t index;
+    };
+
+    int32_t IndexOf(uint32_t category, const char* name) {
+        Lookup l = {name, -1};
+        kc_pouch_each(category, [](const char* n, int32_t i, int32_t, int32_t, bool, void* user) {
+            Lookup& l = *static_cast<Lookup*>(user);
+            if (l.index < 0 && !strcmp(n, l.name)) l.index = i;
+        }, &l);
+        return l.index;
+    }
+
     // the arguments the game's node passes; it never sets the four -1s
     int32_t Add(const char* name, int32_t count, kc_pouch_reason reason, int32_t effectType, int32_t effectValue) {
         void* pouch = Pouch(name, count, reason);
         int32_t category = 0;
         if (!pouch || !At<bool (*)(int32_t*, Name)>(game::ItemCategory)(&category, &name)) return -1;
+        const int32_t before = kc_pouch_count(name);
         int32_t index = -1;
         At<AddFn>(game::PouchAdd)(pouch, &name, At<Name>(game::EmptyName), category, count, 1, reason, false, effectType,
                                    effectValue, -1, -1, -1, -1, &index, true);
+        // the game gives the index only when the item takes a new element; one that stacks is looked up
+        if (index < 0 && kc_pouch_count(name) > before) index = IndexOf(static_cast<uint32_t>(category), name);
         return index;
     }
 }
