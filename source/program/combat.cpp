@@ -7,7 +7,6 @@ namespace game = kc::game;
 namespace kc {
 namespace {
     constexpr size_t MaxCallbacks = 32;
-    constexpr size_t MaxTracked = 1024;
 
     constexpr uint32_t ConditionRef = 30;
     constexpr uint32_t LifeRef = 72;
@@ -129,39 +128,41 @@ namespace {
         avoids.Run(actor, Field<uint32_t>(record, JustAvoidKind), attacker);
     }
 
-    // frozen edges: actors are tracked from creation to deletion; the frame job compares each to its last state
-    struct Tracked {
-        void* actor;
-        bool frozen;
+    // frozen edges: each frame the game's registry is scanned and compared with the actors frozen the frame before
+    constexpr size_t MaxFrozen = 64;
+    struct FrozenScan {
+        void* was[MaxFrozen];
+        bool seen[MaxFrozen];
+        size_t wasCount;
+        void* now[MaxFrozen];
+        size_t nowCount;
     };
-    constinit Tracked tracked[MaxTracked];
-    constinit size_t trackedCount;
+    constinit FrozenScan scan;
 
-    void TrackCreated(void* actor, void*) {
-        if (trackedCount < MaxTracked) {
-            tracked[trackedCount++] = {actor, false};
-            return;
-        }
-        static bool logged = false;
-        if (!logged) kc_log("korokcore: frozen tracking table full at %zu actors", MaxTracked);
-        logged = true;
+    bool Holds(void* const* list, size_t count, void* actor) {
+        for (size_t i = 0; i < count; i++)
+            if (list[i] == actor) return true;
+        return false;
     }
 
-    void TrackDeleting(void* actor, uint32_t, void*) {
-        for (size_t i = 0; i < trackedCount; i++) {
-            if (tracked[i].actor != actor) continue;
-            tracked[i] = tracked[--trackedCount];
-            return;
-        }
+    // under the registry lock: no callbacks here
+    void ScanActor(void* actor, void*) {
+        for (size_t i = 0; i < scan.wasCount; i++)
+            if (scan.was[i] == actor) scan.seen[i] = true;
+        if (scan.nowCount < MaxFrozen && AnyCondition(actor, CondFrozen)) scan.now[scan.nowCount++] = actor;
     }
 
     void TickFrozen(void*) {
-        for (size_t i = 0; i < trackedCount; i++) {
-            const bool now = AnyCondition(tracked[i].actor, CondFrozen);
-            if (now == tracked[i].frozen) continue;
-            tracked[i].frozen = now;
-            frozenChanges.Run(tracked[i].actor, now);
-        }
+        for (size_t i = 0; i < scan.wasCount; i++) scan.seen[i] = false;
+        scan.nowCount = 0;
+        kc_actor_each(ScanActor, nullptr);
+        for (size_t i = 0; i < scan.nowCount; i++)
+            if (!Holds(scan.was, scan.wasCount, scan.now[i])) frozenChanges.Run(scan.now[i], true);
+        // an actor that left the registry while frozen gets no thaw
+        for (size_t i = 0; i < scan.wasCount; i++)
+            if (scan.seen[i] && !Holds(scan.now, scan.nowCount, scan.was[i])) frozenChanges.Run(scan.was[i], false);
+        for (size_t i = 0; i < scan.nowCount; i++) scan.was[i] = scan.now[i];
+        scan.wasCount = scan.nowCount;
     }
 }
 }
@@ -229,9 +230,7 @@ bool kc_is_frozen(void* actor) { return kc::AnyCondition(actor, kc::CondFrozen);
 int kc_on_frozen(kc_plugin* p, kc_frozen_fn fn, void* user) {
     int r = kc::On(p, kc::frozenChanges, 0, fn, user);
     if (r == KC_OK && kc::frozenChanges.count == 1) {
-        r = kc_on_actor_created(p, kc::TrackCreated, nullptr);
-        if (r == KC_OK) r = kc_on_actor_deleting(p, kc::TrackDeleting, nullptr);
-        if (r == KC_OK) r = kc_on_frame(p, 0, kc::TickFrozen, nullptr);
+        r = kc_on_frame(p, 0, kc::TickFrozen, nullptr);
         if (r != KC_OK) kc::frozenChanges.count = 0;
     }
     return r;

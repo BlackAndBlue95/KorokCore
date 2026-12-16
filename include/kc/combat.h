@@ -51,7 +51,8 @@ KC_API bool kc_light_shock(void *actor);
 KC_API bool kc_light_shock_heal(void *actor);
 // the actor has a frozen condition entry
 KC_API bool kc_is_frozen(void *actor);
-// called on each frozen change of an actor, checked once per frame
+// called on each frozen change of an actor, checked once per frame (64 frozen actors at most); an actor removed while
+// frozen gets no thaw call
 KC_API int kc_on_frozen(kc_plugin *p, kc_frozen_fn fn, void *user);
 // end the freeze on the actor's condition entries
 KC_API bool kc_defrost(void *actor);
