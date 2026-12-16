@@ -480,15 +480,10 @@ bool kc_rail_move(void* body, const float next[12]) {
 bool kc_actor_contacts(void* actor, kc_actor_contact_fn fn, void* user) {
     void* physics = actor ? At<void* (*)(void*)>(game::PhysicsComponent)(actor) : nullptr;
     if (!physics || !fn) return false;
+    // the game walks contacts on rigid bodies only; a character controller's body keeps no entries of that kind
     void** const table = Field<void**>(physics, kc::BodyTable);
     const int32_t named = table ? Field<int32_t>(physics, kc::BodyCount) : 0;
-    void* character = kc_body(actor);
-    bool listed = false;
-    for (int32_t i = 0; i < named; i++) {
-        void* body = table[i] ? Field<void*>(table[i], kc::EntryBody) : nullptr;
-        listed = listed || body == character;
-        kc::VisitBody(body, fn, user);
-    }
-    if (!listed) kc::VisitBody(character, fn, user);
+    for (int32_t i = 0; i < named; i++)
+        kc::VisitBody(table[i] ? Field<void*>(table[i], kc::EntryBody) : nullptr, fn, user);
     return true;
 }

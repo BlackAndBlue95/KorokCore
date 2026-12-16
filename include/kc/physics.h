@@ -123,8 +123,8 @@ typedef struct kc_actor_contact {
 } kc_actor_contact;
 
 typedef void (*kc_actor_contact_fn)(const kc_actor_contact *contact, void *user);
-// Visits the contacts of the actor's bodies: each named body of its physics component, then its character body if
-// that is not one of them. Each body's contacts come from the game's own contact cursor: it skips an entry whose body
+// Visits the contacts of the actor's rigid bodies, each named body of its physics component; a character controller's
+// own body is not walked. Each body's contacts come from the game's own contact cursor: it skips an entry whose body
 // flag bit 2 or entry flag bit 1 is set, and in a linked-list body it also needs body flag bit 7. Actor thread.
 // False when the actor has no physics component.
 KC_API bool kc_actor_contacts(void *actor, kc_actor_contact_fn fn, void *user);
