@@ -1,0 +1,4 @@
+{
+    global: kc_plugin_main;
+    local: *;
+};
