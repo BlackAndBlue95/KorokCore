@@ -19,7 +19,8 @@ KC_API int kc_filter_resource(kc_plugin *p, int order, kc_resource_fn fn, void *
 KC_API int kc_redirect_resource(kc_plugin *p, const char *from, const char *to);
 // bytes for a file the game opens by the name it builds ("AI/Link.root.ainb", "Component/...bgyml"). Read-only:
 // the game only reads these. data must stay valid until the game exits. Names are at most 127 bytes.
-// The bytes are also served under the alias KC/served/<n>, which name redirects to, so a pack member can be served.
+// The bytes are also served under the alias KC/served/<n> plus the name's extensions ("KC/served/0.bntx"), which name
+// redirects to, so a pack member can be served.
 KC_API int kc_serve_bytes(kc_plugin *p, const char *name, const void *data, uint32_t size);
 
 // The helpers below send one game request name to a file the mod ships (loose in romfs, or served with

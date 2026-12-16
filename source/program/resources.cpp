@@ -251,9 +251,13 @@ int kc_serve_bytes(kc_plugin* p, const char* name, const void* data, uint32_t si
     }
     if (kc::RedirectTarget(name)) return KC_ECONFLICT;
 
-    // the plain entry answers direct opens; the alias is what the filter sees, so no pack holds it
+    // the plain entry answers direct opens; the alias is what the filter sees, so no pack holds it. The alias keeps
+    // the name's extensions, which the loader reads the file's type from
+    const char* base = std::strrchr(name, '/');
+    const char* ext = std::strchr(base ? base + 1 : name, '.');
     char alias[kc::NameSize];
-    std::snprintf(alias, sizeof(alias), "KC/served/%u", kc::aliasCount);
+    const int n = std::snprintf(alias, sizeof(alias), "KC/served/%u%s", kc::aliasCount, ext ? ext : "");
+    if (n < 0 || size_t(n) >= sizeof(alias)) return KC_EARGS;
     kc::Served* s = kc::Claim(name);
     kc::Served* a = s ? kc::Claim(alias) : nullptr;
     if (!a) {
