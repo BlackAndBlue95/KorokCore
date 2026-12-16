@@ -85,7 +85,7 @@ KC_API bool kc_chem_detonate(void *actor, uint32_t reason);
 KC_API bool kc_chem_dry(void *actor);
 KC_API bool kc_chem_strike(void *actor);
 typedef enum {
-    KC_ELEMENT_FIRE,      // a fire ball (Wizzrobe weather)
+    KC_ELEMENT_FIRE,      // the fire burst of a thrown red Chuchu Jelly
     KC_ELEMENT_ICE,       // the ice burst of a thrown white Chuchu Jelly, which freezes what it reaches
     KC_ELEMENT_ELECTRIC,  // a thunder ball (shock)
     KC_ELEMENT_WATER,     // a water ball (water magic)
