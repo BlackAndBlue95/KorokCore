@@ -1,0 +1,15 @@
+name: API request
+description: Something a plugin needs from the game that kc.h doesn't offer
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What the plugin needs
+      description: What it should be able to do, and what it does today instead.
+    validations:
+      required: true
+  - type: textarea
+    id: game
+    attributes:
+      label: What you know about the game's side
+      description: Functions, offsets in main (1.2.1), struct fields. Leave it empty if you don't know.

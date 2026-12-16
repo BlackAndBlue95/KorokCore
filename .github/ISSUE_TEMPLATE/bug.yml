@@ -1,0 +1,35 @@
+name: Bug
+description: The game crashes, or a kc_ call does something it shouldn't
+body:
+  - type: input
+    id: build
+    attributes:
+      label: KorokCore build
+      description: The commit, or the dev build's title.
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Where the game runs
+      description: Switch with its Atmosphère version, or the emulator and its version. The game must be 1.2.1.
+    validations:
+      required: true
+  - type: textarea
+    id: plugins
+    attributes:
+      label: Plugins
+      description: Every .nro in korokcore/plugins, and any other exefs mods.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what the game did instead.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: korokcore.log
+      description: sd:/korokcore/korokcore.log from the run that went wrong.
+      render: text
