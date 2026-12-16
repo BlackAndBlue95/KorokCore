@@ -10,6 +10,10 @@ namespace {
     // the name and the data each padded to 4 bytes
     constexpr uint32_t Magic = 0x5653434b;   // "KCSV"
     constexpr uint32_t Version = 1;
+
+    // slot_00 to slot_05; the save manager's latest slot is what SaveSlot returns once set
+    constexpr int32_t SaveSlots = 6;
+    constexpr uintptr_t LatestSlot = 0x48;
     constexpr uint32_t Header = 12;
     constexpr const char* FileName = "korokcore.sav";
     constexpr const char* TemporaryName = "TemporaryKorokCore.sav";
@@ -241,7 +245,7 @@ int32_t kc_save_slot(void) {
 }
 
 namespace {
-    // the save, load and autosave requests go to the autosave system, as the game's save node sends them
+    // save and autosave requests go to the autosave system, as the game's save node sends them
     void* AutoSaves() {
         void* scene = kc::Global(kc::game::SystemScene);
         return scene ? kc::At<void* (*)(void*, uint32_t)>(kc::game::SystemAt)(scene, kc::game::AutoSaveSystem) : nullptr;
@@ -252,8 +256,15 @@ void kc_save_to(int32_t slot) {
     if (void* saves = AutoSaves()) kc::At<void (*)(void*, int32_t)>(kc::game::SaveTo)(saves, slot);
 }
 
-void kc_load_slot(int32_t slot) {
-    if (void* saves = AutoSaves()) kc::At<void (*)(void*, uint32_t, int32_t)>(kc::game::LoadSlot)(saves, 0, slot);
+bool kc_load_slot(int32_t slot) {
+    void* saves = kc::Global(kc::game::SaveMgr);
+    if (!saves || slot < 0 || slot >= kc::SaveSlots || kc_event_playing()) return false;
+    // the game's Retry flow loads the latest slot, and these flags keep it from the temporary save or skipping the load
+    kc::Field<int32_t>(saves, kc::LatestSlot) = slot;
+    kc_flag_set_bool(kc_flag_hash("System_IsSaveTemporaryStorage"), -1, false);
+    kc_flag_set_bool(kc_flag_hash("IsSkipRetrySequence"), -1, false);
+    if (!kc_event_start("DefaultParentEvent", nullptr)) return false;
+    return kc_flag_set_string(kc_flag_hash("Sequence_EventResult"), -1, "Retry");
 }
 
 void kc_autosave(uint32_t kind) {

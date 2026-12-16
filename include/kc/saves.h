@@ -31,8 +31,10 @@ KC_API int kc_save_section(kc_plugin *p, kc_save_write_fn write, kc_save_read_fn
 KC_API int32_t kc_save_slot(void);
 // save to slot
 KC_API void kc_save_to(int32_t slot);
-// load slot
-KC_API void kc_load_slot(int32_t slot);
+// Load slot (0..5) through the game's Retry flow, the one game over's Continue runs: the world reloads from that save
+// and kc_on_loaded runs. The slot becomes the latest one, and as in a retry, Life below 12 is raised to 12. false while
+// an event plays or when the game refuses the flow's event.
+KC_API bool kc_load_slot(int32_t slot);
 // an autosave of the game's kind
 KC_API void kc_autosave(uint32_t kind);
 // reset the GameData tables of reset type n (0..31): sets the type's pending reset bit, as the game's
