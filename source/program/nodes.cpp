@@ -68,14 +68,16 @@ namespace {
         return reinterpret_cast<const T*>(tagged ? v & ~uintptr_t(3) : v);
     }
 
-    // the game's own factories pick their heap this way
+    // the game's own factories pick their heap this way; outside a heap scope the thread has none, so the root's is used
     void* Alloc(void* heap, size_t size) {
         void* root = **At<void***>(game::HeapRoot);
         if (!root) return At<void* (*)(size_t, size_t)>(game::AllocNoHeap)(8, size);
         if (!heap) {
             const uint32_t slot = Field<uint32_t>(**At<void***>(game::ThreadHeapSlot), ThreadHeapIndex);
             void* t = At<void* (*)(uint32_t)>(game::ThreadData)(slot);
-            heap = t ? Field<void*>(t, ThreadHeap) : Field<void*>(root, RootHeap);
+            heap = t ? Field<void*>(t, ThreadHeap) : nullptr;
+            if (!heap) heap = Field<void*>(root, RootHeap);
+            if (!heap) return nullptr;
         }
         void** vt = *static_cast<void***>(heap);
         return reinterpret_cast<void* (*)(void*, size_t, size_t)>(vt[HeapAlloc / 8])(heap, size, 8);
