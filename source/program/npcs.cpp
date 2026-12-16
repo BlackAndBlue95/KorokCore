@@ -176,10 +176,9 @@ bool kc_mount(void* rider, void* horse, uint32_t kind, uint32_t seat) {
 }
 
 bool kc_mount_spawned(void* rider, kc_handle* mount, uint32_t kind, uint32_t seat) {
-    void* comp = rider && mount ? At<void* (*)(void*)>(game::RiderComp)(rider) : nullptr;
-    void* link = mount ? mount->data + kc::HandleLink : nullptr;
-    if (!comp || !(At<uint32_t (*)(void*)>(game::LinkValid)(link) & 1)) return false;
-    return At<bool (*)(void*, void*, uint32_t, uint32_t)>(game::Mount)(comp, link, kind, seat);
+    void* comp = rider && kc_spawned(mount) ? At<void* (*)(void*)>(game::RiderComp)(rider) : nullptr;
+    if (!comp) return false;
+    return At<bool (*)(void*, void*, uint32_t, uint32_t)>(game::Mount)(comp, mount->data + kc::HandleLink, kind, seat);
 }
 
 bool kc_dismount(void* rider, uint32_t mode, bool flag) {

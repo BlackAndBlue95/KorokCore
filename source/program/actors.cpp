@@ -318,7 +318,7 @@ bool kc_with_spawned(kc_handle* handle, kc_actor_fn fn, void* user) {
 }
 
 void* kc_spawned(kc_handle* handle) {
-    return handle ? At<void* (*)(void*)>(game::LinkTarget)(kc::LinkOf(handle)) : nullptr;
+    return handle && kc::HasLink(handle) ? At<void* (*)(void*)>(game::LinkTarget)(kc::LinkOf(handle)) : nullptr;
 }
 
 void kc_release(kc_handle* handle) {
