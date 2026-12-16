@@ -30,6 +30,8 @@ namespace {
     // the record under the body's lock (+0x78); the body's own copies are at +0x98 and +0xf8
     constexpr uintptr_t MotionMatrix = 0x8, MotionLinear = 0x44, BodyMatrix = 0x98, BodyLinear = 0xf8, BodyLock = 0x78;
     constexpr uint32_t MotionMatrixLive = 0x40, MotionLinearLive = 0x80;
+    constexpr uintptr_t MotionMass = 0x68, BodyMass = 0x130;
+    constexpr uint32_t MotionMassLive = 0x10;
     // the controller node's virtual that returns its 3x4 matrix
     constexpr uintptr_t NodeMatrixVt = 0xd0;
 
@@ -220,7 +222,8 @@ void* kc_body(void* actor) { return actor ? At<void* (*)(void*)>(game::CctBody)(
 
 bool kc_body_velocity(void* actor, float out[3]) {
     void* c = kc::Controller(actor);
-    if (!c || !out || !Field<void*>(c, 8)) return false;
+    if (!c || !Field<void*>(c, 8)) return kc_body_linear_velocity(actor, out);
+    if (!out) return false;
     At<void (*)(void*, float*)>(game::ControllerVelocity)(c, out);
     return true;
 }
@@ -278,15 +281,26 @@ bool kc_body_angular_velocity_set(void* actor, const float vel[3]) {
 }
 
 bool kc_body_impulse(void* actor, const float impulse[3]) {
+    if (!impulse) return false;
     void* entity = kc::Entity(kc::Controller(actor));
     void* holder = entity ? Field<void*>(entity, 0x10) : nullptr;
-    if (!impulse || !holder || !Field<void*>(holder, 8)) return false;
-    At<void (*)(void*, const float*)>(game::EntityImpulse)(entity, impulse);
+    if (holder && Field<void*>(holder, 8)) {
+        At<void (*)(void*, const float*)>(game::EntityImpulse)(entity, impulse);
+        return true;
+    }
+    void* body = kc_body(actor);
+    if (!body) return false;
+    At<void (*)(void*, const float*)>(game::BodyImpulse)(body, impulse);
     return true;
 }
 
 bool kc_body_mass(void* actor, float* out) {
-    return out && kc::EntityMass(kc::Entity(kc::Controller(actor)), out);
+    if (!out) return false;
+    if (kc::EntityMass(kc::Entity(kc::Controller(actor)), out)) return true;
+    void* body = kc_body(actor);
+    if (!body) return false;
+    kc::ReadBody(body, kc::BodyMass, kc::MotionMass, kc::MotionMassLive, out, 1);
+    return true;
 }
 
 bool kc_body_mass_set(void* actor, int32_t alias, int32_t priority, float scale) {

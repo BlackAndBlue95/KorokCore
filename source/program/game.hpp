@@ -328,6 +328,7 @@ namespace kc::game {
     constexpr uintptr_t ControllerVelocity = 0x1321ad4;  // (controller wrapper, Vec3* out)
     constexpr uintptr_t EntityImpulse = 0x1c7aae8;       // (entity, const float impulse[3])
     constexpr uintptr_t EntityMass = 0x2320df0;          // (mass holder: [entity+0x10]+8) -> float
+    constexpr uintptr_t BodyImpulse = 0xcf600c;          // (body, const float impulse[3]) velocity += impulse / mass, under the body lock
     constexpr uintptr_t BodyMotion = 0xe8be30;           // (body, mode 1 or 2)
     constexpr uintptr_t BodyLayerSet = 0x102a068;        // (actor, layer 0..25)
     constexpr uintptr_t BodyMaskSet = 0xed9a98;          // (actor, layer mask)

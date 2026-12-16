@@ -38,9 +38,9 @@ enum {
 };
 
 // Physics calls run on the actor's update thread, unless a comment says otherwise.
-// the actor's character body, NULL when it has none
+// the actor's main rigid body (a character's is its controller's), NULL when it has none
 KC_API void *kc_body(void *actor);
-// linear velocity of the actor's controller in m/s; false without a controller
+// linear velocity of the actor's controller in m/s, or of its body when it has no controller
 KC_API bool kc_body_velocity(void *actor, float out[3]);
 // set the body's linear velocity in m/s; false for a NaN or a missing body
 KC_API bool kc_body_velocity_set(void *actor, const float vel[3]);
@@ -55,13 +55,13 @@ KC_API bool kc_body_matrix(void *actor, float out[12]);
 KC_API bool kc_body_linear_velocity(void *actor, float out[3]);
 // the character controller's row-major 3x4 matrix, as the player's AI nodes read it; false without a controller
 KC_API bool kc_controller_matrix(void *actor, float out[12]);
-// add impulse / mass to the actor's rigid body (kg m/s); false without one
+// add impulse / mass to the actor's velocity (kg m/s): its controller's, or its rigid body's without one
 KC_API bool kc_body_impulse(void *actor, const float impulse[3]);
-// the rigid body's mass in kg
+// the controller's mass in kg, or the rigid body's without one
 KC_API bool kc_body_mass(void *actor, float *out);
 // set the body's mass scale for alias and priority, as the game's physics nodes do; false without a physics object
 KC_API bool kc_body_mass_set(void *actor, int32_t alias, int32_t priority, float scale);
-// set the controller's gravity scale; 1 is normal
+// set the character controller's gravity scale; 1 is normal. false without a controller
 KC_API bool kc_body_gravity_set(void *actor, float scale);
 // set the body's motion type, 1 or 2 (the game's two values)
 KC_API bool kc_body_motion_set(void *actor, int32_t mode);
