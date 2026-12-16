@@ -85,6 +85,7 @@ namespace kc {
     void StartSites();
     void RunTasks();
     void StartInput();
+    void StartCamera();
     void StartEvents();
     int HookLifecycle();
     void StartSaves();

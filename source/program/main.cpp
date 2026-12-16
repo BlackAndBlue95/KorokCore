@@ -6,6 +6,7 @@ extern "C" void exl_main(void*, void*) {
     kc::StartModule();
     kc::StartSites();
     kc::StartInput();
+    kc::StartCamera();
     kc::StartEvents();
     kc::StartSaves();
     kc::StartPlacement();

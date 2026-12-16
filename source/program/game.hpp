@@ -601,4 +601,21 @@ namespace kc::game {
     constexpr uintptr_t StructGetEnumElem = 0xf4bf20;   // (mgr, u32* out, ref, hash) -> bool; the enum member's value hash
     constexpr uintptr_t KorokCounts = 0x1af8760;        // (out hidden, out carried) -> bool
     constexpr uintptr_t AdventureRefresh = 0x1a3fe90;   // (adventure list screen, index, mode 0) refresh after an unlock
+
+    // camera
+    constexpr uintptr_t CameraCopy = 0xa6ce94;          // camera manager calc, before its copy to the render camera (x19 = manager component)
+    constexpr uintptr_t CameraModeStore = 0x1237024;    // switcher, after its mode store (x19 = node, w9 = mode)
+    constexpr uintptr_t ShakeRequest = 0x12eca68;       // (camera mgr, request) -> handle or -1
+    constexpr uintptr_t ShakeStop = 0x1ccd8b4;          // (camera mgr, handle, fade)
+    constexpr uintptr_t ViewState = 0x46af328;          // global: the view state; its view is at +0x42d8
+    constexpr uintptr_t InView = 0xa2cc0c;              // (view, pos, radius) -> bool
+    constexpr uintptr_t CameraSetTarget = 0x1bd5ab8;    // ExecuteCameraSetTarget body (node)
+    constexpr uintptr_t CameraNearFar = 0x289ef18;      // SetTargetNearFar update (node)
+    constexpr uintptr_t CameraDof = 0x1bd5214;          // SetDof update (node)
+    constexpr uintptr_t CameraCoCDof = 0x1bd4e44;       // SetCoCDof update (node)
+    constexpr uintptr_t CameraMoveToTarget = 0x1bd3e30; // MoveToTargetPos update (node)
+    constexpr uintptr_t CameraProjNode = 0x125281c;     // default projection update (GameCamera), reads the block
+    constexpr uintptr_t CameraProjGate = 0x4633830;     // GOT: the guard byte of the projection block's gate (0x46a6078)
+    constexpr uintptr_t CameraProjKey = 0x4633838;      // GOT: the gate key (0x46a6070)
+    constexpr uintptr_t DegreesToRadians = 0x3811e28;   // float pi / 180
 }
