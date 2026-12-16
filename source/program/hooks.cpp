@@ -17,6 +17,7 @@ namespace {
     enum Kind : uint8_t { Func, Inline, Branch, Kinds };
 
     constexpr size_t Slots[Kinds] = {128, 96, 96};
+    constexpr size_t MostSlots = std::max({Slots[Func], Slots[Inline], Slots[Branch]});
     constexpr size_t MaxHandlers = 8;
     constexpr size_t StubSize = 16;
 
@@ -46,7 +47,7 @@ namespace {
     constinit Site sites[Slots[Func] + Slots[Inline] + Slots[Branch]];
     constinit size_t siteCount;
     constinit size_t used[Kinds];
-    constinit Site* bySlot[Kinds][96];
+    constinit Site* bySlot[Kinds][MostSlots];
     constinit bool live;
 
     template <size_t I> void RunInline(exl::hook::InlineFloatCtx* ctx) {
