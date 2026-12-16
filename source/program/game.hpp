@@ -367,6 +367,7 @@ namespace kc::game {
     constexpr uintptr_t LineOfSight = 0xc7120c;          // (nav agent, from, to, const float* optional or NaN, result or NULL) -> bool
     constexpr uintptr_t ClosestNavPoint = 0x1103ff4;     // (agent, pos, out, 0, uint16* flags, bool, float radius) -> bool
     constexpr uintptr_t RailOf = 0x14c93d0;              // (actor, key) -> rail, NULL when empty
+    constexpr uintptr_t RailFind = 0x1057824;            // (actor+0x370 object, key) -> the rail RailOf tries first
     constexpr uintptr_t RailList = 0xaddc48;             // (actor) -> the rail list
     constexpr uintptr_t RailTangent = 0xa1b260;          // (rail, float t, Vec3* pos, Vec3* tangent or NULL, 0)
     constexpr uintptr_t RailElement = 0x1110844;         // (rail, index) -> element

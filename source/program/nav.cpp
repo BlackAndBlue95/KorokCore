@@ -151,7 +151,16 @@ bool kc_nav_closest(void* actor, const float pos[3], float radius, float out[3])
     return (found & 1) != 0;
 }
 
-void* kc_rail_get(void* actor, uint32_t key) { return actor ? At<void* (*)(void*, uint32_t)>(game::RailOf)(actor, key) : nullptr; }
+void* kc_rail_get(void* actor, uint32_t key) {
+    if (!actor) return nullptr;
+    // when the first lookup finds nothing the game goes on to the actor's links, and faults on an actor without them
+    void* comps = Field<void*>(actor, 0x228);
+    if (!comps || !Field<void*>(comps, 0)) {
+        void* own = Field<void*>(actor, 0x370);
+        if (!own || !At<void* (*)(void*, uint32_t)>(game::RailFind)(own, key)) return nullptr;
+    }
+    return At<void* (*)(void*, uint32_t)>(game::RailOf)(actor, key);
+}
 
 void* kc_rail_list(void* actor) { return actor ? At<void* (*)(void*)>(game::RailList)(actor) : nullptr; }
 
