@@ -1,0 +1,383 @@
+#include <cmath>
+#include <cstddef>
+#include <cstring>
+
+#include "core.hpp"
+
+namespace kc {
+namespace {
+    constexpr size_t QuerySize = 0x12d0;
+    constexpr float RayDistance = 0.1f;
+    constexpr uint16_t RayFlag = 0x20;
+    constexpr uint32_t HitEntryFlag = 1;
+    constexpr uint32_t HitListOffset = 0x28;
+    constexpr uint32_t HitEntryStride = 0x10;
+    constexpr uint32_t HitListCount = 0x08;
+    constexpr uint32_t HitListCap = 0x20;
+    constexpr size_t ContactEntryStride = 0x10;
+
+    // controller wrapper: its node (+8), the node's context (+0x18); the ground body is at +0x148 of the context's
+    // inner record (+0x2b8), or of the context itself when it has none
+    constexpr uintptr_t ControllerNode = 0x8, NodeContext = 0x18, ContextInner = 0x2b8, GroundBody = 0x148;
+
+    // character body: its motion record (+0x60) holds the angular velocity at +0x50 when flag 0x100 of +0xd4 is set,
+    // otherwise the body's own copy at +0x104 is current
+    constexpr uintptr_t MotionRecord = 0x60, MotionFlags = 0xd4, MotionAngular = 0x50, BodyAngular = 0x104;
+    constexpr uint32_t MotionAngularLive = 0x100;
+
+    // the actor's live physics entity; its layer is the low six bits of +8
+    constexpr uintptr_t ActorEntity = 0x140, EntityLayer = 0x8;
+    constexpr uint32_t LayerBits = 0x3f;
+
+    // the layer mask table: count and mask array
+    constexpr uintptr_t MaskCount = 0x40, MaskArray = 0x48;
+
+    // a cast query: its flag word, the hit fraction and the hit list
+    constexpr uintptr_t QueryFlags = 0x110, QueryFraction = 0x68, QueryHits = 0x70;
+
+    // the controller's water object: state (bit 0 in water), depth valid, depth, and the float switches
+    constexpr uintptr_t WaterState = 0x19c, WaterDepthValid = 0x188, WaterDepth = 0x118, WaterEnable = 0x190, WaterKeep = 0x192;
+
+    // the physics component's named bodies: count, table, and the body in each table entry
+    constexpr uintptr_t BodyCount = 0x78, BodyTable = 0x80, EntryBody = 0x8;
+
+    // a contact's owner holds its actor link component at +0x110, whose link is at +0x18:
+    // the link's holder at +8 and its id at +0x10 (-1 for none)
+    constexpr uintptr_t OwnerLinkComp = 0x110, CompLink = 0x18, LinkHolder = 0x8, LinkId = 0x10;
+    constexpr uintptr_t ContactBodyFlags = 0x4c, ContactEntryFlags = 0x8;
+
+    // the controller wrapper's entity list; the game uses slot 6 once there are more than six entries
+    void* Entity(void* controller) {
+        if (!controller) return nullptr;
+        const uint32_t count = Field<uint32_t>(controller, 0xd8);
+        return count ? Field<void*>(controller, count > 6 ? 0xe0 + 0x30 : 0xe0) : nullptr;
+    }
+
+    void* Controller(void* actor) { return actor ? At<void* (*)(void*)>(game::CctController)(actor) : nullptr; }
+
+    // the water object the controller's wrapper names
+    void* Water(void* controller) {
+        return controller && Field<void*>(controller, 8) ? At<void* (*)(void*)>(game::WaterOf)(controller) : nullptr;
+    }
+
+    // mass of a rigid body entry: the game's mass holder is [entry+0x10]+8
+    bool EntityMass(void* entity, float* out) {
+        void* holder = entity ? Field<void*>(entity, 0x10) : nullptr;
+        void* mass = holder ? Field<void*>(holder, 8) : nullptr;
+        if (!mass) return false;
+        *out = At<float (*)(void*)>(game::EntityMass)(mass);
+        return true;
+    }
+
+    // the game's layer mask table: a global holds a pointer to the table's owner, whose +0x18 is the table
+    void* LayerTable() {
+        void* owner = **At<void***>(game::LayerMaskGlobal);
+        return owner ? Field<void*>(owner, 0x18) : nullptr;
+    }
+
+    // a cast query of the game's own size, filled in by the game's constructor
+    struct Query {
+        alignas(16) char data[QuerySize];
+        void* get() { return data; }
+    };
+
+    void Build(void* query, int32_t layer, int32_t sub, float distance) {
+        At<void (*)(void*, uintptr_t, uint32_t, uint32_t, uint32_t, uintptr_t, float)>(game::QueryBuild)(query, 0, layer, sub, 1, 0, distance);
+    }
+
+    // hit records the game writes: entry {record*, flag}; a record starts with its point
+    bool FirstHit(void* query, float hit[3]) {
+        void* list = Field<void*>(query, QueryHits);
+        if (!list) return false;
+        const uint32_t count = std::min(Field<uint32_t>(list, HitListCount), Field<uint32_t>(list, HitListCap));
+        for (uint32_t i = 0; i < count; i++) {
+            const uint32_t at = HitListOffset + i * HitEntryStride;
+            if (!(Field<uint32_t>(list, at + 8) & HitEntryFlag)) continue;
+            void* record = Field<void*>(list, at);
+            memcpy(hit, record, 3 * sizeof(float));
+            return true;
+        }
+        return false;
+    }
+
+    // the game's walk over one body's contacts, returned by game::ContactCursorInit: an array of 16-byte entries,
+    // or a list when linked is set
+    struct ContactCursor {
+        int32_t index;
+        uint8_t pad0[4];
+        char* entries;
+        int32_t count;
+        uint8_t pad1[0xc];
+        char* node;
+        uint8_t pad2[8];
+        char* end;
+        uint8_t pad3[8];
+        uint8_t linked;
+        uint8_t pad4[7];
+    };
+    static_assert(sizeof(ContactCursor) == 0x48, "the game's cursor size");
+    static_assert(offsetof(ContactCursor, entries) == 0x08 && offsetof(ContactCursor, count) == 0x10, "array form");
+    static_assert(offsetof(ContactCursor, node) == 0x20 && offsetof(ContactCursor, end) == 0x30, "list form");
+    static_assert(offsetof(ContactCursor, linked) == 0x40, "form flag");
+
+    // the actor on the other end of a contact entry: the game's owner, then the owner's link, resolved under the
+    // link holder's lock
+    void* OtherActor(void* entry) {
+        void* owner = At<void* (*)(void*)>(game::ContactOwner)(entry);
+        void* comp = owner ? Field<void*>(owner, OwnerLinkComp) : nullptr;
+        if (!comp) return nullptr;
+        char* link = static_cast<char*>(comp) + CompLink;
+        void* holder = Field<void*>(link, LinkHolder);
+        if (!holder || Field<int32_t>(link, LinkId) == -1) return nullptr;
+        At<void (*)(void*)>(game::LinkHolderLock)(holder);
+        void* actor = At<void* (*)(void*)>(game::LinkTarget)(link);
+        At<void (*)(void*)>(game::LinkUnlock)(holder);
+        return actor;
+    }
+
+    void VisitBody(void* body, kc_actor_contact_fn fn, void* user) {
+        if (!body) return;
+        ContactCursor cursor = At<ContactCursor (*)(void*)>(game::ContactCursorInit)(body);
+        for (;;) {
+            char* entry;
+            if (cursor.linked) {
+                if (cursor.node == cursor.end) return;
+                entry = cursor.node;
+            } else {
+                if (cursor.index >= cursor.count) return;
+                entry = cursor.entries + size_t(cursor.index) * ContactEntryStride;
+            }
+            kc_actor_contact contact;
+            contact.other_body = Field<void*>(entry, 0);
+            contact.other = OtherActor(entry);
+            contact.body_flags = Field<uint16_t>(contact.other_body, ContactBodyFlags);
+            contact.entry_flags = Field<uint8_t>(entry, ContactEntryFlags);
+            fn(&contact, user);
+            At<void (*)(ContactCursor*)>(game::ContactCursorNext)(&cursor);
+        }
+    }
+}
+}
+
+using kc::At;
+using kc::Field;
+namespace game = kc::game;
+
+void* kc_body(void* actor) { return actor ? At<void* (*)(void*)>(game::CctBody)(actor) : nullptr; }
+
+bool kc_body_velocity(void* actor, float out[3]) {
+    void* c = kc::Controller(actor);
+    if (!c || !out || !Field<void*>(c, 8)) return false;
+    At<void (*)(void*, float*)>(game::ControllerVelocity)(c, out);
+    return true;
+}
+
+bool kc_body_angular_velocity(void* actor, float out[3]) {
+    void* body = kc_body(actor);
+    if (!body || !out) return false;
+    void* motion = Field<void*>(body, kc::MotionRecord);
+    char* src = motion && (Field<uint32_t>(motion, kc::MotionFlags) & kc::MotionAngularLive)
+                    ? static_cast<char*>(motion) + kc::MotionAngular
+                    : static_cast<char*>(body) + kc::BodyAngular;
+    out[0] = Field<float>(src, 0);
+    out[1] = Field<float>(src, 4);
+    out[2] = Field<float>(src, 8);
+    return true;
+}
+
+bool kc_body_velocity_set(void* actor, const float vel[3]) {
+    void* body = kc_body(actor);
+    if (!body || !vel) return false;
+    At<void (*)(void*, const float*, uint32_t)>(game::BodySetVelocity)(body, vel, 0);
+    return true;
+}
+
+bool kc_body_angular_velocity_set(void* actor, const float vel[3]) {
+    void* body = kc_body(actor);
+    if (!body || !vel) return false;
+    At<void (*)(void*, const float*, uint32_t)>(game::BodySetAngularVelocity)(body, vel, 0);
+    return true;
+}
+
+bool kc_body_impulse(void* actor, const float impulse[3]) {
+    void* entity = kc::Entity(kc::Controller(actor));
+    void* holder = entity ? Field<void*>(entity, 0x10) : nullptr;
+    if (!impulse || !holder || !Field<void*>(holder, 8)) return false;
+    At<void (*)(void*, const float*)>(game::EntityImpulse)(entity, impulse);
+    return true;
+}
+
+bool kc_body_mass(void* actor, float* out) {
+    return out && kc::EntityMass(kc::Entity(kc::Controller(actor)), out);
+}
+
+bool kc_body_mass_set(void* actor, int32_t alias, int32_t priority, float scale) {
+    void* physics = actor ? At<void* (*)(void*)>(game::PhysicsObject)(actor) : nullptr;
+    if (!physics) return false;
+    At<void (*)(void*, int32_t, int32_t, float)>(game::BodyMassSet)(physics, alias, priority, scale);
+    return true;
+}
+
+bool kc_body_gravity_set(void* actor, float scale) {
+    void* c = kc::Controller(actor);
+    if (!c || !Field<void*>(c, 8)) return false;
+    At<void (*)(void*, float)>(game::GravityScaleSet)(c, scale);
+    return true;
+}
+
+bool kc_body_motion_set(void* actor, int32_t mode) {
+    void* body = kc_body(actor);
+    if (!body || (mode != 1 && mode != 2)) return false;
+    At<void (*)(void*, int32_t)>(game::BodyMotion)(body, mode);
+    return true;
+}
+
+int32_t kc_body_layer(void* actor) {
+    void* live = actor ? Field<void*>(actor, kc::ActorEntity) : nullptr;
+    return live ? int32_t(Field<uint32_t>(live, kc::EntityLayer) & kc::LayerBits) : -1;
+}
+
+bool kc_body_layer_set(void* actor, int32_t layer) {
+    if (!actor || layer < 0 || layer >= KC_LAYER_COUNT) return false;
+    At<void (*)(void*, uint32_t)>(game::BodyLayerSet)(actor, uint32_t(layer));
+    return true;
+}
+
+bool kc_layer_mask(int32_t index, uint32_t* out) {
+    void* table = kc::LayerTable();
+    if (!table || !out || index < 0) return false;
+    if (uint32_t(index) >= Field<uint32_t>(table, kc::MaskCount)) return false;
+    const uint32_t* masks = Field<const uint32_t*>(table, kc::MaskArray);
+    if (!masks) return false;
+    *out = masks[index];
+    return true;
+}
+
+bool kc_body_mask_set(void* actor, uint32_t mask) {
+    if (!actor) return false;
+    At<void (*)(void*, uint32_t)>(game::BodyMaskSet)(actor, mask);
+    return true;
+}
+
+bool kc_body_mask_index_set(void* actor, int32_t index) {
+    uint32_t mask;
+    if (!actor || !kc_layer_mask(index, &mask)) return false;
+    At<void (*)(void*, uint32_t)>(game::BodyMaskIndexSet)(actor, uint32_t(index));
+    return true;
+}
+
+bool kc_raycast(const float from[3], const float to[3], int32_t layer, const uint32_t ignore[2], uint32_t filter, float* fraction) {
+    if (!from || !to || layer < 0 || layer >= KC_LAYER_COUNT) return false;
+    static constexpr uint32_t none[2] = {};
+    kc::Query query;
+    kc::Build(query.get(), layer, 0, kc::RayDistance);
+    Field<uint16_t>(query.get(), kc::QueryFlags) |= kc::RayFlag;
+    const bool hit = (At<uint32_t (*)(void*, const float*, const float*, const uint32_t*, uint32_t)>(game::QueryRayCast)(
+                          query.get(), from, to, ignore ? ignore : none, filter) & 1) != 0;
+    if (hit && fraction) *fraction = Field<float>(query.get(), kc::QueryFraction);
+    At<void (*)(void*)>(game::QueryFree)(query.get());
+    return hit;
+}
+
+bool kc_shape_cast_custom(const float from[3], const float to[3], const void* shape, float radius, int32_t layer, int32_t sub_layer, float hit[3]) {
+    if (!from || !to || !shape || !hit || layer < 0 || layer >= KC_LAYER_COUNT || sub_layer < 0 || sub_layer >= KC_LAYER_COUNT) return false;
+    static constexpr uint32_t none[2] = {};
+    kc::Query query;
+    // the game passes the radius's bits in an integer register
+    uint32_t bits;
+    memcpy(&bits, &radius, sizeof(bits));
+    At<void (*)(void*, const void*, uint32_t, int32_t, int32_t, uint32_t, uint32_t)>(game::ShapeInit)(
+        query.get(), shape, bits, layer, sub_layer, 0, 0);
+    const bool cast = (At<uint32_t (*)(void*, const float*, const float*, const uint32_t*, uint32_t)>(game::QueryRayCast)(
+                           query.get(), from, to, none, 0) & 1) != 0;
+    const bool found = cast && kc::FirstHit(query.get(), hit);
+    At<void (*)(void*)>(game::QueryFree)(query.get());
+    return found;
+}
+
+bool kc_shape_cast(const float from[3], const float to[3], float radius, int32_t layer, int32_t sub_layer, float hit[3]) {
+    if (!from || !to || !hit || layer < 0 || layer >= KC_LAYER_COUNT || sub_layer < 0 || sub_layer >= KC_LAYER_COUNT) return false;
+    static constexpr uint32_t none[2] = {};
+    kc::Query query;
+    kc::Build(query.get(), layer, sub_layer, radius);
+    const bool cast = (At<uint32_t (*)(void*, const float*, const float*, const uint32_t*, uint32_t)>(game::QueryRayCast)(
+                           query.get(), from, to, none, 0) & 1) != 0;
+    const bool found = cast && kc::FirstHit(query.get(), hit);
+    At<void (*)(void*)>(game::QueryFree)(query.get());
+    return found;
+}
+
+bool kc_cct_state(void* actor, kc_cct_status* out) {
+    void* c = kc::Controller(actor);
+    void* node = c ? Field<void*>(c, kc::ControllerNode) : nullptr;
+    if (!out || !node) return false;
+    void* ctx = Field<void*>(node, kc::NodeContext);
+    void* inner = Field<void*>(ctx, kc::ContextInner);
+    out->ground_body = Field<void*>(inner ? inner : ctx, kc::GroundBody);
+    At<void (*)(void*, float*)>(game::ControllerVelocity)(c, out->velocity);
+    void* water = kc::Water(c);
+    out->in_water = water && (Field<uint8_t>(water, kc::WaterState) & 1);
+    return true;
+}
+
+bool kc_water_depth(void* actor, float* out) {
+    void* c = kc::Controller(actor);
+    if (!out || !c || !Field<void*>(c, kc::ControllerNode)) return false;
+    void* water = kc::Water(c);
+    if (!water || !(Field<uint8_t>(water, kc::WaterState) & 1) || !Field<uint8_t>(water, kc::WaterDepthValid)) return false;
+    *out = Field<float>(water, kc::WaterDepth);
+    return true;
+}
+
+bool kc_ragdoll(void* actor, bool on, const char* param) {
+    void* comp = actor ? At<void* (*)(void*)>(game::RagdollOf)(actor) : nullptr;
+    if (!comp) return false;
+    if (!on) {
+        At<void (*)(void*)>(game::RagdollEnd)(comp);
+        At<void (*)(void*, uint32_t)>(game::RagdollSetState)(comp, 0);
+        return true;
+    }
+    if (!param) return false;
+    alignas(8) char request[0x40] = {};
+    Field<const char*>(request, 0x00) = "";
+    Field<const char*>(request, 0x08) = "";
+    Field<const char*>(request, 0x10) = param;
+    Field<float>(request, 0x18) = 1.0f;
+    Field<int64_t>(request, 0x28) = -1;
+    Field<uint8_t>(request, 0x30) = Field<uint8_t>(comp, 0x04);
+    Field<uint8_t>(request, 0x31) = 0;
+    Field<uint8_t>(request, 0x32) = 1;
+    Field<uint8_t>(request, 0x35) = 1;
+    At<void (*)(void*, const void*)>(game::RagdollStart)(comp, request);
+    return true;
+}
+
+bool kc_buoyancy(void* actor, bool enable, bool keep_calculating) {
+    void* water = kc::Water(kc::Controller(actor));
+    if (!water) return false;
+    Field<uint8_t>(water, kc::WaterEnable) = enable;
+    Field<uint8_t>(water, kc::WaterKeep) = keep_calculating;
+    return true;
+}
+
+bool kc_rail_move(void* body, const float next[12]) {
+    if (!body || !next) return false;
+    At<void (*)(void*, const float*)>(game::RailMove)(body, next);
+    return true;
+}
+
+bool kc_actor_contacts(void* actor, kc_actor_contact_fn fn, void* user) {
+    void* physics = actor ? At<void* (*)(void*)>(game::PhysicsComponent)(actor) : nullptr;
+    if (!physics || !fn) return false;
+    const int32_t named = Field<int32_t>(physics, kc::BodyCount);
+    void** const table = Field<void**>(physics, kc::BodyTable);
+    void* character = kc_body(actor);
+    bool listed = false;
+    for (int32_t i = 0; i < named; i++) {
+        void* body = Field<void*>(table[i], kc::EntryBody);
+        listed = listed || body == character;
+        kc::VisitBody(body, fn, user);
+    }
+    if (!listed) kc::VisitBody(character, fn, user);
+    return true;
+}

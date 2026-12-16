@@ -266,4 +266,37 @@ namespace kc::game {
     constexpr char OptionsCaption[] = "T_Caption_00";     // caption box; the page writes its heading and rows here
     constexpr uintptr_t OptionsFocus = 0x1b28ba4;         // (screen, focused row item): writes the caption for that row
     constexpr uintptr_t OptionsFocusItem = 0x218;         // screen field: the focused row item
+
+    // physics
+    constexpr uintptr_t CctBody = 0x1346e94;             // (actor) -> the character body, NULL when it has none
+    constexpr uintptr_t CctController = 0xc6d118;        // (actor) -> the controller wrapper: entities at +0xe0, controller at +8
+    constexpr uintptr_t BodySetVelocity = 0xacc874;      // (body, const float vel[3]); a NaN vel is refused
+    constexpr uintptr_t BodySetAngularVelocity = 0xacc65c;   // (body, const float vel[3])
+    constexpr uintptr_t ControllerVelocity = 0x1321ad4;  // (controller wrapper, Vec3* out)
+    constexpr uintptr_t EntityImpulse = 0x1c7aae8;       // (entity, const float impulse[3])
+    constexpr uintptr_t EntityMass = 0x2320df0;          // (mass holder: [entity+0x10]+8) -> float
+    constexpr uintptr_t BodyMotion = 0xe8be30;           // (body, mode 1 or 2)
+    constexpr uintptr_t BodyLayerSet = 0x102a068;        // (actor, layer 0..25)
+    constexpr uintptr_t BodyMaskSet = 0xed9a98;          // (actor, layer mask)
+    constexpr uintptr_t BodyMaskIndexSet = 0x10823c8;    // (actor, layer index); the mask comes from the table
+    constexpr uintptr_t LayerMaskGlobal = 0x462e038;     // GOT slot; **slot is the mask table's owner
+    constexpr uintptr_t BodyMassSet = 0x6ba934;          // (physics object, alias, priority, scale)
+    constexpr uintptr_t PhysicsObject = 0x683504;        // (actor) -> the physics object at actor+0x228 +0x288
+    constexpr uintptr_t GravityScaleSet = 0x15fc838;     // (controller wrapper, float scale)
+    constexpr uintptr_t QueryBuild = 0xa77cc4;           // (query, int, layer, sub layer, flag, x5, float distance)
+    constexpr uintptr_t QueryRayCast = 0x85ef78;         // (query, from, to, uint32 ignore[2], filter) -> bool
+    constexpr uintptr_t QueryFree = 0xa779c0;            // (query)
+    constexpr uintptr_t ShapeInit = 0xf53900;            // (query, shape*, float radius bits, layer, sub, u32, u32 flag) builds a custom-shape query
+    constexpr uintptr_t WaterOf = 0xe3d7fc;              // (controller wrapper) -> [wrapper+8]+0x30, the water object
+    constexpr uintptr_t RagdollOf = 0x134b358;           // (actor) -> the ragdoll component at actor+0x228 +0x3e8
+    constexpr uintptr_t RagdollStart = 0x134c348;        // (ragdoll, request 0x40 bytes)
+    constexpr uintptr_t RagdollEnd = 0x134b3fc;          // (ragdoll)
+    constexpr uintptr_t RagdollSetState = 0x134b900;     // (ragdoll, state)
+    constexpr uintptr_t RailMove = 0xdfba10;             // (body, const float next[12])
+    constexpr uintptr_t PhysicsComponent = 0xda744c;     // (actor) -> the physics component, actor+0x228 +0x50 +0x20
+    constexpr uintptr_t ContactCursorInit = 0xacc4a0;    // (body) -> 0x48-byte cursor through x8, at the first entry
+    constexpr uintptr_t ContactCursorNext = 0xeda418;    // (cursor*) advances to the next entry the walk yields
+    constexpr uintptr_t ContactOwner = 0x9f9c38;         // (entry {Body*, u8 flags}) -> the other body's owner
+    constexpr uintptr_t LinkHolderLock = 0x2b17270;      // (link holder) lock, paired with LinkUnlock
+    constexpr uintptr_t LinkTarget = 0x74ad6c;           // (link {holder, id}) -> entity, NULL when none or of an excluded kind
 }
