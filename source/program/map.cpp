@@ -150,7 +150,7 @@ bool kc_map_icon(void* actor, bool on) {
     if (!icon) return !on;
     icon->on = on ? 1 : 0;
     At<void (*)(void*, void*, uint32_t)>(game::ActorLinkSet)(icon->link, actor, 0);
-    At<void (*)(void*, void*)>(game::ListPush)(Field<void*>(screen, kc::ScreenQueue), icon->entry);
+    At<void (*)(void*, void*)>(game::ListPush)(static_cast<char*>(screen) + kc::ScreenQueue, icon->entry);
     return true;
 }
 

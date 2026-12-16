@@ -148,6 +148,6 @@ bool kc_balloon(void* actor, const char* file, const char* label, float displayF
     At<void (*)(void*)>(game::BalloonInit)(balloon);
     At<void (*)(void*, void*, const void*, uint32_t, uint32_t, uint32_t, float)>(game::BalloonSet)(
         balloon, actor, text, challenge ? 1 : 0, ignoreKeepDepth ? 1 : 0, 0, displayFrame);
-    At<void (*)(void*, void*)>(game::ListPush)(Field<void*>(screen, kc::ScreenQueue), balloon);
+    At<void (*)(void*, void*)>(game::ListPush)(static_cast<char*>(screen) + kc::ScreenQueue, balloon);
     return true;
 }
