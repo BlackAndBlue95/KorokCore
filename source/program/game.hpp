@@ -250,7 +250,8 @@ namespace kc::game {
     constexpr uintptr_t BgmOwnerFn = 0x1c950dc;        // () -> the BGM owner; its +0x38 is the BGM module
     constexpr uintptr_t BgmStart = 0x1c95104;          // (BGM module, const char** name, sret handle)
     constexpr uintptr_t BgmStop = 0x19fb958;           // (handle*): the object in handle+0 is stopped
-    constexpr uintptr_t BgmStopByName = 0x1a23d94;     // (BGM owner, const char** name, int fade)
+    constexpr uintptr_t BgmStopByName = 0x1a23d94;     // (BGM player, const char** name, int fade)
+    constexpr uintptr_t BgmPlayerFn = 0xd9ec98;         // () -> the BGM player module that stop-by-name takes
     constexpr uintptr_t BgmSceneOff = 0x1ec2c2c;       // ()
     constexpr uintptr_t BgmTableOwner = 0x1017a44;     // () -> owner of the BGM table at +0x38
     constexpr uintptr_t BgmFind = 0x101765c;           // (table, void** entry, u32 hash) -> bool

@@ -141,7 +141,7 @@ void kc_bgm_stop(kc_bgm* bgm) {
 }
 
 void kc_bgm_stop_name(const char* name, bool fade) {
-    void* bgm = kc::BgmOwner();
+    void* bgm = At<void* (*)()>(game::BgmPlayerFn)();
     if (!bgm || !name) return;
     const char* n = name;
     At<void (*)(void*, const char**, int32_t)>(game::BgmStopByName)(bgm, &n, fade ? 1 : 0);
