@@ -55,6 +55,9 @@ KC_API bool kc_body_matrix(void *actor, float out[12]);
 KC_API bool kc_body_linear_velocity(void *actor, float out[3]);
 // the character controller's row-major 3x4 matrix, as the player's AI nodes read it; false without a controller
 KC_API bool kc_controller_matrix(void *actor, float out[12]);
+// turns the character toward target on the ground plane, at most rate degrees a second, through the facing its controller
+// takes as the game's turn nodes set it; true once it faces target. False without a controller.
+KC_API bool kc_controller_turn_to(void *actor, const float target[3], float rate);
 // add impulse / mass to the actor's velocity (kg m/s): its controller's, or its rigid body's without one
 KC_API bool kc_body_impulse(void *actor, const float impulse[3]);
 // the controller's mass in kg, or the rigid body's without one

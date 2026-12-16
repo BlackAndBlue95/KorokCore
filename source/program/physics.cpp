@@ -32,8 +32,9 @@ namespace {
     constexpr uint32_t MotionMatrixLive = 0x40, MotionLinearLive = 0x80;
     constexpr uintptr_t MotionMass = 0x68, BodyMass = 0x130;
     constexpr uint32_t MotionMassLive = 0x10;
-    // the controller node's virtual that returns its 3x4 matrix
-    constexpr uintptr_t NodeMatrixVt = 0xd0;
+    // the controller node's virtuals that return its 3x4 matrix and take the direction it faces next
+    constexpr uintptr_t NodeMatrixVt = 0xd0, NodeFrontVt = 0x48;
+    constexpr float Pi = 3.14159265f, Radians = Pi / 180;
 
     // the actor's live physics entity; its layer is the low six bits of +8
     constexpr uintptr_t BodyEntity = 0x140, EntityLayer = 0x8;
@@ -279,6 +280,28 @@ bool kc_controller_matrix(void* actor, float out[12]) {
     if (!m) return false;
     memcpy(out, m, 12 * sizeof(float));
     return true;
+}
+
+bool kc_controller_turn_to(void* actor, const float target[3], float rate) {
+    void* c = kc::Controller(actor);
+    void* node = c ? Field<void*>(c, kc::ControllerNode) : nullptr;
+    if (!node || !target || !(rate >= 0.0f)) return false;
+    void** const vt = *static_cast<void***>(node);
+    const float* m = reinterpret_cast<const float* (*)(void*)>(vt[kc::NodeMatrixVt / 8])(node);
+    if (!m) return false;
+    const float dx = target[0] - m[3], dz = target[2] - m[11];
+    if (dx * dx + dz * dz < 1e-6f) return true;
+    // the facing is the matrix's z axis, as ExecutePhysicsCctRotateToTarget reads it
+    const float face = std::atan2(m[2], m[10]);
+    float turn = std::atan2(dx, dz) - face;
+    if (turn > kc::Pi) turn -= 2 * kc::Pi;
+    if (turn < -kc::Pi) turn += 2 * kc::Pi;
+    const float step = rate * kc::Radians * kc_delta() / 30.0f;
+    const bool facing = std::fabs(turn) <= step;
+    const float yaw = facing ? face + turn : face + std::copysign(step, turn);
+    const float dir[3] = {std::sin(yaw), 0.0f, std::cos(yaw)};
+    reinterpret_cast<void (*)(void*, const float*)>(vt[kc::NodeFrontVt / 8])(node, dir);
+    return facing;
 }
 
 bool kc_body_velocity_set(void* actor, const float vel[3]) {
