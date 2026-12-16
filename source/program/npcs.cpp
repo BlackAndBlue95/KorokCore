@@ -1,3 +1,5 @@
+#include <cstring>
+
 #include "core.hpp"
 #include "hash.hpp"
 
@@ -30,6 +32,12 @@ namespace {
     constexpr int32_t NoLinkId = -1;
     constexpr uint8_t LinkActive = 1;
     constexpr uintptr_t AffiliationTypeOffset = 0x28;
+    // the rider's order: bits at +0xf8 (0x8000 is the move), the target at +0x10c and the gear at +0x118
+    constexpr uintptr_t OrderBits = 0xf8, OrderTarget = 0x10c, OrderGear = 0x118;
+    constexpr uint64_t OrderMove = 0x8000;
+    constexpr int32_t MoveGearMin = 1, MoveGearMax = 3;
+    constexpr uintptr_t HorseSpeedRow = 0x34;
+    constexpr int32_t HorseSpeedRows = 5, HorseGears = 4;
 
     // a GameData reference as the game passes it: entry, index, valid byte
     struct GameRef {
@@ -166,6 +174,43 @@ bool kc_dismount(void* rider, uint32_t mode, bool flag) {
     void* comp = rider ? At<void* (*)(void*)>(game::RiderComp)(rider) : nullptr;
     if (!comp) return false;
     return At<bool (*)(void*, uintptr_t, bool)>(game::Dismount)(comp, mode, flag);
+}
+
+int32_t kc_ride_state(void* ridable, int32_t seat) {
+    void* comp = kc_component(ridable, KC_COMPONENT_RIDABLE);
+    return comp ? int32_t(At<uint32_t (*)(void*, int32_t)>(game::SeatRiderState)(comp, seat)) : 0;
+}
+
+bool kc_riding(void* rider) {
+    void* comp = rider ? At<void* (*)(void*)>(game::RiderComp)(rider) : nullptr;
+    return comp && (At<uint32_t (*)(void*)>(game::RiderRiding)(comp) & 1);
+}
+
+bool kc_ride_move(void* rider, const float pos[3], int32_t gear) {
+    void* comp = rider && pos ? At<void* (*)(void*)>(game::RiderComp)(rider) : nullptr;
+    if (!comp || gear < kc::MoveGearMin || gear > kc::MoveGearMax) return false;
+    Field<uint64_t>(comp, kc::OrderBits) |= kc::OrderMove;
+    memcpy(&Field<float>(comp, kc::OrderTarget), pos, 3 * sizeof(float));
+    Field<int32_t>(comp, kc::OrderGear) = gear;
+    At<void (*)(void*)>(game::RiderOrder)(comp);
+    return true;
+}
+
+float kc_horse_gear_speed(void* horse, int32_t gear) {
+    void* comp = kc_component(horse, KC_COMPONENT_HORSE);
+    return comp && gear >= 0 && gear <= kc::HorseGears ? At<float (*)(void*, uint32_t)>(game::HorseGearSpeed)(comp, uint32_t(gear)) : 0.0f;
+}
+
+int32_t kc_horse_speed_row(void* horse) {
+    void* comp = kc_component(horse, KC_COMPONENT_HORSE);
+    return comp ? Field<int32_t>(comp, kc::HorseSpeedRow) : -1;
+}
+
+bool kc_horse_speed_row_set(void* horse, int32_t row) {
+    void* comp = kc_component(horse, KC_COMPONENT_HORSE);
+    if (!comp || row < 0 || row >= kc::HorseSpeedRows) return false;
+    Field<int32_t>(comp, kc::HorseSpeedRow) = row;
+    return true;
 }
 
 namespace {

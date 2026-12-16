@@ -40,8 +40,10 @@ KC_API void kc_with_ridden(void *rider, kc_actor_fn fn, void *user);
 // component slots (kc_component)
 enum {
     KC_COMPONENT_DEATH = 34,
+    KC_COMPONENT_HORSE = 67,
     KC_COMPONENT_LIFE = 72,
     KC_COMPONENT_PLAYER = 94,
+    KC_COMPONENT_RIDABLE = 106,
     KC_COMPONENT_RIDER = 107,
     KC_COMPONENT_SENSOR_HIT = 110,
 };

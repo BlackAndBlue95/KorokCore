@@ -181,6 +181,10 @@ namespace kc::game {
     constexpr uintptr_t HorseRegister = 0x197ff00;      // (horse comp, ActorLink* or null, u32 flag)
     constexpr uintptr_t HorseRegistered = 0x1995a54;    // (horse comp, ActorLink*) -> bool; the link is the registered horse
     constexpr uintptr_t HorseFamiliarity = 0x197ec54;   // (horse comp) -> float familiarity, -1 when unknown
+    constexpr uintptr_t SeatRiderState = 0xb5e46c;      // (ridable comp, s32 seat) -> the seat's rider state, 0 when empty
+    constexpr uintptr_t RiderRiding = 0xa0ef00;         // (rider comp) -> bool; state 1 and the ridden actor's link resolves
+    constexpr uintptr_t RiderOrder = 0x10eee0c;         // (rider comp): sends the order bits of +0xf8, target +0x10c and gear +0x118
+    constexpr uintptr_t HorseGearSpeed = 0xd07944;      // (horse comp, gear) -> m/s from HorseGearSpeeds row +0x34; gear 0 gives 0
 
     // resources
     constexpr uintptr_t ResourceRequest = 0x7b7070;     // (mgr, req, const char** name, info) -> u32 status; name is the built request

@@ -33,6 +33,20 @@ KC_API bool kc_mount(void *rider, void *horse, uint32_t kind, uint32_t seat);
 // dismount the rider; mode goes to the game as its low 32 bits, used when the rider state is 1; flag as the game's bool
 // (1 in its own calls); false if the rider has no rider component; game thread
 KC_API bool kc_dismount(void *rider, uint32_t mode, bool flag);
+// the state of the rider in a seat of a ridable actor (a horse, a vehicle): 0 for an empty seat; 1 while the rider
+// drives, the only state in which the game hands the stick to the ridden actor; game thread
+KC_API int32_t kc_ride_state(void *ridable, int32_t seat);
+// true while the rider sits on an actor that still exists; game thread
+KC_API bool kc_riding(void *rider);
+// send a rider's horse toward pos at gear 1..3, as the NPC ride move action does. Each order restarts the horse's move,
+// so the game's action repeats it no more than every 10 frames; game thread
+KC_API bool kc_ride_move(void *rider, const float pos[3], int32_t gear);
+// a horse's speed in m/s at gear 1..4 (walk, trot, canter, gallop; 0 gives 0) in its row of HorseGearSpeeds, or of
+// LargeHorseGearSpeeds for the large horses; 0 without a horse component; game thread
+KC_API float kc_horse_gear_speed(void *horse, int32_t gear);
+// the speed row a horse uses (0..4), -1 without a horse component; set moves it to another row
+KC_API int32_t kc_horse_speed_row(void *horse);
+KC_API bool kc_horse_speed_row_set(void *horse, int32_t row);
 // register the horse actor as the player's horse (on) or clear it (off, only when the horse is the registered one);
 // false if there is no horse registry or the actor is gone; game thread
 KC_API bool kc_horse_register(void *horse, bool on);
