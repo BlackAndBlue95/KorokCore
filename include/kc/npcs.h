@@ -51,9 +51,6 @@ typedef enum {
 KC_API bool kc_talked_get(void *actor, bool *talked);
 // set the talked state of an NPC (bit 3 of its schedule flags) and write the GameData HaveTalked bool when the game's gates allow it, else the write waits for the game's schedule update; false if the actor has no AI schedule; game thread
 KC_API bool kc_talked_set(void *actor, bool talked);
-// each time an event is finished; name is the event's name, event the game's event record; runs on the game thread
-typedef void (*kc_talk_end_fn)(const char *name, void *event, void *user);
-KC_API int kc_on_talk_end(kc_plugin *p, kc_talk_end_fn fn, void *user);
 
 #ifdef __cplusplus
 }

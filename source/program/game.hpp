@@ -156,7 +156,7 @@ namespace kc::game {
     constexpr uintptr_t ShopPrice = 0x156f510;          // (good) -> s32 price
 
     // npcs
-    constexpr uintptr_t EventEndBranch = 0xcfefc4;      // inline in the event-finished branch; x19 = event manager
+    constexpr uintptr_t EventEndBranch = 0xcfefc4;      // inline in the event-finished branch; x19 = the event sequence
     constexpr uintptr_t BsaPush = 0xc6f540;             // (bsa comp, const uint32* message), ring push
     constexpr uintptr_t SageParam = 0x1011428;          // (actor) -> sage common param comp
     constexpr uintptr_t SageParamItem = 0x113b3bc;      // (sage param comp) -> object with the u32 sage type at +0xc4
@@ -527,4 +527,48 @@ namespace kc::game {
     constexpr uintptr_t EnergySet = 0x16fb454;        // (energy + 0x18, message)
     constexpr uintptr_t EnergyFill = 0x10abc18;       // (energy, kind)
     constexpr uintptr_t EnergyCapacity = 0xafd01d68;  // GameData float: battery capacity
+
+    // story
+    constexpr uintptr_t EventRequestInit = 0x10229b0;   // (request buffer), >= 0x1b00 bytes
+    constexpr uintptr_t EventQueue = 0x11f0700;         // (event mgr, request) -> bool
+    constexpr uintptr_t EventPlaying = 0xf14cdc;        // (event mgr, 1) -> bool while an event plays; (event mgr, 0) -> bool alive
+    constexpr uintptr_t EventSkipMark = 0x1081da0;      // (event, 1): accept the skip
+    constexpr uintptr_t EventLinkSet = 0xb7cb84;        // (request link, actor, 0)
+    constexpr uintptr_t EventArgSet = 0xcdd1f8;         // (request, const char** name, const char** value): text argument, cursor +0x10
+    constexpr uintptr_t EventArgVec3Set = 0x158b520;    // (request, index, const char** name, const float v[3]): vec3 argument at index
+    constexpr uintptr_t CameraLinkTable = 0xd17aec;     // (camera owner, id) -> link of camera id 0..31
+    constexpr uintptr_t CameraLinkOwner = 0x4722be0;    // global: the camera link owner
+    constexpr uintptr_t CameraMgr = 0x4698b88;          // global: the camera manager
+    constexpr uintptr_t StringCopy = 0xb51c14;          // (sead string, const char**, -1)
+    constexpr uintptr_t ScreenFind = 0x1277804;         // (screen mgr, hash) -> screen
+    constexpr uintptr_t ListPush = 0xd40300;            // (screen + 0xb0 list, entry) queue a screen entry
+    constexpr uintptr_t WindowState = 0x194f50c;        // (window) -> state; 6 when shown
+    constexpr uintptr_t TitleOpen = 0x1e9662c;          // (screen mgr, title hash) -> window, opens it
+    constexpr uintptr_t FadeSet = 0x11ba544;            // (fade, int value, type, flag) sets the fade colour and amount
+    constexpr uintptr_t FadeFrame = 0x11ba4cc;          // (fade, float frame) sets the fade animation's frame
+    constexpr uintptr_t TextMgr = 0x471acc8;            // global: the message manager
+    constexpr uintptr_t TextLookup = 0xd7af44;          // (msg mgr, result, const char** file, const char** label) -> 0 when found
+    constexpr uintptr_t TextLanguage = 0x1063f20;       // () -> language id
+    constexpr uintptr_t DialogMgr = 0x46cc0e8;          // global: the message dialog manager
+    constexpr uintptr_t DialogEndOption = 0x1e4376c;    // (IsEndDialogOptionAuto, EndDialogOption) -> dialog end code
+    constexpr uintptr_t DialogOpen = 0x1a85d84;         // (dialog mgr, &file, &label, actor, end, choices, 0, speaker, 0, 0)
+    constexpr uintptr_t DialogChoice = 0x1a86b80;       // (dialog mgr) -> last choice number
+    constexpr uintptr_t DialogClosed = 0x1148c70;       // () -> bool, the dialog screen has closed
+    constexpr uintptr_t DialogClose = 0x13e3b9c;        // (dialog mgr) closes the dialog screen
+    constexpr uintptr_t TipsOpen = 0x11b83d4;           // (UI mgr + 0x5b0, type) -> bool
+    constexpr uintptr_t SimpleInfoOpen = 0xa13db0;      // (UI mgr + 0x5c8, type, const char**, const char**)
+    constexpr uintptr_t BalloonInit = 0x1cf8d24;        // (record) the balloon record's constructor
+    constexpr uintptr_t BalloonSet = 0x1a3e1ac;         // (record, actor, text result, flag, flag, flag, float display frame)
+    constexpr uintptr_t GetWindow = 0x1d03940;          // (window list owner, index) window open
+    constexpr uintptr_t PauseTable = 0x4728688;         // global: the pause table
+    constexpr uintptr_t PauseAdd = 0x102361c;           // (hash) -> bool, first holder
+    constexpr uintptr_t PauseRelease = 0xf48498;        // (hash)
+    constexpr uintptr_t ChallengeMgr = 0x46a4848;       // global: the quest manager
+    constexpr uintptr_t QuestFind = 0x6c020c;           // (mgr, Challenge** out, name hash) -> bool
+    constexpr uintptr_t QuestSetStep = 0x1e89f6c;       // (mgr, const char** quest, const char** step, ignore, 0)
+    constexpr uintptr_t QuestStepWrite = 0x14d2fe8;     // (entry, complete, step hash, ignore, 1)
+    constexpr uintptr_t DeathGate = 0x1202780;          // (player actor) state gate before the game-over request
+    constexpr uintptr_t SceneName = 0x1435a40;          // (sead string) -> bool
+    constexpr uintptr_t ShrineNameQuery = 0x1f96e90;    // (node: +0x20 sead string, +0x28 capacity) writes the small dungeon name
+    constexpr uintptr_t BancSwitch = 0x116b864;         // the banc change entry
 }

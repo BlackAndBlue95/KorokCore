@@ -1,0 +1,391 @@
+#include <atomic>
+#include <cstring>
+
+#include "core.hpp"
+#include "hash.hpp"
+
+namespace kc {
+namespace {
+    constexpr size_t MaxCallbacks = 32;
+    constexpr size_t PendingEvents = 8;
+    constexpr size_t NameBytes = 0x80;
+    constexpr size_t MapNameBytes = 0x40;
+
+    // the event request buffer the game builds on its stack (SeqOneShotRequestEvent)
+    constexpr size_t RequestBytes = 0x1b20;
+    constexpr uintptr_t RequestCursor = 0x10;   // the request's argument count
+    constexpr uintptr_t RequestLink = 0x1950, RequestSpareLink = 0x1968, RequestName = 0x1a90;
+
+    // the event sequence the manager holds: its events array, count and current index
+    constexpr uintptr_t Sequence = 0x58, SeqEvents = 0xeb8, SeqCount = 0xeb0, SeqIndex = 0xf18;
+    constexpr uintptr_t EventName = 0x98, EventFlags = 0x3b8;
+
+    constexpr uintptr_t QuestEntryName = 0x8, QuestEntryStep = 0x10;
+
+    constexpr uintptr_t CameraFlags = 0x1b0;
+    constexpr uint16_t EventCameraBit = 0x80;
+    constexpr int32_t CameraIds = 32;
+
+    // the pause table: a count, then 0x20-byte entries with the pause kind at +8 and its hold count at +0x1c
+    constexpr uintptr_t PauseCount = 0, PauseEntries = 8, PauseKind = 8, PauseHolds = 0x1c;
+    constexpr size_t PauseEntrySize = 0x20;
+    constexpr uint32_t LoadingPause = Hash("LoadingPause");
+
+    // the shrine-name query node: the output buffer and its size, then the IsSmallDungeon and SmallDungeonName
+    // bind slots, which the query writes through
+    constexpr size_t ShrineNodeBytes = 0x80;
+    constexpr uintptr_t ShrineOut = 0x20, ShrineCap = 0x28, ShrineIsSmallDungeon = 0x38, ShrineName = 0x40;
+
+    // screen requests, as kc_screen_open and kc_screen_close make them
+    constexpr uintptr_t ScreenOpenSlot = 0x28, ScreenCloseSlot = 0x30;
+    constexpr int32_t WindowShown = 6;
+    constexpr int32_t CloseMode = -1;
+    constexpr int32_t FadeOpenMode = 3;
+
+    constexpr uint32_t TitleScreen = 0x6ca05990;   // the title logo screen's name hash
+    constexpr uint32_t FadeScreen = Hash("EventFade_00");
+
+    constexpr const char* WarpInEvent = "DmF_SY_WarpIn";
+    constexpr const char* GameOverEvent = "DmF_SY_GameOver";
+    constexpr const char* QuitEvent = "DefaultParentEvent";   // one 30-frame wait, no action
+    constexpr const char* EventResultFlag = "Sequence_EventResult";
+    constexpr const char* TitleResult = "Title";
+
+    // sead string as the game passes it: buffer pointer, then the buffer's capacity in bytes
+    struct Str {
+        char* ptr;
+        int32_t capacity;
+    };
+
+    // a small lock for the pending queue and the map target, which game and plugin threads both touch
+    constinit std::atomic_flag busy;
+    struct Lock {
+        Lock() {
+            while (busy.test_and_set(std::memory_order_acquire)) {
+            }
+        }
+        ~Lock() { busy.clear(std::memory_order_release); }
+    };
+
+    constinit Callbacks<kc_event_fn, MaxCallbacks> starts;
+    constinit Callbacks<kc_event_end_fn, MaxCallbacks> ends;
+    constinit Callbacks<kc_quest_fn, MaxCallbacks> quests;
+    constinit Callbacks<kc_loading_fn, MaxCallbacks> loadingStart, loadingEnd;
+    constinit Callbacks<kc_actor_fn, MaxCallbacks> deathGate;
+    constinit Callbacks<kc_banc_fn, MaxCallbacks> bancs;
+
+    struct Name {
+        char text[NameBytes];
+    };
+    constinit Name pending[PendingEvents];
+    constinit size_t pendingCount;
+    constinit bool frameArmed;
+
+    // the banc name kc_load_map passes; the event reads it after the call returns, so it stays here
+    constinit char mapBanc[MapNameBytes];
+
+    void Push(const char* name) {
+        if (!name) return;
+        Lock lock;
+        if (pendingCount == PendingEvents) {
+            memmove(pending, pending + 1, (PendingEvents - 1) * sizeof(Name));
+            pendingCount--;
+        }
+        strncpy(pending[pendingCount].text, name, NameBytes - 1);
+        pending[pendingCount].text[NameBytes - 1] = 0;
+        pendingCount++;
+    }
+
+    // the sequence's current event, NULL when the index is out of range
+    void* EventOf(void* seq) {
+        if (!seq) return nullptr;
+        void** events = Field<void**>(seq, SeqEvents);
+        const uint32_t count = Field<uint32_t>(seq, SeqCount);
+        const uint32_t index = static_cast<uint32_t>(Field<int32_t>(seq, SeqIndex));
+        return events && index < count ? events[index] : nullptr;
+    }
+
+    void* CurrentEvent(void* mgr) { return mgr ? EventOf(Field<void*>(mgr, Sequence)) : nullptr; }
+
+    uint64_t (*EnqueueNext)(void*, void*);
+    uint64_t Enqueue(void* mgr, void* request) {
+        const uint64_t r = EnqueueNext(mgr, request);
+        if (r & 1) Push(Field<const char*>(request, RequestName));
+        return r;
+    }
+
+    // an event starts when the sequence's current event is the first pending request with its name
+    void FrameStarts(void*) {
+        void* ev = CurrentEvent(Global(game::EventMgr));
+        const char* playing = ev ? Field<const char*>(ev, EventName) : nullptr;
+        if (!playing) return;
+        char name[NameBytes];
+        bool found = false;
+        {
+            Lock lock;
+            for (size_t i = 0; i < pendingCount && !found; i++) {
+                if (strcmp(pending[i].text, playing) != 0) continue;
+                memcpy(name, pending[i].text, NameBytes);
+                memmove(pending + i, pending + i + 1, (pendingCount - i - 1) * sizeof(Name));
+                pendingCount--;
+                found = true;
+            }
+        }
+        if (found) starts.Run(name);
+    }
+
+    bool ArmFrame() {
+        if (frameArmed) return true;
+        if (kc_on_frame(const_cast<kc_plugin*>(&core), 0, FrameStarts, nullptr) != KC_OK) return false;
+        frameArmed = true;
+        return true;
+    }
+
+    // the event step's finished branch: x19 is the event sequence, and its current event is still set here
+    void Finished(kc_regs* r, void*) {
+        void* ev = EventOf(reinterpret_cast<void*>(r->x[19]));
+        if (ev) ends.Run(Field<const char*>(ev, EventName), ev, Field<uint64_t>(ev, EventFlags));
+    }
+
+    uint64_t (*PauseAddNext)(uint32_t);
+    uint64_t PauseAdd(uint32_t hash) {
+        const uint64_t r = PauseAddNext(hash);
+        if (hash == LoadingPause) loadingStart.Run();
+        return r;
+    }
+
+    uint64_t (*PauseReleaseNext)(uint32_t);
+    uint64_t PauseRelease(uint32_t hash) {
+        const uint64_t r = PauseReleaseNext(hash);
+        if (hash == LoadingPause) loadingEnd.Run();
+        return r;
+    }
+
+    uint64_t (*QuestWriteNext)(void*, uint32_t, uint32_t, uint32_t, uint32_t);
+    uint64_t QuestWrite(void* entry, uint32_t complete, uint32_t step, uint32_t ignore, uint32_t one) {
+        if (complete & 1) quests.Run(Field<uint32_t>(entry, QuestEntryName), Field<uint32_t>(entry, QuestEntryStep), step);
+        return QuestWriteNext(entry, complete, step, ignore, one);
+    }
+
+    uint64_t (*DeathGateNext)(void*);
+    uint64_t DeathGate(void* actor) {
+        if (actor) deathGate.Run(actor);
+        return DeathGateNext(actor);
+    }
+
+    uint64_t (*BancNext)(void*, const char**);
+    uint64_t Banc(void* banc, const char** name) {
+        if (name && *name) bancs.Run(*name);
+        return BancNext(banc, name);
+    }
+
+    // one event argument: a char* value (text) or a vec3 (vec), named by key
+    struct Arg {
+        const char* key;
+        const char* text;
+        const float* vec;
+    };
+
+    // the game's request: name, then the arguments in order, then queued on the event manager. linked sets the
+    // requester link to actor first (kc_event_start does; the warp request does not)
+    bool Queue(const char* name, void* actor, bool linked, const Arg* args, uint32_t count) {
+        void* mgr = Global(game::EventMgr);
+        if (!name || !mgr) return false;
+        alignas(16) uint8_t request[RequestBytes];
+        At<void (*)(void*)>(game::EventRequestInit)(request);
+        const char* text = name;
+        At<uint32_t (*)(void*, const char**, int)>(game::StringCopy)(request + RequestName, &text, -1);
+        if (linked) At<uint64_t (*)(void*, void*, uint32_t)>(game::EventLinkSet)(request + RequestLink, actor, 0);
+        for (uint32_t i = 0; i < count; i++) {
+            const char* key = args[i].key;
+            if (args[i].vec) {
+                At<void (*)(void*, uint32_t, const char**, const float*)>(game::EventArgVec3Set)(request, i, &key, args[i].vec);
+                Field<uint32_t>(request, RequestCursor) = i + 1;
+            } else {
+                const char* value = args[i].text;
+                At<void (*)(void*, const char**, const char**)>(game::EventArgSet)(request, &key, &value);
+            }
+        }
+        const bool ok = At<uint64_t (*)(void*, void*)>(game::EventQueue)(mgr, request) & 1;
+        At<void (*)(void*)>(game::ActorLinkRelease)(request + RequestSpareLink);
+        At<void (*)(void*)>(game::ActorLinkRelease)(request + RequestLink);
+        return ok;
+    }
+}
+}
+
+using kc::At;
+using kc::Field;
+using kc::Fn;
+using kc::Next;
+namespace game = kc::game;
+
+bool kc_event_start(const char* name, void* actor) { return kc::Queue(name, actor, true, nullptr, 0); }
+
+bool kc_event_playing(void) {
+    void* mgr = kc::Global(game::EventMgr);
+    return mgr && (At<uint64_t (*)(void*, uint32_t)>(game::EventPlaying)(mgr, 1) & 1);
+}
+
+bool kc_event_skip(void) {
+    void* mgr = kc::Global(game::EventMgr);
+    if (!mgr || !(At<uint64_t (*)(void*, uint32_t)>(game::EventPlaying)(mgr, 0) & 1)) return false;
+    void* ev = kc::CurrentEvent(mgr);
+    if (!ev) return false;
+    At<void (*)(void*, uint32_t)>(game::EventSkipMark)(ev, 1);
+    return true;
+}
+
+// the game's fade node: set the fade, open the screen in mode 3, then start its animation from frame 0
+bool kc_event_fade(int32_t value, uint32_t type) {
+    void* screens = kc::Global(game::ScreenMgr);
+    void* fade = screens ? At<void* (*)(void*, uint32_t)>(game::ScreenFind)(screens, kc::FadeScreen) : nullptr;
+    if (!fade) return false;
+    At<void (*)(void*, int32_t, uint32_t, uint32_t)>(game::FadeSet)(fade, value, type, 0);
+    kc::Virtual<void (*)(void*, int32_t)>(fade, kc::ScreenOpenSlot)(fade, kc::FadeOpenMode);
+    At<void (*)(void*, float)>(game::FadeFrame)(fade, 0.0f);
+    return true;
+}
+
+bool kc_event_camera(bool on) {
+    void* camera = kc::Global(game::CameraMgr);
+    if (!camera) return false;
+    uint16_t& flags = Field<uint16_t>(camera, kc::CameraFlags);
+    flags = on ? (flags | kc::EventCameraBit) : (flags & ~kc::EventCameraBit);
+    return true;
+}
+
+void* kc_camera_by_id(int32_t id) {
+    void* owner = kc::Global(game::CameraLinkOwner);
+    if (!owner || id < 0 || id >= kc::CameraIds) return nullptr;
+    void* link = At<void* (*)(void*, int32_t)>(game::CameraLinkTable)(owner, id);
+    void* actor = nullptr;
+    kc_with_link(link, [](void* a, void* out) { *static_cast<void**>(out) = a; }, &actor);
+    return actor;
+}
+
+int kc_on_event_start(kc_plugin* p, kc_event_fn fn, void* user) {
+    int r = kc::On(p, kc::starts, 0, fn, user, game::EventQueue, Fn(kc::Enqueue), Next(&kc::EnqueueNext));
+    if (r == KC_OK) r = kc::ArmFrame() ? KC_OK : KC_EFULL;
+    return r;
+}
+
+int kc_on_event_end(kc_plugin* p, kc_event_end_fn fn, void* user) {
+    int r = kc::On(p, kc::ends, 0, fn, user);
+    if (r == KC_OK && kc::ends.count == 1 && (r = kc::AddInline(&kc::core, game::EventEndBranch, kc::CoreOrder, kc::Finished, nullptr)) != KC_OK)
+        kc::ends.count = 0;
+    return r;
+}
+
+int kc_on_quest_step(kc_plugin* p, kc_quest_fn fn, void* user) {
+    return kc::On(p, kc::quests, 0, fn, user, game::QuestStepWrite, Fn(kc::QuestWrite), Next(&kc::QuestWriteNext));
+}
+
+bool kc_quest_step(const char* quest, uint32_t* step) {
+    void* mgr = kc::Global(game::ChallengeMgr);
+    if (!mgr || !quest || !step) return false;
+    void* entry = nullptr;
+    if (!(At<uint32_t (*)(void*, void**, uint32_t)>(game::QuestFind)(mgr, &entry, kc::Hash(quest)) & 1) || !entry) return false;
+    *step = Field<uint32_t>(entry, kc::QuestEntryStep);
+    return true;
+}
+
+bool kc_quest_set_step(const char* quest, const char* step) {
+    void* mgr = kc::Global(game::ChallengeMgr);
+    if (!mgr || !quest || !step) return false;
+    const char* q = quest;
+    const char* s = step;
+    return At<uint64_t (*)(void*, const char**, const char**, uint32_t)>(game::QuestSetStep)(mgr, &q, &s, 0) & 1;
+}
+
+bool kc_pause(const char* name, bool on) {
+    if (!name) return false;
+    const uint32_t hash = kc::Hash(name);
+    if (on) At<uint64_t (*)(uint32_t)>(game::PauseAdd)(hash);
+    else At<uint64_t (*)(uint32_t)>(game::PauseRelease)(hash);
+    return true;
+}
+
+bool kc_is_loading(void) {
+    void* table = kc::Global(game::PauseTable);
+    if (!table) return false;
+    const uint32_t count = Field<uint32_t>(table, kc::PauseCount);
+    uint8_t* entries = Field<uint8_t*>(table, kc::PauseEntries);
+    for (uint32_t i = 0; entries && i < count; i++) {
+        uint8_t* e = entries + i * kc::PauseEntrySize;
+        if (Field<uint32_t>(e, kc::PauseKind) == kc::LoadingPause) return Field<int32_t>(e, kc::PauseHolds) > 0;
+    }
+    return false;
+}
+
+int kc_on_loading_start(kc_plugin* p, kc_loading_fn fn, void* user) {
+    return kc::On(p, kc::loadingStart, 0, fn, user, game::PauseAdd, Fn(kc::PauseAdd), Next(&kc::PauseAddNext));
+}
+
+int kc_on_loading_end(kc_plugin* p, kc_loading_fn fn, void* user) {
+    return kc::On(p, kc::loadingEnd, 0, fn, user, game::PauseRelease, Fn(kc::PauseRelease), Next(&kc::PauseReleaseNext));
+}
+
+bool kc_title_open(bool on) {
+    void* screens = kc::Global(game::ScreenMgr);
+    if (!screens) return false;
+    if (on) return At<void* (*)(void*, uint32_t)>(game::TitleOpen)(screens, kc::TitleScreen) != nullptr;
+    void* window = At<void* (*)(void*, uint32_t)>(game::ScreenWindow)(screens, kc::TitleScreen);
+    if (!window || At<int32_t (*)(void*)>(game::WindowState)(window) != kc::WindowShown) return false;
+    kc::Virtual<void (*)(void*, int32_t)>(window, kc::ScreenCloseSlot)(window, kc::CloseMode);
+    return true;
+}
+
+bool kc_game_over(void) { return kc_event_start(kc::GameOverEvent, kc_player_actor()); }
+
+bool kc_quit_to_title(void) {
+    void* mgr = kc::Global(game::EventMgr);
+    if (!mgr || kc::CurrentEvent(mgr) || !kc_event_start(kc::QuitEvent, nullptr)) return false;
+    return kc_flag_set_string(kc_flag_hash(kc::EventResultFlag), -1, kc::TitleResult);
+}
+
+int kc_on_death_gate(kc_plugin* p, kc_actor_fn fn, void* user) {
+    return kc::On(p, kc::deathGate, 0, fn, user, game::DeathGate, Fn(kc::DeathGate), Next(&kc::DeathGateNext));
+}
+
+bool kc_scene_name(char* out, uint32_t cap) {
+    if (!out || !cap) return false;
+    kc::Str s = {out, static_cast<int32_t>(cap)};
+    out[0] = 0;
+    return At<uint64_t (*)(kc::Str*)>(game::SceneName)(&s) & 1;
+}
+
+bool kc_shrine_name(char* out, int32_t cap) {
+    if (!out || cap <= 0) return false;
+    out[0] = 0;
+    alignas(8) uint8_t node[kc::ShrineNodeBytes] = {};
+    uint8_t isSmallDungeon = 0;
+    char* name = nullptr;
+    Field<char*>(node, kc::ShrineOut) = out;
+    Field<int32_t>(node, kc::ShrineCap) = cap;
+    Field<uint8_t*>(node, kc::ShrineIsSmallDungeon) = &isSmallDungeon;
+    Field<char**>(node, kc::ShrineName) = &name;
+    At<void (*)(void*)>(game::ShrineNameQuery)(node);
+    return out[0] != 0;
+}
+
+bool kc_load_map(const char* banc, const float pos[3], const float rot[3]) {
+    if (!banc || !pos || !rot) return false;
+    {
+        kc::Lock lock;
+        strncpy(kc::mapBanc, banc, kc::MapNameBytes - 1);
+        kc::mapBanc[kc::MapNameBytes - 1] = 0;
+    }
+    // the game's own warp passes the empty name as its StartPosName
+    const kc::Arg args[] = {
+        {"StartPos", nullptr, pos},
+        {"StartRot", nullptr, rot},
+        {"StartPosName", *At<const char**>(game::EmptyName), nullptr},
+        {"NextBanc", kc::mapBanc, nullptr},
+    };
+    return kc::Queue(kc::WarpInEvent, nullptr, false, args, sizeof args / sizeof *args);
+}
+
+int kc_on_banc_load(kc_plugin* p, kc_banc_fn fn, void* user) {
+    return kc::On(p, kc::bancs, 0, fn, user, game::BancSwitch, Fn(kc::Banc), Next(&kc::BancNext));
+}

@@ -29,21 +29,7 @@ namespace {
     constexpr uintptr_t LinkActiveOffset = 0x14;
     constexpr int32_t NoLinkId = -1;
     constexpr uint8_t LinkActive = 1;
-    constexpr uintptr_t EventListOffset = 0xeb8, EventIndexOffset = 0xf18, EventNameOffset = 0x98;
     constexpr uintptr_t AffiliationTypeOffset = 0x28;
-
-    constinit Callbacks<kc_talk_end_fn, 32> talkEnds;
-
-    // the finished-event branch: x19 is the event manager, its current event is at the index held in the manager
-    void TalkEndHook(kc_regs* r, void*) {
-        char* mgr = reinterpret_cast<char*>(r->x[19]);
-        if (!mgr || !talkEnds.count) return;
-        void** events = Field<void**>(mgr, EventListOffset);
-        const int32_t index = Field<int32_t>(mgr, EventIndexOffset);
-        void* event = events ? events[index] : nullptr;
-        if (!event) return;
-        talkEnds.Run(static_cast<const char*>(event) + EventNameOffset, event);
-    }
 
     // a GameData reference as the game passes it: entry, index, valid byte
     struct GameRef {
@@ -271,11 +257,4 @@ bool kc_talked_set(void* actor, bool talked) {
     flags = talked ? static_cast<uint8_t>(flags | kc::TalkedBit) : static_cast<uint8_t>(flags & ~kc::TalkedBit);
     TalkedWrite(schedule);
     return true;
-}
-
-int kc_on_talk_end(kc_plugin* p, kc_talk_end_fn fn, void* user) {
-    int r = kc::On(p, kc::talkEnds, 0, fn, user);
-    if (r == KC_OK && kc::talkEnds.count == 1 && (r = kc::AddInline(&kc::core, kc::game::EventEndBranch, kc::CoreOrder, kc::TalkEndHook, nullptr)) != KC_OK)
-        kc::talkEnds.count = 0;
-    return r;
 }
