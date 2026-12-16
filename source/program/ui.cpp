@@ -48,3 +48,103 @@ void kc_pane_move(void* pane, float x, float y) {
 void kc_pane_alpha(void* pane, uint8_t alpha) {
     if (pane) kc::Virtual<void (*)(void*, uint32_t, uint8_t)>(pane, 0x38)(pane, 0x10, alpha);
 }
+
+namespace kc {
+namespace {
+    // the screen registry and the UI manager, as the screen calls take them
+    void* Registry() { return *At<void**>(game::ScreenMgr); }
+
+    void* UiManager() {
+        void* const* var = *At<void* const* const*>(game::UiManagerVar);
+        return var ? *var : nullptr;
+    }
+
+    constexpr uint32_t CtrlGuide = Hash("CtrlGuide_00");
+    constexpr uint32_t ActionGuide = Hash("ActionGuide_00");
+    constexpr uint32_t DoCommand = Hash("DoCommand_00");
+
+}
+}
+
+using kc::At;
+
+bool kc_screen_open(const char* name, int32_t mode) {
+    void* screen = kc_screen_find(name);
+    if (!screen) return false;
+    kc::Virtual<void (*)(void*, int32_t)>(screen, 0x28)(screen, mode);
+    return true;
+}
+
+bool kc_screen_close(const char* name, int32_t mode) {
+    void* screen = kc_screen_find(name);
+    if (!screen) return false;
+    kc::Virtual<void (*)(void*, int32_t)>(screen, 0x30)(screen, mode);
+    return true;
+}
+
+void* kc_screen_load(const char* name) {
+    void* ui = kc::UiManager();
+    return ui && name ? At<void* (*)(void*, uint32_t)>(kc::game::ScreenLoad)(ui, kc::Hash(name)) : nullptr;
+}
+
+void kc_screen_unload(const char* name) {
+    void* ui = kc::UiManager();
+    if (ui && name) At<void (*)(void*, uint32_t)>(kc::game::ScreenUnload)(ui, kc::Hash(name));
+}
+
+bool kc_pane_text(void* layout, const char* pane, const uint16_t* text, uint32_t length) {
+    if (!layout || !pane || (!text && length)) return false;
+    kc::Text t = {text, length, ~uint64_t(0)};
+    At<void (*)(void*, const char*, void*, bool, uint64_t)>(kc::game::PaneText)(layout, pane, &t, true, 0);
+    return true;
+}
+
+bool kc_pane_colour(void* pane, uint32_t corner, uint32_t rgba) {
+    if (!pane || corner > 3) return false;
+    for (uint32_t i = 0; i < 4; i++) kc::Virtual<void (*)(void*, uint32_t, uint8_t)>(pane, 0x48)(pane, corner * 4 + i, uint8_t(rgba >> (24 - 8 * i)));
+    return true;
+}
+
+bool kc_layout_load(const char* category) {
+    void* registry = kc::Registry();
+    if (!registry || !category) return false;
+    // the loader's object: the GOT slot holds a variable's address, and that variable holds the object
+    void** var = reinterpret_cast<void**>(*At<void**>(kc::game::LayoutLoaderGot));
+    void* obj = var ? *var : nullptr;
+    void* loader = Field<void*>(registry, kc::game::LayoutLoaderSlot);
+    if (!obj || !loader) return false;
+    const char* c = category;
+    At<void (*)(void*, void*, void*, const char**, int32_t, void*)>(kc::game::LayoutArchiveLoad)(
+        loader, Field<void*>(obj, kc::game::LayoutLoaderField), At<void*>(kc::game::LayoutArchiveTag), &c, 1, *At<void**>(kc::game::LayoutArchiveGot));
+    return true;
+}
+
+bool kc_layout_ready(void) {
+    void* registry = kc::Registry();
+    void* archives = registry ? Field<void*>(registry, kc::game::LayoutLoaderSlot) : nullptr;
+    return archives && At<bool (*)(void*)>(kc::game::LayoutArchiveDone)(archives);
+}
+
+bool kc_ctrl_guide(bool on) {
+    void* registry = kc::Registry();
+    void* screen = registry ? At<void* (*)(void*, uint32_t)>(kc::game::CtrlGuideScreen)(registry, kc::CtrlGuide) : nullptr;
+    if (!screen) return false;
+    Field<uint8_t>(screen, 0x1d1) = on;
+    return true;
+}
+
+bool kc_action_guide(int32_t type) {
+    void* registry = kc::Registry();
+    void* screen = registry ? At<void* (*)(void*, uint32_t)>(kc::game::ActionGuideScreen)(registry, kc::ActionGuide) : nullptr;
+    if (!screen) return false;
+    At<void (*)(void*, int32_t)>(kc::game::ActionGuideSetType)(screen, type);
+    return true;
+}
+
+bool kc_do_command_close(bool force) {
+    void* registry = kc::Registry();
+    void* screen = registry ? At<void* (*)(void*, uint32_t)>(kc::game::DoCommandScreen)(registry, kc::DoCommand) : nullptr;
+    if (!screen) return false;
+    Field<uint8_t>(screen, 0x1ef) = force;
+    return true;
+}

@@ -238,4 +238,21 @@ namespace kc::game {
     constexpr uintptr_t MetaLoad = 0x1033270;          // (metadata manager, sead string*) -> the loaded resource, NULL until it is ready
     constexpr uintptr_t MessageSystem = 0x1dd8204;     // () -> the message system (once-initialised getter)
     constexpr uintptr_t MetaStartSlot = 0x78;          // metadata entry vtable: start after the bind (vt+0 takes the message system)
+
+    // screens
+    constexpr uintptr_t UiManagerVar = 0x462ec80;      // GOT: holds the address of the UI manager variable (0x46cd480)
+    constexpr uintptr_t ScreenLoad = 0xec8714;         // (UI manager, u32 hash) -> screen
+    constexpr uintptr_t ScreenUnload = 0x1145f8c;      // (UI manager, u32 hash)
+    constexpr uintptr_t CtrlGuideScreen = 0x11eb06c;   // (registry, u32 hash) -> screen
+    constexpr uintptr_t ActionGuideScreen = 0x194f448; // (registry, u32 hash) -> screen
+    constexpr uintptr_t ActionGuideSetType = 0x1ad5084; // (screen, int type)
+    constexpr uintptr_t DoCommandScreen = 0x19a4aec;   // (registry, u32 hash) -> screen
+    constexpr uintptr_t PaneText = 0xb519b0;           // (layout, const char* pane, text*, bool, 0)
+    constexpr uintptr_t LayoutLoaderGot = 0x46399c0;   // GOT: holds the address of a variable (0x4728b00) that holds the loader object
+    constexpr uintptr_t LayoutLoaderField = 0x190;     // loader object field, the archive call's second argument
+    constexpr uintptr_t LayoutArchiveLoad = 0x11e03a8; // (registry+0x3f0, loader field, 0x460e2c8, const char** category, 1, *GOT)
+    constexpr uintptr_t LayoutArchiveTag = 0x460e2c8;  // the third argument: an address, not a GOT slot
+    constexpr uintptr_t LayoutArchiveGot = 0x462e0f0;  // GOT: the sixth argument
+    constexpr uintptr_t LayoutArchiveDone = 0x1033e94; // (registry+0x3f0) -> bool
+    constexpr uintptr_t LayoutLoaderSlot = 0x3f0;      // registry field the archive loader is kept in
 }

@@ -29,6 +29,31 @@ KC_API void kc_pane_show(void *pane, bool visible);
 KC_API void kc_pane_move(void *pane, float x, float y);
 KC_API void kc_pane_alpha(void *pane, uint8_t alpha);
 
+// Screens are named as the screen manager registers them (kc_screen_find). Calls run on the game thread.
+// open or close a loaded screen with the game's request mode (the open node passes 1, the close node -1); false if it is not loaded
+KC_API bool kc_screen_open(const char *name, int32_t mode);
+KC_API bool kc_screen_close(const char *name, int32_t mode);
+// load a screen that is not loaded yet; waits for the game's load step. NULL if the name is unknown.
+KC_API void *kc_screen_load(const char *name);
+// unload a loaded screen
+KC_API void kc_screen_unload(const char *name);
+
+// set a pane's text by name under a layout; text is UTF-16 and length is in units. The text is copied. false if the pane is missing.
+KC_API bool kc_pane_text(void *layout, const char *pane, const uint16_t *text, uint32_t length);
+// set one corner (0 top left, 1 top right, 2 bottom left, 3 bottom right) of a Picture or TextBox to 0xRRGGBBAA; false for another corner
+KC_API bool kc_pane_colour(void *pane, uint32_t corner, uint32_t rgba);
+
+// start loading a layout archive by category (the string must outlive the load); kc_layout_ready is true once the loader is idle
+KC_API bool kc_layout_load(const char *category);
+KC_API bool kc_layout_ready(void);
+
+// show or hide the control guide (button prompts)
+KC_API bool kc_ctrl_guide(bool on);
+// show the action guide of the game's ActionGuide type
+KC_API bool kc_action_guide(int32_t type);
+// force the do-command prompt closed (true) or let it close by itself (false)
+KC_API bool kc_do_command_close(bool force);
+
 #ifdef __cplusplus
 }
 #endif

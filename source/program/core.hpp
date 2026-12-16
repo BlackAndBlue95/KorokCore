@@ -88,4 +88,12 @@ namespace kc {
     bool BuildOk();
     void AppendLog(const char* text, size_t size);
     int OnEmit(const kc_plugin* p, bool sound, kc_emit_fn fn, void* user);
+
+    // the game's text object (0x18 bytes): UTF-16 data, its length in units, and aux (-1 when the game initialises it)
+    struct Text {
+        const uint16_t* data;
+        uint32_t length;
+        uint64_t aux;
+    };
+    static_assert(sizeof(Text) == 0x18);
 }
