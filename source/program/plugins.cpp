@@ -55,6 +55,9 @@ void Close() {
         CountHooks(&plugins[i], n);
         kc_log("korokcore: %s, %zu function, %zu inline and %zu branch hooks", plugins[i].name, n[0], n[1], n[2]);
     }
+    size_t n[3], of[3];
+    CountSites(n, of);
+    kc_log("korokcore: hooked sites %zu/%zu function, %zu/%zu inline, %zu/%zu branch", n[0], of[0], n[1], of[1], n[2], of[2]);
 }
 
 void StartSites() {

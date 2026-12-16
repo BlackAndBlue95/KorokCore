@@ -166,6 +166,13 @@ void ArmHooks() {
     live = true;
 }
 
+void CountSites(size_t (&n)[3], size_t (&of)[3]) {
+    for (size_t k = 0; k < Kinds; k++) {
+        n[k] = used[k];
+        of[k] = Slots[k];
+    }
+}
+
 void CountHooks(const kc_plugin* p, size_t (&n)[3]) {
     n[0] = n[1] = n[2] = 0;
     for (size_t i = 0; i < siteCount; i++)
