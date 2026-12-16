@@ -37,7 +37,8 @@ namespace {
     constexpr uint32_t TargetSlotCount = 0x12, TargetSlotSize = 0xe8;
     constexpr uintptr_t TargetState = 0x10a;
 
-    constexpr uintptr_t PlayerBowGate = 0x4600;
+    constexpr uint32_t EquipUserRef = 47;
+    constexpr uintptr_t BowGate = 0x4600;  // on the equipment user
     constexpr uint32_t BowDrawn = 1u << 24;
     constexpr uintptr_t ShotOwner = 0x18;
 
@@ -202,8 +203,9 @@ bool kc_attack_shot(void* actor, uint32_t type, const float offset[3], const kc_
 }
 
 bool kc_bow_release(void* player, float speed) {
-    if (!player || !(Field<uint32_t>(player, kc::PlayerBowGate) & kc::BowDrawn)) return false;
-    At<void (*)(void*, const float*)>(kc::game::BowRelease)(player, &speed);
+    void* equip = player ? kc_component(player, kc::EquipUserRef) : nullptr;
+    if (!equip || !(Field<uint32_t>(equip, kc::BowGate) & kc::BowDrawn)) return false;
+    At<void (*)(void*, const float*)>(kc::game::BowRelease)(equip, &speed);
     return true;
 }
 

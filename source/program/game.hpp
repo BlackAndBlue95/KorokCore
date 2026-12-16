@@ -120,7 +120,7 @@ namespace kc::game {
     constexpr uintptr_t ShotSend = 0x133e5c4;           // (shooter comp, shot request) -> bool
     constexpr uintptr_t AttackSensor = 0x6b6834;        // (sensor comp, attack request)
     constexpr uintptr_t ShotLaunch = 0x16490d0;         // (shooter comp, launch record, shot request, pos, flag, dir)
-    constexpr uintptr_t BowRelease = 0x6abcfc;          // (player, const float* speed)
+    constexpr uintptr_t BowRelease = 0x6abcfc;          // (equipment user, const float* speed)
     constexpr uintptr_t HitAttack = 0x838418;           // (victim, attack info)
     constexpr uintptr_t HitStop = 0x1621854;            // (stop mgr, reason) -> bool
     constexpr uintptr_t HitStopMgr = 0x4725ba8;         // holds the stop manager pointer
