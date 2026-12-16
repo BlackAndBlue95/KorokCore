@@ -27,6 +27,14 @@ namespace kc {
     // the function at a vtable offset of object
     template <typename F> F Virtual(void* object, uintptr_t slot) { return reinterpret_cast<F>((*static_cast<void***>(object))[slot / 8]); }
 
+    // an empty ActorLink: filled from an actor by game::ActorLinkSet, ended by game::ActorLinkRelease
+    constexpr size_t ActorLinkSize = 0x20;
+    inline void InitActorLink(void* link) {
+        *static_cast<void**>(link) = At<char*>(game::ActorLinkVt) + 0x10;
+        Field<int32_t>(link, 0x10) = -1;
+        Field<uint8_t>(link, 0x14) = 1;
+    }
+
     constexpr size_t MaxPlugins = 16;
     constexpr int CoreOrder = INT_MIN;
     extern const kc_plugin core;

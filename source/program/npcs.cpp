@@ -27,12 +27,6 @@ namespace {
     constexpr uintptr_t StateValueOffset = 0x28;
     constexpr int32_t TalkedStateFirst = 7;
     constexpr uint32_t TalkedStateCount = 2;
-    constexpr size_t LinkSize = 0x20;
-    constexpr uintptr_t LinkVtOffset = 0x10;
-    constexpr uintptr_t LinkIdOffset = 0x10;
-    constexpr uintptr_t LinkActiveOffset = 0x14;
-    constexpr int32_t NoLinkId = -1;
-    constexpr uint8_t LinkActive = 1;
     constexpr uintptr_t AffiliationTypeOffset = 0x28;
     // the rider's order: bits at +0xf8 (0x8000 is the move), the target at +0x10c and the gear at +0x118
     constexpr uintptr_t OrderBits = 0xf8, OrderTarget = 0x10c, OrderGear = 0x118;
@@ -57,13 +51,6 @@ namespace {
 
     bool GameRefChild(void* gmd, GameRef* out, const GameRef* parent, uint32_t hash) {
         return At<bool (*)(void*, GameRef*, const GameRef*, uint32_t)>(game::StructChild)(gmd, out, parent, hash);
-    }
-
-    // an ActorLink the game can use, filled from an actor by the caller
-    void InitLink(void* link) {
-        *reinterpret_cast<void**>(link) = At<char*>(game::ActorLinkVt) + kc::LinkVtOffset;
-        Field<int32_t>(link, kc::LinkIdOffset) = kc::NoLinkId;
-        Field<uint8_t>(link, kc::LinkActiveOffset) = kc::LinkActive;
     }
 }
 }
@@ -166,8 +153,8 @@ bool kc_sage_summon(const char* name) {
 bool kc_mount(void* rider, void* horse, uint32_t kind, uint32_t seat) {
     void* comp = rider && horse ? At<void* (*)(void*)>(game::RiderComp)(rider) : nullptr;
     if (!comp) return false;
-    alignas(8) uint8_t link[kc::LinkSize] = {};
-    kc::InitLink(link);
+    alignas(8) uint8_t link[kc::ActorLinkSize] = {};
+    kc::InitActorLink(link);
     bool mounted = false;
     if (At<bool (*)(void*, void*, uint32_t)>(game::ActorLinkSet)(link, horse, 0))
         mounted = At<bool (*)(void*, void*, uint32_t, uint32_t)>(game::Mount)(comp, link, kind, seat);
@@ -252,8 +239,8 @@ namespace {
 bool kc_horse_register(void* horse, bool on) {
     void* comp = horse ? HorseComp() : nullptr;
     if (!comp) return false;
-    alignas(8) uint8_t link[kc::LinkSize] = {};
-    kc::InitLink(link);
+    alignas(8) uint8_t link[kc::ActorLinkSize] = {};
+    kc::InitActorLink(link);
     bool done = false;
     if (At<bool (*)(void*, void*, uint32_t)>(game::ActorLinkSet)(link, horse, 0)) {
         if (on) {
