@@ -9,6 +9,8 @@ namespace {
     constexpr uintptr_t Pressed = 0x8, Released = 0xc, Held = 0x114, Sticks = 0x120;
 
     constinit std::atomic<uint32_t> buttons[MaxPlugins], sticks[MaxPlugins];
+    // KC's own claims (the settings pages), apart from every plugin's
+    constinit std::atomic<uint32_t> coreButtons;
 
     // remap[plugin][bit]: the buttons a press of that bit also counts as, 0 for none
     constexpr size_t MaxButtonBits = 32;
@@ -75,7 +77,7 @@ namespace {
         kc_pad real;
         Read(c, &real);
         Publish(real);
-        uint32_t mask = 0, stick = 0;
+        uint32_t mask = coreButtons.load(std::memory_order_relaxed), stick = 0;
         for (size_t i = 0; i < MaxPlugins; i++) {
             mask |= buttons[i].load(std::memory_order_relaxed);
             stick |= sticks[i].load(std::memory_order_relaxed);
@@ -98,6 +100,8 @@ namespace {
         return KC_OK;
     }
 }
+
+void ClaimCoreButtons(uint32_t mask) { coreButtons.store(mask, std::memory_order_relaxed); }
 
 void StartInput() {
     AddFunc(&core, game::ControllerCalc, CoreOrder, reinterpret_cast<void*>(Calc), reinterpret_cast<void**>(&CalcNext));
