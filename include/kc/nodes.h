@@ -112,7 +112,8 @@ KC_API void *kc_node_blackboard(void *node);
 // the owner's shared board, which the instance's nodes read and write as the shared type; NULL if none
 KC_API void *kc_node_shared_blackboard(void *node);
 // the game's BlackboardType values: 0 the node's instance board, 1 the owner's shared board, 2 the creator board
-// (owner's vtable +0x40, then +0x30), 3 the AS graph values (the actor's AS object, +0x40). Logic flags use 0 and 1 only.
+// (owner's vtable +0x40, then +0x30), 3 the AS graph values (the actor's AS object, +0x40). Logic flags use 0 and 1
+// only.
 enum kc_bb_type { KC_BB_INSTANCE = 0, KC_BB_SHARED = 1, KC_BB_CREATOR = 2, KC_BB_AS = 3 };
 // the board of a node for a BlackboardType; NULL when the chain is missing. Types 1 and 2 are struct boards for
 // kc_bb_*; types 0 and 3 are vtable boards for kc_node_bb_*. Game thread or a kc_task, as the node's own reads.
@@ -130,7 +131,8 @@ KC_API bool kc_node_bb_set_float_typed(void *node, int type, const char *name, f
 KC_API bool kc_node_bb_set_string_typed(void *node, int type, const char *name, const char *value);
 KC_API bool kc_node_bb_set_vec3_typed(void *node, int type, const char *name, const float value[3]);
 // typed values by name on a board from kc_blackboard or kc_node_shared_blackboard. A get fails for a missing or
-// disabled name. A set stores the value and marks it changed as the game does. Strings are stored as given (not copied).
+// disabled name. A set stores the value and marks it changed as the game does. Strings are stored as given (not
+// copied).
 KC_API bool kc_bb_get_bool(void *board, const char *name, bool *out);
 KC_API bool kc_bb_get_int(void *board, const char *name, int32_t *out);
 KC_API bool kc_bb_get_float(void *board, const char *name, float *out);

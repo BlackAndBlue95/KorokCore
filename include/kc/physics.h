@@ -60,7 +60,8 @@ KC_API bool kc_body_gravity_set(void *actor, float scale);
 KC_API bool kc_body_motion_set(void *actor, int32_t mode);
 // the body's layer (0..25), -1 when it has none
 KC_API int32_t kc_body_layer(void *actor);
-// move the body to a layer; the game ignores a request for KC_LAYER_WATER, and a request for the current layer does nothing
+// move the body to a layer; the game ignores a request for KC_LAYER_WATER, and a request for the current layer does
+// nothing
 KC_API bool kc_body_layer_set(void *actor, int32_t layer);
 // the collision mask of a layer index, from the game's table; false past the table
 KC_API bool kc_layer_mask(int32_t index, uint32_t *out);
@@ -76,8 +77,9 @@ KC_API bool kc_raycast(const float from[3], const float to[3], int32_t layer, co
 // Sphere cast of radius from `from` to `to` against layer and sub layer (0..25). hit gets the first hit point.
 // False without a hit.
 KC_API bool kc_shape_cast(const float from[3], const float to[3], float radius, int32_t layer, int32_t sub_layer, float hit[3]);
-// Shape cast with a game shape object (the game's own shape pointer, not a sphere). Same results as kc_shape_cast.
-// The query's record flag (+0x5c) stays clear: only the game's own sweep node sets it, and it does not run through this cast.
+// Shape cast with a game shape object (the game's own shape pointer, not a sphere). Same results as kc_shape_cast. The
+// query's record flag (+0x5c) stays clear: only the game's own sweep node sets it, and it does not run through this
+// cast.
 KC_API bool kc_shape_cast_custom(const float from[3], const float to[3], const void *shape, float radius, int32_t layer, int32_t sub_layer, float hit[3]);
 
 typedef struct {
@@ -93,7 +95,8 @@ KC_API bool kc_water_depth(void *actor, float *out);
 
 // start (on) or end a ragdoll; param is the RagdollReactionParam name for on. False without a ragdoll component.
 KC_API bool kc_ragdoll(void *actor, bool on, const char *param);
-// the controller's water object: enable turns floating on, keep_calculating keeps it running. False without a water object.
+// the controller's water object: enable turns floating on, keep_calculating keeps it running. False without a water
+// object.
 KC_API bool kc_buoyancy(void *actor, bool enable, bool keep_calculating);
 // drive a body to the next 3x4 transform over one step; the game derives its linear and angular velocities
 KC_API bool kc_rail_move(void *body, const float next[12]);

@@ -28,11 +28,14 @@ KC_API int kc_serve_bytes(kc_plugin *p, const char *name, const void *data, uint
 
 // the AI root of every actor of this name (Work/AI/Root/<actor>.root.ain is built as AI/<actor>.root.ainb)
 KC_API int kc_ai_root_set(kc_plugin *p, const char *actor, const char *file);
-// every actor whose Schedule key is schedule (Component/AIScheduleParam/<schedule>.game__component__AIScheduleParam.bgyml)
+// every actor whose Schedule key is schedule
+// (Component/AIScheduleParam/<schedule>.game__component__AIScheduleParam.bgyml)
 KC_API int kc_ai_schedule_set(kc_plugin *p, const char *schedule, const char *file);
-// the ActorParam of every actor of this name (Actor/<actor>.engine__actor__ActorParam.bgyml), ReplaceModel keys included
+// the ActorParam of every actor of this name (Actor/<actor>.engine__actor__ActorParam.bgyml), ReplaceModel keys
+// included
 KC_API int kc_actor_param_set(kc_plugin *p, const char *actor, const char *file);
-// the ReplaceModelParam of a ReplaceModelRef name (Component/ReplaceModelParam/<ref>.game__component__ReplaceModelParam.bgyml,
+// the ReplaceModelParam of a ReplaceModelRef name
+// (Component/ReplaceModelParam/<ref>.game__component__ReplaceModelParam.bgyml,
 // in the Pack/Actor packs). The ref is the value of the actor's ReplaceModelRef key; the file names the model.
 KC_API int kc_actor_model_replace(kc_plugin *p, const char *ref, const char *file);
 
@@ -44,7 +47,8 @@ typedef enum {
 KC_API int kc_player_param_set(kc_plugin *p, kc_player_param which, const char *file);
 // the environment palette of this name (WorldMgr/ResEnvPalette/<name>.game__wm__ResEnvPalette.bgyml)
 KC_API int kc_palette_file(kc_plugin *p, const char *name, const char *file);
-// the renderer parameters (System/GameGraphics/ModelSceneExtensionParam/Default.game__gfx__ModelSceneExtensionParam.bgyml,
+// the renderer parameters
+// (System/GameGraphics/ModelSceneExtensionParam/Default.game__gfx__ModelSceneExtensionParam.bgyml,
 // Bootup pack, read at renderer init). The HdrComposeParam saturation values are in this same file.
 KC_API int kc_draw_param_set(kc_plugin *p, const char *file);
 
@@ -54,7 +58,8 @@ KC_API const char *kc_layer_name(uint32_t index);
 
 // Picture requests, as redirect targets (kc_redirect_resource): album photos are UI/Album/Default_NN_Photo.jpg.zs,
 // and the picture textures are UI/Tex/<group>/<name>.bntx.zs (groups ChallengeLog, CharaDirectory, Icon).
-// Event settings are stored only as Event/EventSetting/EventSettingComponentList/<event>.engine__event__EventSettingComponentList.bgyml.
+// Event settings are stored only as
+// Event/EventSetting/EventSettingComponentList/<event>.engine__event__EventSettingComponentList.bgyml.
 
 #ifdef __cplusplus
 }

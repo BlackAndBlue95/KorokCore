@@ -130,10 +130,10 @@ enum {
     KC_PAUSE_AS = 0x40000,
 };
 
-// pushes (on) or erases (off) a pause mask named by its hash; flags (KC_PAUSE_*) go into the pause record (+0x1c)
-// as given. Erase is false when the mask is absent. Named masks: "Capture" 0xfb099909, "ResetGimmick" 0xa3895d9f, "RelocateObstacleMgr" 0xe5f7d5a9. Other masks are ids only,
-// e.g. 0x63b5147 (the calc's own mask), 0xb46dfd9d, 0x248e9a85. A push and a successful erase set actor+0x440 bit 0x1000,
-// and nothing in the image clears it.
+// pushes (on) or erases (off) a pause mask named by its hash; flags (KC_PAUSE_*) go into the pause record (+0x1c) as
+// given. Erase is false when the mask is absent. Named masks: "Capture" 0xfb099909, "ResetGimmick" 0xa3895d9f,
+// "RelocateObstacleMgr" 0xe5f7d5a9. Other masks are ids only, e.g. 0x63b5147 (the calc's own mask), 0xb46dfd9d,
+// 0x248e9a85. A push and a successful erase set actor+0x440 bit 0x1000, and nothing in the image clears it.
 KC_API bool kc_actor_pause_mask(void *actor, const char *mask, uint32_t flags, bool on);
 
 // each message the Transceiver delivers, before the receiver's handler; receiver is the game's receiver object

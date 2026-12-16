@@ -8,10 +8,11 @@ extern "C" {
 
 typedef void (*kc_durability_fn)(void *life_owner, int32_t value, void *user);
 
-// the weapon type of equipment slot 0 to 2 (0 when empty); slot 3 gives the game's kind 4 when its item has that component; 0 for other values
+// the weapon type of equipment slot 0 to 2 (0 when empty); slot 3 gives the game's kind 4 when its item has that
+// component; 0 for other values
 KC_API uint32_t kc_weapon_type(void *actor, uint32_t slot);
-// create equipment in a slot, as the game's equipment create node does; name is a base name, attach may be NULL or empty;
-// the slot is the game's slot value (1 to 7); false if the name is empty or the slot is not one of the game's
+// create equipment in a slot, as the game's equipment create node does; name is a base name, attach may be NULL or
+// empty; the slot is the game's slot value (1 to 7); false if the name is empty or the slot is not one of the game's
 KC_API bool kc_equip_create(void *actor, uint32_t slot, const char *name, uint32_t state, const char *attach, uint32_t effect_type, uint32_t effect_value);
 // the inputs of the game's equipment drop node
 typedef struct {
@@ -25,7 +26,8 @@ typedef struct {
 KC_API bool kc_drop_equipment(void *actor, uint32_t slot, const kc_drop_params *params);
 // the durability of the actor's weapon life; false if it has none
 KC_API bool kc_durability(void *actor, int32_t *out);
-// set a pouch element's durability (its Life), by category and pouch index; game thread; false if the element is not there
+// set a pouch element's durability (its Life), by category and pouch index; game thread; false if the element is not
+// there
 KC_API bool kc_durability_set(uint32_t category, int32_t index, int32_t value);
 // each durability write; value is the new durability
 KC_API int kc_on_durability(kc_plugin *p, kc_durability_fn fn, void *user);

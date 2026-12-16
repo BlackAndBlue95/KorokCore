@@ -32,7 +32,8 @@ typedef struct {
 
 // hit an actor's sensor as the game's sensor-hit node does; false if it has no sensor or req->type is 0
 KC_API bool kc_attack(void *actor, const kc_attack_req *req);
-// fire a shot from the actor's shooter, as the game's shooter node does; offset is the 3-float offset of the shot; false if no shooter
+// fire a shot from the actor's shooter, as the game's shooter node does; offset is the 3-float offset of the shot;
+// false if no shooter
 KC_API bool kc_attack_shot(void *actor, uint32_t type, const float offset[3], const kc_shot_key *key);
 // each shot the game launches
 KC_API int kc_on_shot(kc_plugin *p, kc_shot_fn fn, void *user);
@@ -54,7 +55,8 @@ KC_API int kc_on_frozen(kc_plugin *p, kc_frozen_fn fn, void *user);
 // end the freeze on the actor's condition entries
 KC_API bool kc_defrost(void *actor);
 
-// the life of the actor linked by entry index in the actor's weak point list, with the game's second life value (rest); zeros if the entry has no actor, false for an index past the list
+// the life of the actor linked by entry index in the actor's weak point list, with the game's second life value (rest);
+// zeros if the entry has no actor, false for an index past the list
 KC_API bool kc_weak_point_life(void *actor, uint32_t index, int32_t *life, int32_t *rest);
 // set or clear weak point index (0 to 7) of the actor's life
 KC_API bool kc_weak_point(void *actor, uint32_t index, bool on);
@@ -73,7 +75,8 @@ KC_API bool kc_target_reset(void *actor, uint32_t slot);
 // reset every target slot
 KC_API bool kc_target_clear(void *actor);
 
-// true while the actor's AI schedule is in battle; follows the game's redirects, so it can change a few frames late. Game thread only.
+// true while the actor's AI schedule is in battle; follows the game's redirects, so it can change a few frames late.
+// Game thread only.
 KC_API bool kc_in_battle(void *actor);
 
 #ifdef __cplusplus
