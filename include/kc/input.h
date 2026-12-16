@@ -44,6 +44,11 @@ enum {
 KC_API int kc_claim_buttons(kc_plugin *p, uint32_t mask);
 KC_API int kc_claim_sticks(kc_plugin *p, uint32_t sticks);
 
+// Presses the buttons in player 1's controller for frames game frames: the first frame sets the pressed edge.
+// Injected bits are added after the claims and remaps. Returns false when no slot is free or the arguments are 0.
+// Game thread.
+KC_API bool kc_input_press(uint32_t buttons, uint32_t frames);
+
 // vibrate by a game RumbleCall name for seconds at gain (1.0 is full); false if the game has no rumble module
 KC_API bool kc_rumble(const char *name, float seconds, float gain);
 

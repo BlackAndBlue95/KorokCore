@@ -18,6 +18,12 @@ namespace {
         uint64_t a, b;
     };
 
+    // injected presses: buttons in the high word, the first-frame flag and the frames left in the low word; 0 is free
+    constexpr size_t MaxPresses = 8;
+    constexpr uint64_t PressFrames = 0xffff;
+    constexpr uint64_t PressFresh = 0x10000;
+    constinit std::atomic<uint64_t> presses[MaxPresses];
+
     // the real input of the latest read, published as a seqlock: odd while it is being written
     constexpr size_t PadWords = sizeof(kc_pad) / 4;
     constinit std::atomic<uint32_t> padSeq;
@@ -49,6 +55,18 @@ namespace {
         padSeq.fetch_add(1, std::memory_order_release);
     }
 
+    // the first frame sets the pressed edge; later frames only hold the bits, so the game sees one press and one release
+    void Inject(void* c, std::atomic<uint64_t>& slot) {
+        const uint64_t v = slot.load(std::memory_order_acquire);
+        if (!(v & PressFrames)) return;
+        const uint32_t bits = static_cast<uint32_t>(v >> 32);
+        if (v & PressFresh) Field<uint32_t>(c, Pressed) |= bits;
+        Field<uint32_t>(c, Held) |= bits;
+        Field<uint32_t>(c, Released) &= ~bits;
+        const uint64_t left = (v & PressFrames) - 1;
+        slot.store(left ? (uint64_t(bits) << 32) | left : 0, std::memory_order_release);
+    }
+
     // after the game's read, so the next read's previous-held word is the masked one and pressed/released stay consistent
     uint64_t (*CalcNext)(void*);
     uint64_t Calc(void* c) {
@@ -70,6 +88,7 @@ namespace {
         for (size_t i = 0; i < MaxPlugins; i++)
             for (size_t b = 0; b < MaxButtonBits; b++)
                 if (const uint32_t to = remap[i][b].load(std::memory_order_relaxed)) MoveBits(c, 1u << b, to);
+        for (auto& slot : presses) Inject(c, slot);
         return r;
     }
 
@@ -115,6 +134,16 @@ bool kc_read_pad(kc_pad* out) {
 
 int kc_claim_buttons(kc_plugin* p, uint32_t mask) { return kc::Claim(p, kc::buttons, mask); }
 int kc_claim_sticks(kc_plugin* p, uint32_t sticks) { return kc::Claim(p, kc::sticks, sticks & (KC_STICK_LEFT | KC_STICK_RIGHT)); }
+
+bool kc_input_press(uint32_t buttons, uint32_t frames) {
+    if (!buttons || !frames || frames > kc::PressFrames) return false;
+    const uint64_t v = (uint64_t(buttons) << 32) | kc::PressFresh | frames;
+    for (auto& slot : kc::presses) {
+        uint64_t expected = 0;
+        if (slot.compare_exchange_strong(expected, v, std::memory_order_acq_rel)) return true;
+    }
+    return false;
+}
 
 int kc_remap(kc_plugin* p, uint32_t from, uint32_t to) {
     if (!p || !from || (from & (from - 1)) || (to & (to - 1))) return KC_EARGS;
