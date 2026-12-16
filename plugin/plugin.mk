@@ -19,9 +19,10 @@ FLAGS := -g -O2 -Wall -Werror -ffunction-sections -fdata-sections $(ARCH) -I$(KC
 	-DKC_PLUGIN_NAME='"$(NAME)"' -DKC_PLUGIN_HEAP=$(HEAP) $(DEFINES)
 CFLAGS := $(FLAGS) -std=gnu17
 CXXFLAGS := $(FLAGS) -std=gnu++23 -fno-rtti -fno-exceptions -fno-asynchronous-unwind-tables -fno-unwind-tables
+# data starts on a 16 KB page: hosts with 16 KB pages protect code a page at a time
 # -shared goes to the linker alone: given to gcc, it leaves out the C library, which a plugin links
 LDFLAGS := $(ARCH) -nostartfiles -Wl,-shared -Wl,-T,$(KC)/misc/link.ld -Wl,--version-script=$(KC)/plugin/plugin.ver \
-	-Wl,-init=__plugin_init -Wl,--gc-sections -Wl,-z,text -Wl,--build-id=sha1 -Wl,--exclude-libs=ALL -Wl,-Map,$(BUILD)/$(NAME).map
+	-Wl,-z,common-page-size=0x4000 -Wl,-init=__plugin_init -Wl,--gc-sections -Wl,-z,text -Wl,--build-id=sha1 -Wl,--exclude-libs=ALL -Wl,-Map,$(BUILD)/$(NAME).map
 
 SRC := $(foreach d,$(SOURCES),$(wildcard $(d)/*.c $(d)/*.cpp $(d)/*.s)) $(KC)/plugin/crt0.s $(KC)/plugin/runtime.cpp
 OBJ := $(addprefix $(BUILD)/,$(addsuffix .o,$(notdir $(SRC))))

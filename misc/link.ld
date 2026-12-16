@@ -76,8 +76,8 @@ SECTIONS
   /* Misc .rodata stuffs (build-id, etc.) */
   .note.gnu.build-id : { *(.note.gnu.build-id) } :rodata
 
-  /* Read-write sections */
-  . = ALIGN(0x1000);
+  /* Read-write sections, on a page of their own (plugins link with a 16 KB common page size) */
+  . = ALIGN(CONSTANT(COMMONPAGESIZE));
 
   /* App data */
   .data : {
