@@ -10,6 +10,8 @@ namespace game = kc::game;
 namespace kc {
 namespace {
     constexpr uint32_t BsaRef = 20;
+    // a spawn handle's actor link
+    constexpr uintptr_t HandleLink = 0x8;
     constexpr uint32_t AISchedule = 8;
     constexpr uint32_t SageUnsummonMessage = 0x22771b19;
     constexpr uintptr_t SageTypeOffset = 0xc4;
@@ -171,6 +173,13 @@ bool kc_mount(void* rider, void* horse, uint32_t kind, uint32_t seat) {
         mounted = At<bool (*)(void*, void*, uint32_t, uint32_t)>(game::Mount)(comp, link, kind, seat);
     At<void (*)(void*)>(game::ActorLinkRelease)(link);
     return mounted;
+}
+
+bool kc_mount_spawned(void* rider, kc_handle* mount, uint32_t kind, uint32_t seat) {
+    void* comp = rider && mount ? At<void* (*)(void*)>(game::RiderComp)(rider) : nullptr;
+    void* link = mount ? mount->data + kc::HandleLink : nullptr;
+    if (!comp || !(At<uint32_t (*)(void*)>(game::LinkValid)(link) & 1)) return false;
+    return At<bool (*)(void*, void*, uint32_t, uint32_t)>(game::Mount)(comp, link, kind, seat);
 }
 
 bool kc_dismount(void* rider, uint32_t mode, bool flag) {

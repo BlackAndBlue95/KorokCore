@@ -30,6 +30,9 @@ KC_API bool kc_sage_summon(const char *name);
 // mount the rider on the horse actor, as the game's ride node does: kind and seat are the node's values (kind 0 does
 // nothing); false if the horse actor is gone or the mount was refused; game thread
 KC_API bool kc_mount(void *rider, void *horse, uint32_t kind, uint32_t seat);
+// kc_mount through the actor link of a spawn handle (kc_spawn_take fills it), with no link of its own; false when the
+// link is empty or the mount was refused; game thread
+KC_API bool kc_mount_spawned(void *rider, kc_handle *mount, uint32_t kind, uint32_t seat);
 // dismount the rider; mode goes to the game as its low 32 bits, used when the rider state is 1; flag as the game's bool
 // (1 in its own calls); false if the rider has no rider component; game thread
 KC_API bool kc_dismount(void *rider, uint32_t mode, bool flag);
