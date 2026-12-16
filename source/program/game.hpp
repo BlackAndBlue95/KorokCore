@@ -382,4 +382,24 @@ namespace kc::game {
     constexpr uintptr_t MessageSend = 0xba7464;        // (transceiver, key {to, type, reply}, payload) -> serial, -1 for to -1
     constexpr uintptr_t TransceiverHeap = 0x13247f8;   // () -> the Transceiver module's frame heap (module+0x68); the argument is ignored
     constexpr uintptr_t BlockAlloc = 0x9972b0;         // (size, heap, unused) -> block from heap->vt+0x30 with align 8
+
+    // nodes
+    constexpr uintptr_t NodeChild = 0x759d70;            // (node, const char** name, required) -> child index, 0xff if none
+    constexpr uintptr_t NodeSwitch = 0x93d098;           // (node, child index): leaves the current child, enters this one
+    constexpr uintptr_t NodeDefinition = 0x98;           // vt offset: (node) -> definition, child count byte at +0x94
+    constexpr uintptr_t NodeResult = 0x27e37f4;          // (node) -> state >> 30, the default result (+0x78)
+    constexpr uintptr_t NodeSetup = 0x75b608;           // the default setup (+0xe8)
+    constexpr uintptr_t ExecuteVtable = 0x4427800;       // ExecuteGenericDummyAction
+    constexpr uintptr_t SelectorVtable = 0x45b46b8;      // SelectorU32
+    constexpr uintptr_t HoldVtable = 0x4381a08;          // NodeBaseHold
+    constexpr uintptr_t TriggerVtable = 0x4381c70;       // NodeBaseTrigger
+    constexpr uintptr_t OperateVtable = 0x4381b40;       // NodeBaseOperate
+    constexpr uintptr_t PulseAndVtable = 0x4382290;      // OperateANDPulse
+    constexpr uintptr_t PulseOrVtable = 0x4382fb8;       // OperateORPulse
+    constexpr uintptr_t BindPointerIn = 0x801b18;        // (node, &name, slot, 1, 0, 0)
+    constexpr uintptr_t BindPointerOut = 0x78aca8;       // (node, &name, slot, 1, 0)
+    constexpr uintptr_t BindImmediate[] = {0x76e110, 0x76dd60, 0x805190, 0x7bbff8, 0xf69420};   // (node, &name, slot, 1, 0): bool, int, float, string, vec3 (def +0x20/+0x24)
+    constexpr uintptr_t ActorLinkVtable = 0x42d6478;     // the 0x48-byte ActorLink of an output
+    constexpr uintptr_t LinkClear = 0x9de880;            // (link)
+    constexpr uintptr_t PointerPublish = 0x129aa24;      // (&slot, value): writes the output's target
 }
