@@ -332,4 +332,29 @@ namespace kc::game {
     constexpr uintptr_t AttentionReserve = 0x158513c;    // (receiver, do-action type, sender link)
     constexpr uintptr_t PromptAccept = 0x161f350;        // (player actor, flag: 1 sends, 0 does not)
     constexpr uintptr_t EqsFleeBuild = 0x1fedc0c;        // (flee query node: holders +0x20 base, +0x30 target, +0x38 radius, +0x40 valid, +0x48 result; node+8 = AI context)
+
+    // actors
+    constexpr uintptr_t ActorRegistry = 0x462ded8;     // GOT: **GOT is the registry, its tree root at +0x38
+    constexpr uintptr_t RegistryLock = 0x2b17270, RegistryUnlock = 0x2b17280;   // (registry)
+    constexpr uintptr_t EntryValid = 0x14c40fc, EntryActor = 0x140d310;         // (registry entry) -> bool, actor
+    constexpr uintptr_t NamedActors = 0x462e3e8;      // GOT: **GOT is the named-actor registry
+    constexpr uintptr_t FindNamedActor = 0xf0abf8;     // (registry, const char** name, const char** instance) -> link or 0
+    constexpr uintptr_t LinkToActorRef = 0x86a170;     // (link) -> ActorRef, returned through x8
+    constexpr uintptr_t LinkToActor = 0x753530;        // (link) -> ActorRef, returned through x8
+    constexpr uintptr_t ActorRefRelease = 0xf85448;    // (ActorRef)
+    constexpr uintptr_t NameOf = 0xfc12b0;             // (&actor) -> actor+0x18
+    constexpr uintptr_t InstanceNameOf = 0xbaea48;     // (actor) -> instance name
+    constexpr uintptr_t SetTransform = 0x6ba86c;       // (actor, float m[12], 0 = warp)
+    constexpr uintptr_t SetScale = 0xe4d1f4;           // (actor, float s[3])
+    constexpr uintptr_t AttachmentOf = 0x67b6b0;       // (actor) -> the attachment component
+    constexpr uintptr_t DetachAttachment = 0x1582eec;  // (attachment), state +0x420 == 4 only
+    constexpr uintptr_t HolderOf = 0x13e4e78;          // (actor) -> the actor holder
+    constexpr uintptr_t HolderConnect = 0x1573280;     // (holder, const char** key, link) -> bool
+    constexpr uintptr_t LodOf = 0x842aa4;              // (actor) -> the LOD component
+    constexpr uintptr_t LodHoldSet = 0x6858a4;         // (LOD, k) sets bit k+3 of +0x90 atomically
+    constexpr uintptr_t InfoTable = 0x462e3c8;         // GOT: the ActorInfo table singleton
+    constexpr uintptr_t InfoFind = 0x14dc7bc;          // (table, u32 hash) -> record, name at +0x54
+    constexpr uintptr_t PauseMaskName = 0x89011c;      // (const char*) -> mask id
+    constexpr uintptr_t PauseMaskPush = 0x8aa77c;      // (actor, mask id, flags)
+    constexpr uintptr_t PauseMaskErase = 0x7fc9e0;     // (actor, mask id) -> bool
 }

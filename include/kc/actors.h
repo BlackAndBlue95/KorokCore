@@ -70,6 +70,66 @@ KC_API void *kc_spawned(kc_handle *handle);
 // let go of the actor (the game deletes it)
 KC_API void kc_release(kc_handle *handle);
 
+// calls fn for every live actor, under the registry lock: fn must not call the registry functions in this section
+// or kc_actor_find
+KC_API void kc_actor_each(kc_actor_fn fn, void *user);
+// the first actor with this pack name and instance name ("" or NULL: any instance); valid until the frame ends
+KC_API void *kc_actor_find(const char *name, const char *instance);
+// the actor behind a game link, NULL if the link is empty
+KC_API void *kc_actor_from_link(void *link);
+// pack name (actor+0x18), "" for NULL
+KC_API const char *kc_actor_name(void *actor);
+// instance name, NULL for NULL
+KC_API const char *kc_actor_instance_name(void *actor);
+// fn gets every live actor with the tag, under the registry lock; returns how many
+KC_API uint32_t kc_actor_find_tag(const char *tag, kc_actor_fn fn, void *user);
+// fn gets every live actor whose position (actor+0x2b4) is within radius of pos, under the registry lock; returns
+// how many
+KC_API uint32_t kc_actor_near(const float pos[3], float radius, kc_actor_fn fn, void *user);
+// the ActorInfo name for a u32 name hash, NULL when the table has none
+KC_API const char *kc_actor_info_by_hash(uint32_t hash);
+
+// warps the actor to the 3x4 row-major matrix m (translation in m[3], m[7], m[11]); game thread
+KC_API bool kc_actor_transform_set(void *actor, const float m[12]);
+// the actor's scale, from actor+0x2e4
+KC_API bool kc_actor_scale(void *actor, float out[3]);
+// sets the actor's scale and tells its components
+KC_API bool kc_actor_scale_set(void *actor, const float scale[3]);
+// the actor's model is shown (true) or hidden (false), the game's IsVisible bit at actor+0x444
+KC_API bool kc_actor_show(void *actor, bool on);
+// detaches the actor from what it is attached to; false unless the attachment is on (state 4)
+KC_API bool kc_actor_detach(void *actor);
+// puts the valid ActorLink (an input: the actor to add) into the holder under key; true when the game accepts it
+KC_API bool kc_holder_connect(void *actor, const char *key, void *link);
+
+// the LOD model-only forbid flag (bit 0x10000 of the LOD component at +0x5c)
+KC_API bool kc_lod_forbid_model_only(void *actor, bool on);
+// the LOD hold bit k (0..28): on sets bit k+3 of the LOD component's +0x90 word (the game's counter), off clears it
+// atomically
+KC_API bool kc_lod_hold(void *actor, uint32_t k, bool on);
+
+// The pause flags, as the game's pause-mask node (OneShotGenericActorPushPauseMask) builds them from its inputs.
+// The game's own push sites also pass 0x1, 0x2, 0x100 and 0x10000, which the node never sets.
+enum {
+    KC_PAUSE_PRE_CALC = 0x4,
+    KC_PAUSE_POST_CALC = 0x8,
+    KC_PAUSE_POST_SENSOR = 0x10,
+    KC_PAUSE_FRAME_END_CALC = 0x20,
+    KC_PAUSE_AI = 0x80,
+    KC_PAUSE_PHYSICS = 0x200,
+    KC_PAUSE_XLINK = 0x400,
+    KC_PAUSE_CLOTH = 0x800,
+    KC_PAUSE_CLOTH_CALC = 0x1000,
+    KC_PAUSE_HELPER_BONE = 0x8000,
+    KC_PAUSE_AS = 0x40000,
+};
+
+// pushes (on) or erases (off) a pause mask named by its hash; flags (KC_PAUSE_*) go into the pause record (+0x1c)
+// as given. Erase is false when the mask is absent. Named masks: "Capture" 0xfb099909, "ResetGimmick" 0xa3895d9f, "RelocateObstacleMgr" 0xe5f7d5a9. Other masks are ids only,
+// e.g. 0x63b5147 (the calc's own mask), 0xb46dfd9d, 0x248e9a85. A push and a successful erase set actor+0x440 bit 0x1000,
+// and nothing in the image clears it.
+KC_API bool kc_actor_pause_mask(void *actor, const char *mask, uint32_t flags, bool on);
+
 #ifdef __cplusplus
 }
 #endif
