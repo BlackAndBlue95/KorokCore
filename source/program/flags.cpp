@@ -86,6 +86,7 @@ bool kc_flag_get_int(uint32_t hash, int index, int32_t* out) { return Get(game::
 bool kc_flag_get_uint(uint32_t hash, int index, uint32_t* out) { return Get(game::GetUInt, hash, index, out); }
 bool kc_flag_get_float(uint32_t hash, int index, float* out) { return Get(game::GetFloat, hash, index, out); }
 bool kc_flag_get_enum(uint32_t hash, int index, uint32_t* out) { return Get(game::GetEnum, hash, index, out); }
+bool kc_flag_get_vec2(uint32_t hash, int index, float out[2]) { return Get(game::GetVec2, hash, index, out); }
 bool kc_flag_get_vec3(uint32_t hash, int index, float out[3]) { return Get(game::GetVec3, hash, index, out); }
 
 bool kc_flag_get_string(uint32_t hash, int index, const char** out) {
@@ -97,6 +98,7 @@ bool kc_flag_set_int(uint32_t hash, int index, int32_t value) { return Call(game
 bool kc_flag_set_uint(uint32_t hash, int index, uint32_t value) { return Call(game::SetUInt, value, hash, index); }
 bool kc_flag_set_float(uint32_t hash, int index, float value) { return Call(game::SetFloat, hash, index, value); }
 bool kc_flag_set_enum(uint32_t hash, int index, uint32_t value) { return Call(game::SetEnum, value, hash, index); }
+bool kc_flag_set_vec2(uint32_t hash, int index, const float value[2]) { return value && Call(game::SetVec2, value, hash, index); }
 bool kc_flag_set_vec3(uint32_t hash, int index, const float value[3]) { return value && Call(game::SetVec3, value, hash, index); }
 bool kc_flag_add_int(uint32_t hash, int index, int32_t delta) { return Call(game::AddInt, delta, hash, index); }
 bool kc_flag_add_float(uint32_t hash, int index, float delta) { return Call(game::AddFloat, hash, index, delta); }
@@ -117,4 +119,50 @@ int kc_flag_watch(kc_plugin* p, kc_flag_type type, uint32_t hash, int index, kc_
     }
     kc::watches[kc::watchCount++] = {type, hash, index, fn, user, false, {}};
     return KC_OK;
+}
+
+namespace kc {
+namespace {
+    // the game's struct reference: entry, element index, array flag
+    struct StructRef {
+        void* entry;
+        int32_t index;
+        uint8_t array;
+        uint8_t pad[3];
+    };
+
+    bool StructLookup(uint32_t hash, StructRef* ref) {
+        void* m = Manager();
+        return m && (At<uint32_t (*)(void*, StructRef*, uint32_t)>(game::StructFind)(m, ref, hash) & 1);
+    }
+
+    template <typename T> bool StructGet(uintptr_t fn, uint32_t st, uint32_t member, T* out) {
+        StructRef ref = {};
+        return out && StructLookup(st, &ref) && (At<uint32_t (*)(void*, T*, StructRef*, uint32_t)>(fn)(Manager(), out, &ref, member) & 1);
+    }
+
+    template <typename T> bool StructSet(uintptr_t fn, uint32_t st, uint32_t member, T value) {
+        StructRef ref = {};
+        if (!StructLookup(st, &ref)) return false;
+        At<void (*)(void*, T, StructRef*, uint32_t)>(fn)(Manager(), value, &ref, member);
+        return true;
+    }
+}
+}
+
+bool kc_flag_struct_get_bool(uint32_t st, uint32_t member, bool* out) { return kc::StructGet(game::StructGetBool, st, member, out); }
+bool kc_flag_struct_get_int(uint32_t st, uint32_t member, int32_t* out) { return kc::StructGet(game::StructGetInt, st, member, out); }
+bool kc_flag_struct_get_float(uint32_t st, uint32_t member, float* out) { return kc::StructGet(game::StructGetFloat, st, member, out); }
+bool kc_flag_struct_get_enum(uint32_t st, uint32_t member, uint32_t* out) { return kc::StructGet(game::StructGetEnum, st, member, out); }
+bool kc_flag_struct_get_vec3(uint32_t st, uint32_t member, float out[3]) { return kc::StructGet(game::StructGetVec3, st, member, out); }
+bool kc_flag_struct_set_bool(uint32_t st, uint32_t member, bool value) { return kc::StructSet(game::StructSetBool, st, member, value ? 1u : 0u); }
+bool kc_flag_struct_set_int(uint32_t st, uint32_t member, int32_t value) { return kc::StructSet(game::StructSetInt, st, member, value); }
+bool kc_flag_struct_set_enum(uint32_t st, uint32_t member, uint32_t value) { return kc::StructSet(game::StructSetEnum, st, member, value); }
+bool kc_flag_struct_add_int(uint32_t st, uint32_t member, int32_t delta) { return kc::StructSet(game::StructAddInt, st, member, delta); }
+
+bool kc_flag_struct_set_float(uint32_t st, uint32_t member, float value) {
+    kc::StructRef ref = {};
+    if (!kc::StructLookup(st, &ref)) return false;
+    kc::At<void (*)(void*, kc::StructRef*, uint32_t, float)>(game::StructSetFloat)(kc::Manager(), &ref, member, value);
+    return true;
 }

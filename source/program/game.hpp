@@ -36,6 +36,7 @@ namespace kc::game {
     constexpr uintptr_t GetString32 = 0x19d9d8c, SetString32 = 0x199ce1c;
     constexpr uintptr_t GetString64 = 0xb66380, SetString64 = 0xb66934;
     constexpr uintptr_t SetString16 = 0x199ca58;
+    constexpr uintptr_t GetVec2 = 0x19dac88, SetVec2 = 0x199d728;
     constexpr uintptr_t GetVec3 = 0x19db0ec, SetVec3 = 0x199daec;
 
     // GameData structs: a ref is {entry, u32 index, u8 valid}; members are reached through their parent's ref
@@ -45,7 +46,12 @@ namespace kc::game {
     constexpr uintptr_t StructSetInt = 0x80eb0c;        // (mgr, value, ref, hash)
     constexpr uintptr_t StructAddInt = 0x15d6930;       // (mgr, delta, ref, hash)
     constexpr uintptr_t StructSetBool = 0x7ab63c;       // (mgr, value, ref, hash)
+    constexpr uintptr_t StructSetFloat = 0x80f584;      // (mgr, ref, hash, float value)
+    constexpr uintptr_t StructSetEnum = 0x80f2f0;       // (mgr, value hash, ref, hash)
     constexpr uintptr_t StructGetBool = 0xba7238;       // (mgr, bool* out, ref, hash) -> bool
+    constexpr uintptr_t StructGetFloat = 0xa5dc84;      // (mgr, float* out, ref, hash) -> bool
+    constexpr uintptr_t StructGetEnum = 0xbad788;       // (mgr, u32* out, ref, hash) -> bool
+    constexpr uintptr_t StructGetVec3 = 0xbdf940;       // (mgr, float out[3], ref, hash) -> bool
     constexpr uintptr_t StructMemberCount = 0x11eaf24;  // (mgr, int32* count, parent ref, hash) -> bool; elements of an array member
     constexpr uintptr_t StructElement = 0x942fe8;       // (mgr, ref out, parent ref, hash, index) -> bool; one element of an array member
     constexpr uintptr_t StructGetIntElem = 0x92ff20;    // (mgr, int32* out, element ref, hash) -> bool
