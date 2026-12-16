@@ -19,7 +19,6 @@ namespace {
     constexpr size_t BalloonSlots = 16, BalloonBytes = 0x60;
     constexpr uintptr_t BalloonOwner = 0x10;   // the list a record is queued on
     constexpr uintptr_t ScreenQueue = 0xb0;
-    constexpr uint32_t BalloonScreen = Hash("BalloonMessage_00");
 
     // a sead string as the game passes it: buffer pointer and the buffer's capacity in bytes
     struct Str {
@@ -130,11 +129,11 @@ int kc_on_get_window(kc_plugin* p, kc_window_fn fn, void* user) {
 }
 
 bool kc_balloon(void* actor, const char* file, const char* label, float displayFrame, bool challenge, bool ignoreKeepDepth) {
-    void* screens = kc::Global(game::ScreenMgr);
-    if (!screens || !actor || !file || !label) return false;
+    if (!actor || !file || !label) return false;
     alignas(8) uint8_t text[kc::TextResultBytes] = {};
     if (!kc::Lookup(file, label, text)) return false;
-    void* screen = At<void* (*)(void*, uint32_t)>(game::ScreenFind)(screens, kc::BalloonScreen);
+    // a plain lookup, as the game's balloon node makes; ScreenFind only gives screens of the fade's kind
+    void* screen = kc_screen_find("BalloonMessage_00");
     if (!screen) return false;
     uint8_t* balloon = nullptr;
     for (auto& b : kc::balloons) {
