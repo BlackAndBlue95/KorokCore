@@ -471,4 +471,11 @@ namespace kc::game {
     constexpr uint32_t LocationSystem = 7;             // array index of the location manager (count >= 8)
     constexpr uintptr_t LocationUi = 0x194d2b0;        // (array entry) -> the location UI, dyncast or null
     constexpr uintptr_t LocationName = 0x172f6b8;      // (location UI) -> name record; the first word is the char*
+
+    // render layers
+    constexpr uintptr_t Fog = 0x11e5cb0;                  // (wm, speed, density, y density, near, far)
+    constexpr uintptr_t LayerGlobal = 0x4726148;          // global (value); (value)+0x28 is the layer manager
+    constexpr uintptr_t LayerLookup = 0x7853a0;           // (manager, layer tag) -> layer object or null, takes manager+0x120
+    constexpr uintptr_t LayerTags = 0x4698f08;            // layer tag table: u32 count at +0, u32 array pointer at +8
+    constexpr uintptr_t LayerTagsReady = 0x4698f18;       // byte, acquire-loaded before the table is read
 }

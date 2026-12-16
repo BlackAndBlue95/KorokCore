@@ -113,6 +113,12 @@ KC_API bool kc_world_flag(kc_world_state state, bool on);
 // the environment palette and its time table, applied as the game's palette node does
 KC_API bool kc_env_palette(const char *palette, const char *time_table, int32_t speed, int32_t apply, int32_t priority);
 
+// the visible state of a render layer by its tag (the game's LayerTag); false when the tag is unknown
+KC_API bool kc_layer_visible(int32_t tag, bool on);
+
+// fog overwrite: change speed, density, the y density, and the near and far minimums
+KC_API bool kc_fog(int32_t change_speed, float density, float y_density, float near_min, float far_min);
+
 #ifdef __cplusplus
 }
 #endif
