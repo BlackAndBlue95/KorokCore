@@ -279,6 +279,7 @@ namespace {
         }
         pushed = true;
         const uint64_t r = BuildTableNext(a, b, c, d);
+        kc_log("korokcore: %zu node classes in a table of %u", classCount, *At<uint32_t*>(game::NodeCapacity));
         for (size_t i = 0; i < classCount; i++) Check(classes[i]);
         return r;
     }
