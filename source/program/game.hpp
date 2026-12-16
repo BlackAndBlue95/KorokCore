@@ -360,7 +360,7 @@ namespace kc::game {
     constexpr uintptr_t PathCount = 0x1024490;           // (path) -> int
     constexpr uintptr_t PathPoint = 0x1024498;           // (path, index, Vec3* out)
     constexpr uintptr_t PathLength = 0x23acabc;          // (agent, float limit) -> float, -1 without a path
-    constexpr uintptr_t LineOfSight = 0xc7120c;          // (actor, from, world, to, float* out) -> bool
+    constexpr uintptr_t LineOfSight = 0xc7120c;          // (nav agent, from, to, const float* optional or NaN, result or NULL) -> bool
     constexpr uintptr_t ClosestNavPoint = 0x1103ff4;     // (agent, pos, out, 0, uint16* flags, bool, float radius) -> bool
     constexpr uintptr_t RailOf = 0x14c93d0;              // (actor, key) -> rail, NULL when empty
     constexpr uintptr_t RailList = 0xaddc48;             // (actor) -> the rail list

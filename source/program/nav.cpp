@@ -104,13 +104,12 @@ bool kc_nav_reachable(void* actor) {
     return agent && !kc::Pending(agent) && kc_nav_path_count(actor) >= 1;
 }
 
-bool kc_nav_los(void* actor, const float from[3], const float to[3], float* out) {
+bool kc_nav_los(void* actor, const float from[3], const float to[3]) {
     void* agent = kc::Agent(actor);
     if (!agent || !from || !to) return false;
-    float distance;
-    void* world = reinterpret_cast<void*>(Field<uintptr_t>(actor, 0x30) & ~uintptr_t(3));
-    return At<bool (*)(void*, const float*, void*, const float*, float*)>(game::LineOfSight)(
-        actor, from, world, to, out ? out : &distance);
+    // NaN leaves the game's optional value unset, and a NULL result makes it use its own (main+0xf687d8 passes the same)
+    const float unset = __builtin_nanf("");
+    return At<bool (*)(void*, const float*, const float*, const float*, void*)>(game::LineOfSight)(agent, from, to, &unset, nullptr);
 }
 
 bool kc_nav_closest(void* actor, const float pos[3], float radius, float out[3]) {

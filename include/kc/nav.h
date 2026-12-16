@@ -24,9 +24,9 @@ KC_API bool kc_nav_path_terminated(void *actor);
 KC_API bool kc_nav_requesting(void *actor);
 // true when the agent has a path and no request is pending
 KC_API bool kc_nav_reachable(void *actor);
-// line of sight from `from` to `to` through the actor's nav world (its AI input object at +0x30).
-// out (may be NULL) gets the game's float result. False without an agent.
-KC_API bool kc_nav_los(void *actor, const float from[3], const float to[3], float *out);
+// true when the actor's nav agent has a clear line across the navmesh from `from` to `to`, or ends within its radius
+// of `to`; false without an agent
+KC_API bool kc_nav_los(void *actor, const float from[3], const float to[3]);
 // the closest navmesh point to pos within radius metres; false when there is none
 KC_API bool kc_nav_closest(void *actor, const float pos[3], float radius, float out[3]);
 
