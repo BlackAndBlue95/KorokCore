@@ -92,8 +92,8 @@ namespace {
     constexpr uint32_t SageTypeCount = 6;
 
     void* SageMgr() {
-        void* gmd = *At<void**>(game::GameDataMgr);
-        return gmd ? At<void* (*)(void*, uint32_t)>(game::SystemItem)(gmd, SageItem) : nullptr;
+        void* scene = *At<void**>(game::SystemScene);
+        return scene ? At<void* (*)(void*, uint32_t)>(game::SystemItem)(scene, SageItem) : nullptr;
     }
 }
 

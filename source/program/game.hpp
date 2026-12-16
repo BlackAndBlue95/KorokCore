@@ -176,7 +176,7 @@ namespace kc::game {
     constexpr uintptr_t Mount = 0x80a274;               // (rider comp, ActorLink*, u32 kind, u32 seat) -> bool; kind 0 does nothing
     constexpr uintptr_t Dismount = 0x8096a8;            // (rider comp, u64 mode, bool flag) -> bool; mode is used as u32
     constexpr uintptr_t AffiliationComp = 0xfa8004;     // (actor) -> affiliation comp (comp 7); its s32 at +0x28 is the type
-    constexpr uintptr_t SystemItem = 0x11dc374;         // (mgr, index) -> system item; item 22 is the sage manager
+    constexpr uintptr_t SystemItem = 0x11dc374;         // (*SystemScene, index) -> system item; item 22 is the sage manager
     constexpr uintptr_t SageWarp = 0x1965ef0;           // (sage mgr, float x, float z), warps the sages
     constexpr uintptr_t SageWarpSoul = 0x19655d4;       // (sage mgr, float x, float z), warps the soul
     constexpr uintptr_t SageFormationStep = 0x1964228;  // (sage mgr), one step for each of the five sage entries
