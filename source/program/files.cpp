@@ -84,9 +84,11 @@ namespace {
         if (!Mount()) return;
         char path[PathSize];
         snprintf(path, sizeof(path), "%s/%s", Root, LogName);
+        // writing past the end of a file needs the append mode, or the SDK aborts the game
+        constexpr int Mode = nn::fs::OpenMode_Write | nn::fs::OpenMode_Append;
         nn::fs::FileHandle h;
-        if (nn::fs::OpenFile(&h, path, nn::fs::OpenMode_ReadWrite) != 0) {
-            if (nn::fs::CreateFile(path, 0) != 0 || nn::fs::OpenFile(&h, path, nn::fs::OpenMode_ReadWrite) != 0) return;
+        if (nn::fs::OpenFile(&h, path, Mode) != 0) {
+            if (nn::fs::CreateFile(path, 0) != 0 || nn::fs::OpenFile(&h, path, Mode) != 0) return;
         }
         long length = 0;
         if (nn::fs::GetFileSize(&length, h) == 0)
