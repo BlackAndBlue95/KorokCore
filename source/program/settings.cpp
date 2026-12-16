@@ -4,6 +4,7 @@
 #include <cstring>
 
 #include "core.hpp"
+#include "logo_bntx.h"
 
 namespace kc {
 namespace {
@@ -24,6 +25,8 @@ namespace {
     constexpr char ButtonText[] = "KorokCore";
     constexpr char ButtonHelp[] = "Settings for the mods built on KorokCore.";
     constexpr char PageTitle[] = "KorokCore";
+    // the logo the button shows in place of the amiibo picture, served from the module
+    constexpr char LogoFile[] = "UI/Tex/KorokCore/Logo.bntx";
 
     // the caption box fits about this many characters a line; the game's own captions break before 50
     constexpr size_t CaptionColumns = 46, CaptionSize = 256;
@@ -89,6 +92,9 @@ namespace {
     constexpr uintptr_t ButtonOn = 0x89;          // a toggle button's state
     constexpr uintptr_t ButtonPress = 0x38;       // vtable
     constexpr uintptr_t PaneParent = 0x18, PaneY = 0x34, PaneFlags = 0x58;
+    constexpr uintptr_t PaneMaterial = 0x58;      // vtable (pane, index) -> its material
+    constexpr uintptr_t MaterialTexMaps = 0x18, TexMapTexture = 0x8;
+    constexpr size_t HandleSize = 0x28;
     constexpr uint8_t PaneVisible = 0x1, PaneMoved = 0x10;
 
     enum Kind : uint8_t { Toggle, Choice, Slider, Action };
@@ -117,6 +123,7 @@ namespace {
     // what the build made of one Options screen; the game has one at the title and one in play
     constexpr size_t MaxScreens = 2, MaxRows = 96;
     enum Page : uint8_t { GamePage, OurPage };
+    enum LogoState : uint8_t { LogoNone, LogoLoading, LogoShown, LogoMissing };
     struct Row {
         ListItem item;
         void* pane;
@@ -134,6 +141,8 @@ namespace {
         bool stray;               // the cursor went to a row off the page
         uint32_t held;            // buttons held at the last update
         uint32_t updates;
+        LogoState logo;
+        alignas(8) uint8_t handle[HandleSize];    // the logo's resource
     };
 
     constinit Setting settings[MaxSettings];
@@ -142,6 +151,7 @@ namespace {
     constinit std::atomic<bool> loaded;
     constinit bool armed;
     constinit int armResult;
+    constinit bool logoServed;
 
     // our page, plugin by plugin in the order their first settings came
     constinit Item items[MaxItems];
@@ -309,6 +319,17 @@ namespace {
         return nullptr;
     }
 
+    Screen* FreeScreen() {
+        for (Screen& v : screens)
+            if (!v.screen) return &v;
+        return &screens[nextScreen++ % MaxScreens];
+    }
+
+    void Forget(Screen& v) {
+        if (v.logo != LogoNone) At<void (*)(void*)>(game::ResourceUnload)(v.handle);
+        v = {};
+    }
+
     void* RowAt(void* s, ListItem item) {
         if (item.kind == RowAmiibo) return Field<void*>(s, ScreenAmiibo);
         const uintptr_t field = item.kind == RowToggle ? ScreenToggles : item.kind == RowChoice ? ScreenChoices : ScreenSeparators;
@@ -346,6 +367,52 @@ namespace {
         return i >= first ? &items[i - first] : nullptr;
     }
 
+    void* Picture(void* row) {
+        void* part = row ? Field<void*>(row, RowPart) : nullptr;
+        return part ? kc_pane_find(part, AmiiboPicture) : nullptr;
+    }
+
+    void* TexMaps(void* pane) {
+        void* material = pane ? Virtual<void* (*)(void*, uint32_t)>(pane, PaneMaterial)(pane, 0) : nullptr;
+        return material ? Field<void*>(material, MaterialTexMaps) : nullptr;
+    }
+
+    // asked for on the screen's first update and put on the button once ready, as the game does with its icons
+    void Logo(Screen& v) {
+        if (v.logo == LogoShown || v.logo == LogoMissing) return;
+        void* h = v.handle;
+        if (v.logo == LogoNone) {
+            if (!logoServed) {
+                v.logo = LogoMissing;
+                return;
+            }
+            const char* name = LogoFile;
+            At<bool (*)(void*, const char**, const void*, uint32_t*)>(game::ResourceLoad)(h, &name, nullptr, nullptr);
+            v.logo = LogoLoading;
+            return;
+        }
+        if (At<bool (*)(void*)>(game::ResourceFailed)(h)) {
+            At<void (*)(void*)>(game::ResourceUnload)(h);
+            v.logo = LogoMissing;
+            kc_log("korokcore: the logo did not load");
+            return;
+        }
+        if (!At<bool (*)(void*)>(game::ResourceLoaded)(h) || !At<bool (*)(void*, void*)>(game::ResourceReady)(h, nullptr)) return;
+        void* resource = At<void* (*)(void*)>(game::ResourceOf)(h);
+        if (!resource) return;
+        // the button's picture is a copy of the amiibo one and must not share its texture slots
+        void* picture = Picture(v.button);
+        void* maps = TexMaps(picture);
+        if (!maps || maps == TexMaps(Picture(Field<void*>(v.screen, ScreenAmiibo)))) {
+            v.logo = LogoMissing;
+            kc_log("korokcore: no picture of its own for the logo");
+            return;
+        }
+        Field<void*>(maps, TexMapTexture) = At<void* (*)(void*)>(game::TextureInfoOf)(resource);
+        kc_pane_show(picture, true);
+        v.logo = LogoShown;
+    }
+
     void Place(void* pane, float y, bool visible) {
         Field<float>(pane, PaneY) = y;
         uint8_t& f = Field<uint8_t>(pane, PaneFlags);
@@ -380,8 +447,8 @@ namespace {
         while (under < at && list.items[under].kind != RowAmiibo) under++;
         under = under < at ? under + 1 : 0;
         Screen* v = FindScreen(s);
-        if (!v) v = &screens[nextScreen++ % MaxScreens];
-        *v = {};
+        if (!v) v = FreeScreen();
+        Forget(*v);
         v->screen = s;
         v->count = list.count;
         for (uint32_t i = 0, from = 0; i < list.count; i++) {
@@ -564,10 +631,17 @@ namespace {
             else Rows(*v, Field<uint32_t>(input, InputBits));
         }
         Claim(*v, input, pad.held);
+        Logo(*v);
         UpdateNext(s);
     }
 
-    // the button's row: its text, no amiibo picture, and the look the amiibo button has while amiibo is on
+    void (*DestroyNext)(void*);
+    void Destroy(void* s) {
+        if (Screen* v = FindScreen(s)) Forget(*v);
+        DestroyNext(s);
+    }
+
+    // the button's row: its text, our logo or no picture, and the look the amiibo button has while amiibo is on
     void ButtonInit(void* row) {
         Field<uint32_t>(row, ToggleId) = ButtonId;
         Field<uint32_t>(row, ToggleFlag) = 0;
@@ -575,7 +649,10 @@ namespace {
         uint16_t text[LabelSize];
         const uint32_t n = Widen(ButtonText, text, LabelSize);
         for (const char* pane : ButtonPanes) kc_pane_text(part, pane, text, n);
-        kc_pane_show(kc_pane_find(part, AmiiboPicture), false);
+        bool logo = false;
+        for (const Screen& v : screens)
+            if (v.screen && v.button == row) logo = v.logo == LogoShown;
+        kc_pane_show(Picture(row), logo);
         if (void* button = At<void* (*)(void*)>(game::ToggleButton)(row)) At<void (*)(void*, bool)>(game::ToggleShow)(button, false);
     }
 
@@ -709,6 +786,7 @@ namespace {
             {game::OptionsFocus, Fn(Focus), Next(&FocusNext)},
             {game::OptionsUpdate, Fn(Update), Next(&UpdateNext)},
             {game::OptionsSetup, Fn(Setup), Next(&SetupNext)},
+            {game::OptionsDestroy, Fn(Destroy), Next(&DestroyNext)},
             // last: our rows exist only once every hook above is in
             {game::OptionsBuild, Fn(Build), Next(&BuildNext)},
         };
@@ -716,6 +794,11 @@ namespace {
         for (const auto& h : hooks)
             if (r == KC_OK) r = AddFunc(&core, h.offset, CoreOrder, h.fn, h.next);
         if (r != KC_OK) kc_log("korokcore: no settings page (%d)", r);
+        else {
+            const int e = kc_serve_bytes(const_cast<kc_plugin*>(&core), LogoFile, logo_bntx, uint32_t(logo_bntx_end - logo_bntx));
+            logoServed = e == KC_OK;
+            if (!logoServed) kc_log("korokcore: no logo (%d)", e);
+        }
         armResult = r;
         return r;
     }
