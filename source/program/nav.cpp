@@ -31,6 +31,18 @@ namespace {
     }
 
     void SetVelocity(void* actor, const float v[3]) { kc_body_velocity_set(actor, v); }
+
+    // the game returns the goal through x8; the padding keeps it past 16 bytes so the compiler does the same
+    struct Point {
+        float v[3];
+        uint8_t pad[8];
+    };
+    static_assert(sizeof(Point) > 16);
+
+    void Goal(void* agent, float out[3]) {
+        const Point p = At<Point (*)(void*)>(game::PathGoal)(agent);
+        memcpy(out, p.v, sizeof p.v);
+    }
 }
 }
 
@@ -50,7 +62,7 @@ bool kc_nav_move_to(void* actor, const float goal[3], float speed) {
         return true;
     }
     float target[3];
-    At<void (*)(void*, float*)>(game::PathGoal)(agent, target);
+    kc::Goal(agent, target);
     if (std::isnan(target[0])) memcpy(target, goal, sizeof target);
     float d[3] = {target[0] - pos[0], target[1] - pos[1], target[2] - pos[2]};
     const float length = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
@@ -80,7 +92,7 @@ bool kc_nav_path_point(void* actor, int32_t index, float out[3]) {
 bool kc_nav_goal(void* actor, float out[3]) {
     void* agent = kc::Agent(actor);
     if (!agent || !out) return false;
-    At<void (*)(void*, float*)>(game::PathGoal)(agent, out);
+    kc::Goal(agent, out);
     return !std::isnan(out[0]);
 }
 
