@@ -15,6 +15,10 @@ namespace {
     constexpr uintptr_t StepActor = 0x38;
     constexpr uintptr_t ModelUnits = 0x28;
     constexpr uintptr_t ComponentTable = 0x228, LookArbiter = 0x318;
+    // the look IK controllers: actor+0x228 +0x50 +0x20 +0x158 holds a count (+8) and entries (+0x10), each with the
+    // key hash at +8 and the controller at +0x10
+    constexpr uintptr_t LookSetChain[] = {0x228, 0x50, 0x20, 0x158};
+    constexpr uintptr_t LookSetCount = 0x8, LookSetEntries = 0x10, LookEntryKey = 0x8, LookEntryIk = 0x10;
     constexpr uintptr_t UnitBoneMatrix = 0x78;
 
     // the slot's event record
@@ -271,6 +275,23 @@ bool kc_bone_matrix(void* actor, const char* bone, float out[12]) {
     return true;
 }
 
+namespace kc {
+namespace {
+    void* LookIk(void* actor, uint32_t key) {
+        void* set = actor;
+        for (uintptr_t off : LookSetChain)
+            set = set ? Field<void*>(set, off) : nullptr;
+        if (!set) return nullptr;
+        const int32_t count = Field<int32_t>(set, LookSetCount);
+        void* const* entries = Field<void* const*>(set, LookSetEntries);
+        for (int32_t i = 0; entries && i < count; i++) {
+            if (entries[i] && Field<uint32_t>(entries[i], LookEntryKey) == key) return Field<void*>(entries[i], LookEntryIk);
+        }
+        return nullptr;
+    }
+}
+}
+
 bool kc_look_at(void* actor, const float target[3]) {
     void* table = actor ? Field<void*>(actor, kc::ComponentTable) : nullptr;
     void* arbiter = table ? Field<void*>(table, kc::LookArbiter) : nullptr;
@@ -287,6 +308,26 @@ bool kc_look_at(void* actor, const float target[3]) {
     }
     kc::LookRequest request = {head, variation, 1, {target[0], target[1], target[2]}, {}, 2};
     At<void (*)(void*, kc::LookRequest*)>(kc::game::LookActivate)(arbiter, &request);
+    return true;
+}
+
+bool kc_look_update(void* actor, const float target[3]) {
+    void* table = actor && target ? Field<void*>(actor, kc::ComponentTable) : nullptr;
+    void* arbiter = table ? Field<void*>(table, kc::LookArbiter) : nullptr;
+    if (!arbiter) return false;
+    static uint32_t head;
+    if (!head) head = kc::NameHash("Head");
+    // the look node's own update leaves the variation unset
+    kc::LookRequest request = {head, 0, 1, {target[0], target[1], target[2]}, {}, 2};
+    At<void (*)(void*, kc::LookRequest*)>(kc::game::LookUpdate)(arbiter, &request);
+    return true;
+}
+
+bool kc_look_ik(void* actor, const char* key, const float target[3]) {
+    void* ik = actor && key && target ? kc::LookIk(actor, kc::NameHash(key)) : nullptr;
+    if (!ik) return false;
+    if (!(At<uint32_t (*)(void*)>(kc::game::LookIkRunning)(ik) & 1)) At<void (*)(void*, uint32_t)>(kc::game::LookIkOn)(ik, 1);
+    At<void (*)(void*, const float*)>(kc::game::LookIkTarget)(ik, target);
     return true;
 }
 

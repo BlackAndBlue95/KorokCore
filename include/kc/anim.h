@@ -50,6 +50,12 @@ KC_API int kc_on_anim_event(kc_plugin *p, kc_anim_event_fn fn, void *user);
 
 // turns the actor's head towards target (game units) with its look IK; NULL target stops it
 KC_API bool kc_look_at(void *actor, const float target[3]);
+// moves the target of a look kc_look_at started, as the look node's own update does; nothing without an active look
+KC_API bool kc_look_update(void *actor, const float target[3]);
+// drives one of the actor's look IK controllers straight at target, past the look requests: key names it ("Head",
+// "Waist" on the player); it is turned on when off. The actor's own look update can move it again, so call this after
+// that update each frame. False when the actor has no controller under key.
+KC_API bool kc_look_ik(void *actor, const char *key, const float target[3]);
 
 #ifdef __cplusplus
 }

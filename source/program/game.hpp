@@ -388,6 +388,10 @@ namespace kc::game {
     constexpr uintptr_t NameHash = 0x7af32c;           // (u32* out, const char** name)
     constexpr uintptr_t LookActivate = 0x101ee28;      // (look IK arbiter, request)
     constexpr uintptr_t LookDeactivate = 0x11b257c;    // (look IK arbiter, {controller, 1, mode})
+    constexpr uintptr_t LookUpdate = 0x1320db4;        // (look IK arbiter, request): moves the target of an active look
+    constexpr uintptr_t LookIkRunning = 0x69dae4;      // (look IK controller) -> bool
+    constexpr uintptr_t LookIkOn = 0x6a171c;           // (look IK controller, 1)
+    constexpr uintptr_t LookIkTarget = 0x69d8b4;       // (look IK controller, const float target[3]), kept at +0x20
 
     // actor messages
     constexpr uintptr_t DeliverNormal = 0x12c1454;     // Transceiver calc: receiver->vt+0x20 call, x0 receiver, x1 message
