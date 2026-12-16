@@ -27,10 +27,6 @@ KC_API bool kc_with_link(void *link, kc_actor_fn fn, void *user);
 KC_API bool kc_has_tag(void *actor, const char *tag);
 // runs fn with the actor the rider (the player) sits on, under the game's lock
 KC_API void kc_with_ridden(void *rider, kc_actor_fn fn, void *user);
-// AS graph values by name; false if the graph has no such value
-KC_API bool kc_graph_set_bool(void *graph, const char *name, bool value);
-KC_API bool kc_graph_set_float(void *graph, const char *name, float value);
-
 // component slots (kc_component)
 enum {
     KC_COMPONENT_DEATH = 34,

@@ -124,6 +124,7 @@ KC_API int kc_task(kc_fn fn, void *user);
 #include "kc/flags.h"
 #include "kc/saves.h"
 #include "kc/actors.h"
+#include "kc/anim.h"
 #include "kc/world.h"
 #include "kc/input.h"
 #include "kc/ui.h"

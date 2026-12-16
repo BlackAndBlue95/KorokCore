@@ -17,14 +17,6 @@ namespace {
         bool held;
     };
 
-    template <typename V> bool SetGraph(void* graph, const char* name, V value, uintptr_t find, uintptr_t set) {
-        if (!graph || !name) return false;
-        void** vt = *static_cast<void***>(graph);
-        const int i = reinterpret_cast<int (*)(void*, const char**)>(vt[find / 8])(graph, &name);
-        if (i < 0) return false;
-        reinterpret_cast<void (*)(void*, int, V)>(vt[set / 8])(graph, i, value);
-        return true;
-    }
 }
 }
 
@@ -57,9 +49,6 @@ void kc_with_ridden(void* rider, kc_actor_fn fn, void* user) {
     void* r = comp ? Field<void*>(comp, 0x410) : nullptr;
     if (r) kc_with_link(static_cast<char*>(r) + 0x20, fn, user);
 }
-
-bool kc_graph_set_bool(void* graph, const char* name, bool value) { return kc::SetGraph(graph, name, value, 0x298, 0x78); }
-bool kc_graph_set_float(void* graph, const char* name, float value) { return kc::SetGraph(graph, name, value, 0x290, 0x70); }
 
 uint32_t kc_module_count(void) {
     uint32_t n;

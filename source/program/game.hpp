@@ -357,4 +357,22 @@ namespace kc::game {
     constexpr uintptr_t PauseMaskName = 0x89011c;      // (const char*) -> mask id
     constexpr uintptr_t PauseMaskPush = 0x8aa77c;      // (actor, mask id, flags)
     constexpr uintptr_t PauseMaskErase = 0x7fc9e0;     // (actor, mask id) -> bool
+
+    // anim
+    constexpr uintptr_t AnimStepEnd = 0x639f14;        // actor step, after the animation call returns (x19 = step)
+    constexpr uintptr_t AsOf = 0x1082400;              // (actor) -> the AS object
+    constexpr uintptr_t AsPlay = 0x6b4fd0;             // (request, 0) -> bool
+    constexpr uintptr_t AsSlotState = 0xd2881c;        // (AS, slot) -> slot state
+    constexpr uintptr_t AsFrame = 0x1345e1c;           // (AS, slot) -> float
+    constexpr uintptr_t AsLength = 0x6b604c;           // (AS, slot) -> float
+    constexpr uintptr_t AsSetFrame = 0x1122d78;        // (actor, slot, float frame, all slots)
+    constexpr uintptr_t AsSetRate = 0x6c9d7c;          // (AS, slot, float rate)
+    constexpr uintptr_t AsSlotRecord = 0x10dc754;      // (AS, slot) -> event record
+    constexpr uintptr_t HoldType = 0x1320010;          // (record, hold entry) -> event type
+    constexpr uintptr_t TriggerType = 0x1420be4;       // (record, trigger entry) -> event type
+    constexpr uintptr_t ModelOf = 0xbade58;            // (actor) -> the model
+    constexpr uintptr_t BoneIndex = 0x1115664;         // (model, const char**) -> bone << 16 | unit, 0xffff = missing
+    constexpr uintptr_t NameHash = 0x7af32c;           // (u32* out, const char** name)
+    constexpr uintptr_t LookActivate = 0x101ee28;      // (look IK arbiter, request)
+    constexpr uintptr_t LookDeactivate = 0x11b257c;    // (look IK arbiter, {controller, 1, mode})
 }
