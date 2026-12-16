@@ -348,6 +348,12 @@ bool kc_actor_transform_set(void* actor, const float m[12]) {
     return true;
 }
 
+bool kc_actor_move_to(void* actor, const float m[12]) {
+    if (!actor || !m) return false;
+    At<void (*)(void*, const float*, uint32_t)>(game::SetTransform)(actor, m, 1);
+    return true;
+}
+
 bool kc_actor_scale(void* actor, float out[3]) {
     if (!actor || !out) return false;
     memcpy(out, &Field<float>(actor, kc::ActorScale), 3 * sizeof(float));

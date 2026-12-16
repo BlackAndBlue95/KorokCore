@@ -126,6 +126,9 @@ KC_API const char *kc_actor_info_by_hash(uint32_t hash);
 
 // warps the actor to the 3x4 row-major matrix m (translation in m[3], m[7], m[11]); game thread
 KC_API bool kc_actor_transform_set(void *actor, const float m[12]);
+// moves the actor to m the way a move does: its physics keeps its state instead of being reset as on a warp, so its
+// cloth stays settled when called each frame; game thread
+KC_API bool kc_actor_move_to(void *actor, const float m[12]);
 // the actor's scale, from actor+0x2e4
 KC_API bool kc_actor_scale(void *actor, float out[3]);
 // sets the actor's scale and tells its components

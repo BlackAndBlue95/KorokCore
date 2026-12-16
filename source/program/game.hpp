@@ -359,7 +359,7 @@ namespace kc::game {
     constexpr uintptr_t ActorRefRelease = 0xf85448;    // (ActorRef)
     constexpr uintptr_t NameOf = 0xfc12b0;             // (&actor) -> actor+0x18, where the name pointer is kept
     constexpr uintptr_t InstanceNameOf = 0xbaea48;     // (actor) -> instance name
-    constexpr uintptr_t SetTransform = 0x6ba86c;       // (actor, float m[12], 0 = warp)
+    constexpr uintptr_t SetTransform = 0x6ba86c;       // (actor, float m[12], 0 = warp, 1 = move)
     constexpr uintptr_t SetScale = 0xe4d1f4;           // (actor, float s[3])
     constexpr uintptr_t AttachmentOf = 0x67b6b0;       // (actor) -> the attachment component
     constexpr uintptr_t DetachAttachment = 0x1582eec;  // (attachment), state +0x420 == 4 only
