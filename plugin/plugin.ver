@@ -1,4 +1,4 @@
 {
-    global: kc_plugin_main;
+    global: kc_plugin_main; kc_plugin_needs;
     local: *;
 };

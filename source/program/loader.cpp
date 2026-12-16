@@ -17,13 +17,13 @@ namespace {
     constexpr char Folder[] = "content:/korokcore/plugins";
     constexpr char Starting[] = "starting.txt";
     // a file name is a settings key, so it has at most 31 characters
-    constexpr size_t MaxNros = 16, NameSize = 32, ImportSize = 64, HashSize = 32, HelpSize = 160;
+    constexpr size_t MaxNros = 16, NameSize = 32, ImportSize = 64, HashSize = 32, HelpSize = 160, NeedsSize = 128;
     constexpr size_t Page = 0x1000, MaxImage = 64 << 20;
     // rtld's module object, which nn::ro writes where the NRO's MOD0 header points
     constexpr uint64_t ModuleObjectSize = 0xd0;
     constexpr size_t NrrHeaderSize = 0x350;
     constexpr uint32_t NrrProgramId = 0x330, NrrSize = 0x338, NrrHashes = 0x340, NrrCount = 0x344;
-    constexpr int64_t DtNull = 0, DtRela = 7, DtRelaSize = 8, DtStrtab = 5, DtSymtab = 6, DtStrSize = 10, DtJmprel = 23, DtPltRelSize = 2;
+    constexpr int64_t DtNull = 0, DtHash = 4, DtRela = 7, DtRelaSize = 8, DtStrtab = 5, DtSymtab = 6, DtStrSize = 10, DtJmprel = 23, DtPltRelSize = 2;
     constexpr uint8_t BindWeak = 2;
 
     struct Nro {
@@ -33,7 +33,9 @@ namespace {
         uint8_t hash[HashSize];
         const char* refused;
         char missing[ImportSize];
+        char needs[NeedsSize];
         bool loaded;
+        bool started;
         bool stopped;
         nn::ro::Module module;
     };
@@ -86,6 +88,32 @@ namespace {
         return nullptr;
     }
 
+    // kc_plugin_needs, read from the file before any of the plugin runs; the symbol count comes from the hash table
+    const char* ReadNeeds(Nro& n, uint64_t symtab, uint64_t strtab, uint64_t strsz, uint64_t hash) {
+        uint32_t count = 0;
+        if (hash) {
+            if (!Read(n, hash + 4, &count)) return "a broken hash table";
+        } else if (strtab > symtab) {
+            count = uint32_t((strtab - symtab) / 24);
+        }
+        for (uint32_t i = 1; i < count; i++) {
+            const uint64_t entry = symtab + uint64_t(i) * 24;
+            uint32_t name;
+            uint16_t section;
+            uint64_t value, size;
+            if (!Read(n, entry, &name) || !Read(n, entry + 6, &section) || !Read(n, entry + 8, &value) || !Read(n, entry + 16, &size))
+                return "a broken symbol table";
+            const char* s = String(n, strtab + name, strtab + strsz);
+            if (!s) return "a broken string table";
+            if (!section || strcmp(s, "kc_plugin_needs")) continue;
+            const char* list = size && size <= NeedsSize ? String(n, value, value + size) : nullptr;
+            if (!list) return "a kc_plugin_needs that is not a short string";
+            memcpy(n.needs, list, strlen(list) + 1);
+            return nullptr;
+        }
+        return nullptr;
+    }
+
     // the reason the NRO cannot load, or null
     const char* Check(Nro& n) {
         uint32_t magic, size, mod, bss;
@@ -97,7 +125,7 @@ namespace {
         const int64_t from = int64_t(mod) + bssStart, to = int64_t(mod) + bssEnd, at = int64_t(mod) + object;
         if (from > at || at + int64_t(ModuleObjectSize) > to || to > int64_t(n.size + bss)) return "no room in its bss for the module object";
 
-        uint64_t symtab = 0, strtab = 0, strsz = 0, rela = 0, relasz = 0, jmprel = 0, pltsz = 0;
+        uint64_t symtab = 0, strtab = 0, strsz = 0, hash = 0, rela = 0, relasz = 0, jmprel = 0, pltsz = 0;
         for (uint64_t d = uint64_t(int64_t(mod) + dynamic);; d += 16) {
             int64_t tag;
             uint64_t value;
@@ -106,6 +134,7 @@ namespace {
             if (tag == DtSymtab) symtab = value;
             else if (tag == DtStrtab) strtab = value;
             else if (tag == DtStrSize) strsz = value;
+            else if (tag == DtHash) hash = value;
             else if (tag == DtRela) rela = value;
             else if (tag == DtRelaSize) relasz = value;
             else if (tag == DtJmprel) jmprel = value;
@@ -113,10 +142,12 @@ namespace {
         }
         if (!symtab || !strtab) return "no symbol table";
         if (const char* r = CheckImports(n, rela, relasz, symtab, strtab, strsz)) return r;
-        return CheckImports(n, jmprel, pltsz, symtab, strtab, strsz);
+        if (const char* r = CheckImports(n, jmprel, pltsz, symtab, strtab, strsz)) return r;
+        return ReadNeeds(n, symtab, strtab, strsz, hash);
     }
 
     constexpr char TurnedOff[] = "turned off";
+    constexpr char NeedsMissing[] = "needs a plugin that is not installed", NeedsStopped[] = "needs a plugin that is not running";
 
     // the plugin's row on the settings page stores 1 or 0 under its file name
     bool Off(const char* file) {
@@ -140,11 +171,14 @@ namespace {
             snprintf(text, sizeof(text), "%s stopped the game while it started, so it was turned off. Turn it on to try it again.", n.file);
         else if (n.refused == TurnedOff)
             snprintf(text, sizeof(text), "%s is turned off. Turning it on takes effect the next time the game starts.", n.file);
+        else if (n.refused == NeedsMissing || n.refused == NeedsStopped)
+            snprintf(text, sizeof(text), "%s needs %s, which is %s.", n.file, n.missing, n.refused == NeedsMissing ? "not installed" : "not running");
         else if (n.missing[0])
             snprintf(text, sizeof(text), "%s did not load: %s (%s).", n.file, n.refused, n.missing);
         else
             snprintf(text, sizeof(text), "%s %s: %s.", n.file, n.loaded ? "did not start" : "did not load", n.refused);
-        const PluginState state = !n.refused ? PluginState::Running : n.refused == TurnedOff || n.stopped ? PluginState::Off : PluginState::Failed;
+        const bool off = n.refused == TurnedOff || n.refused == NeedsMissing || n.refused == NeedsStopped || n.stopped;
+        const PluginState state = !n.refused ? PluginState::Running : off ? PluginState::Off : PluginState::Failed;
         PluginReport(n.file, state, text);
     }
 
@@ -238,6 +272,51 @@ namespace {
         PluginsFrom(n.file);
         reinterpret_cast<void (*)()>(main)();
         PluginsFrom(nullptr);
+        n.started = true;
+    }
+
+    const Nro* Named(const char* name, size_t length) {
+        for (size_t i = 0; i < nroCount; i++)
+            if (strlen(nros[i].file) == length + 4 && !strncmp(nros[i].file, name, length)) return &nros[i];
+        return nullptr;
+    }
+
+    enum class Need { Wait, Go, Never };
+
+    // Wait names the plugin waited on in n.missing; Never also turns n off
+    Need Needs(Nro& n) {
+        for (const char* at = n.needs; *at;) {
+            const size_t length = strcspn(at, " ");
+            if (length) {
+                const Nro* need = Named(at, length);
+                if (!need || need->refused || !need->started) snprintf(n.missing, sizeof(n.missing), "%.*s.nro", int(length), at);
+                if (!need || need->refused) {
+                    n.refused = need ? NeedsStopped : NeedsMissing;
+                    return Need::Never;
+                }
+                if (!need->started) return Need::Wait;
+            }
+            at += length + (at[length] == ' ');
+        }
+        n.missing[0] = 0;
+        return Need::Go;
+    }
+
+    // each plugin starts after the plugins it needs; plugins that wait on each other never start
+    void StartAll() {
+        for (bool progress = true; progress;) {
+            progress = false;
+            for (size_t i = 0; i < nroCount; i++) {
+                Nro& n = nros[i];
+                if (n.refused || n.started) continue;
+                const Need need = Needs(n);
+                if (need == Need::Wait) continue;
+                if (need == Need::Go) Start(n);
+                progress = true;
+            }
+        }
+        for (size_t i = 0; i < nroCount; i++)
+            if (!nros[i].refused && !nros[i].started) nros[i].refused = NeedsStopped;
     }
 
     void LoadPlugins() {
@@ -268,11 +347,12 @@ namespace {
             }
         }
         if (!failed) failed = Register();
-        for (size_t i = 0; i < nroCount; i++)
-            if (!nros[i].refused) {
-                if (failed) nros[i].refused = failed;
-                else Start(nros[i]);
-            }
+        if (failed) {
+            for (size_t i = 0; i < nroCount; i++)
+                if (!nros[i].refused) nros[i].refused = failed;
+        } else {
+            StartAll();
+        }
         kc_file_write(Self(), Starting, "", 0);
         for (size_t i = 0; i < nroCount; i++) {
             const Nro& n = nros[i];

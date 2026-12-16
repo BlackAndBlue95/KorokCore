@@ -49,6 +49,9 @@ KC_API kc_plugin *kc_register(const char *name, uint32_t version);
 // once the game has mounted its files and calls each one's kc_plugin_main, where it registers and sets its hooks. Each
 // plugin has a row in KorokCore's settings that turns it off from the next start.
 KC_API void kc_plugin_main(void);
+// A plugin that needs others defines kc_plugin_needs as their file names, without .nro and separated by spaces. It starts
+// after them, so its kc_plugin_main can kc_find what they publish, and stays off if one of them does not run.
+KC_API extern const char kc_plugin_needs[];
 
 // Hooks take main-relative offsets.
 // replace the function at a function entry; *orig is set to whatever runs next (another plugin's hook or the game)
@@ -112,7 +115,8 @@ typedef void (*kc_message_fn)(const char *sender, const void *data, uint32_t siz
 
 // offer something (usually a table of functions) to other plugins under a name; one plugin per name
 KC_API int kc_publish(kc_plugin *p, const char *name, void *iface);
-// what was published under name, NULL if nothing; plugins may register in any order, so look from kc_on_init on
+// what was published under name, NULL if nothing; plugins start in any order, so look from kc_on_init on (or from
+// kc_plugin_main for what the plugins in kc_plugin_needs publish)
 KC_API void *kc_find(const char *name);
 // fn gets every kc_send to name, on the sender's thread
 KC_API int kc_listen(kc_plugin *p, const char *name, kc_message_fn fn, void *user);
