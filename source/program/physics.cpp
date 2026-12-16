@@ -203,7 +203,7 @@ namespace {
             kc_actor_contact contact;
             contact.other_body = Field<void*>(entry, 0);
             contact.other = OtherActor(entry);
-            contact.body_flags = Field<uint16_t>(contact.other_body, ContactBodyFlags);
+            contact.body_flags = contact.other_body ? Field<uint16_t>(contact.other_body, ContactBodyFlags) : 0;
             contact.entry_flags = Field<uint8_t>(entry, ContactEntryFlags);
             fn(&contact, user);
             At<void (*)(ContactCursor*)>(game::ContactCursorNext)(&cursor);
@@ -445,12 +445,12 @@ bool kc_rail_move(void* body, const float next[12]) {
 bool kc_actor_contacts(void* actor, kc_actor_contact_fn fn, void* user) {
     void* physics = actor ? At<void* (*)(void*)>(game::PhysicsComponent)(actor) : nullptr;
     if (!physics || !fn) return false;
-    const int32_t named = Field<int32_t>(physics, kc::BodyCount);
     void** const table = Field<void**>(physics, kc::BodyTable);
+    const int32_t named = table ? Field<int32_t>(physics, kc::BodyCount) : 0;
     void* character = kc_body(actor);
     bool listed = false;
     for (int32_t i = 0; i < named; i++) {
-        void* body = Field<void*>(table[i], kc::EntryBody);
+        void* body = table[i] ? Field<void*>(table[i], kc::EntryBody) : nullptr;
         listed = listed || body == character;
         kc::VisitBody(body, fn, user);
     }
