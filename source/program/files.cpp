@@ -13,6 +13,9 @@ namespace nn::fs {
     Result DeleteFile(char const* path);
 }
 
+// the game's entry, exported by its main module
+extern "C" void nnMain();
+
 namespace kc {
 namespace {
     constexpr char Root[] = "sd:/korokcore";
@@ -21,11 +24,17 @@ namespace {
     constexpr char ConfigName[] = "config.txt";
     constexpr char LogName[] = "korokcore.log";
     constexpr size_t LogLine = 0x200;
+    constexpr size_t EarlySize = 0x1000;
 
     constinit std::atomic_flag mountBusy, logBusy;
-    constinit bool mountTried, mounted;
+    constinit bool mountTried, mounted, fsReady;
+
+    // lines logged while the SDK cannot open files yet, written out once it can
+    constinit char early[EarlySize];
+    constinit size_t earlyUsed;
 
     bool Mount() {
+        if (!fsReady) return false;
         while (mountBusy.test_and_set(std::memory_order_acquire)) {}
         if (!mountTried) {
             mountTried = true;
@@ -70,7 +79,8 @@ namespace {
         return ok;
     }
 
-    void AppendToLog(const char* text, size_t size) {
+    // whole lines, each already ending in a newline
+    void AppendToLog(const char* lines, size_t size) {
         if (!Mount()) return;
         char path[PathSize];
         snprintf(path, sizeof(path), "%s/%s", Root, LogName);
@@ -79,15 +89,22 @@ namespace {
             if (nn::fs::CreateFile(path, 0) != 0 || nn::fs::OpenFile(&h, path, nn::fs::OpenMode_ReadWrite) != 0) return;
         }
         long length = 0;
-        if (nn::fs::GetFileSize(&length, h) == 0) {
-            char line[LogLine + 1];
-            const size_t n = size < LogLine ? size : LogLine;
-            memcpy(line, text, n);
-            line[n] = '\n';
-            nn::fs::WriteFile(h, length, line, n + 1, nn::fs::WriteOption::CreateOption(nn::fs::WriteOptionFlag_Flush));
-        }
+        if (nn::fs::GetFileSize(&length, h) == 0)
+            nn::fs::WriteFile(h, length, lines, size, nn::fs::WriteOption::CreateOption(nn::fs::WriteOptionFlag_Flush));
         nn::fs::CloseFile(h);
     }
+
+    // the SDK calls nnMain once its own startup, the file system's included, is done
+    HOOK_DEFINE_TRAMPOLINE(GameMain) {
+        static void Callback() {
+            while (logBusy.test_and_set(std::memory_order_acquire)) {}
+            fsReady = true;
+            if (earlyUsed) AppendToLog(early, earlyUsed);
+            earlyUsed = 0;
+            logBusy.clear(std::memory_order_release);
+            Orig();
+        }
+    };
 
     // the config file's text, NUL-terminated; false if the plugin has none
     bool ReadConfig(const kc_plugin* p, char (&text)[ConfigSize]) {
@@ -155,9 +172,20 @@ namespace {
     }
 }
 
+void StartFiles() { GameMain::InstallAtFuncPtr(nnMain); }
+
 void AppendLog(const char* text, size_t size) {
+    char line[LogLine + 1];
+    const size_t n = size < LogLine ? size : LogLine;
+    memcpy(line, text, n);
+    line[n] = '\n';
     while (logBusy.test_and_set(std::memory_order_acquire)) {}
-    AppendToLog(text, size);
+    if (fsReady) {
+        AppendToLog(line, n + 1);
+    } else if (EarlySize - earlyUsed >= n + 1) {
+        memcpy(early + earlyUsed, line, n + 1);
+        earlyUsed += n + 1;
+    }
     logBusy.clear(std::memory_order_release);
 }
 }

@@ -2,6 +2,7 @@
 
 extern "C" void exl_main(void*, void*) {
     exl::hook::Initialize();
+    kc::StartFiles();
     kc::StartVersion();
     kc::StartModule();
     kc::StartSites();

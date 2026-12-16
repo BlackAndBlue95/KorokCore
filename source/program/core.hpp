@@ -110,6 +110,7 @@ namespace kc {
     int OnScene(kc_scene_fn fn, void* user);
     void StartVersion();
     bool BuildOk();
+    void StartFiles();
     void AppendLog(const char* text, size_t size);
     int OnEmit(const kc_plugin* p, bool sound, kc_emit_fn fn, void* user);
 
