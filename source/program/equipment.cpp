@@ -38,18 +38,19 @@ namespace {
         uint8_t pad1[0x70 - 0x67];
     };
 
-    // the game's name buffer: data points at the bytes, size is the length
+    // the game's name buffer: data points at the bytes, capacity is their count; the game copies at most capacity - 1
+    // bytes and ends them with a zero
     struct NameText {
-        const char* data;
-        uint32_t size;
+        char* data;
+        int32_t capacity;
         char bytes[NameSize];
     };
 
     void MakeBaseName(NameText& t, const char* src) {
         t.data = t.bytes;
-        t.size = 0;
+        t.capacity = NameSize;
+        t.bytes[0] = 0;
         At<void (*)(NameText*, const char**)>(game::NameBase)(&t, &src);
-        if (t.size < NameSize) t.bytes[t.size] = 0;
     }
 
     void StoreActor(void* actor, void* user) { *static_cast<void**>(user) = actor; }
