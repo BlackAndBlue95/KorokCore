@@ -163,6 +163,8 @@ namespace kc::game {
     // npcs
     constexpr uintptr_t EventEndBranch = 0xcfefc4;      // inline in the event-finished branch; x19 = the event sequence
     constexpr uintptr_t BsaPush = 0xc6f540;             // (bsa comp, const uint32* message), ring push
+    constexpr uintptr_t BsaStates = 0x1568f60;          // (bsa comp*) -> its state record: the five current states at +0x84, flag masks at +0x4e0
+    constexpr uintptr_t BsaFlag = 0x132f960;            // (bsa comp*, bit) -> bool; any current state has the flag bit
     constexpr uintptr_t SageParam = 0x1011428;          // (actor) -> sage common param comp
     constexpr uintptr_t SageParamItem = 0x113b3bc;      // (sage param comp) -> object with the u32 sage type at +0xc4
     constexpr uintptr_t RiderComp = 0x1152394;          // (actor) -> rider comp (comp 107)

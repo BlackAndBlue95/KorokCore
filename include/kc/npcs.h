@@ -33,6 +33,13 @@ KC_API bool kc_mount(void *rider, void *horse, uint32_t kind, uint32_t seat);
 // dismount the rider; mode goes to the game as its low 32 bits, used when the rider state is 1; flag as the game's bool
 // (1 in its own calls); false if the rider has no rider component; game thread
 KC_API bool kc_dismount(void *rider, uint32_t mode, bool flag);
+// The actor's behaviour state arbiter holds five current state ids (0..283). On the player, 71 is a ladder, 19 a dive,
+// 94 a glide and 33 a fall.
+#define KC_BSA_STATES 5
+// the current state ids; false when the actor has no arbiter
+KC_API bool kc_bsa_states(void *actor, uint32_t out[KC_BSA_STATES]);
+// true when a current state carries flag bit (0..63); the game asks bit 22 for climbing
+KC_API bool kc_bsa_flag(void *actor, uint32_t bit);
 // the state of the rider in a seat of a ridable actor (a horse, a vehicle): 0 for an empty seat; 1 while the rider
 // drives, the only state in which the game hands the stick to the ridden actor; game thread
 KC_API int32_t kc_ride_state(void *ridable, int32_t seat);

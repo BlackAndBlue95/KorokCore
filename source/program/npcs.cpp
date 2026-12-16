@@ -38,6 +38,9 @@ namespace {
     constexpr int32_t MoveGearMin = 1, MoveGearMax = 3;
     constexpr uintptr_t HorseSpeedRow = 0x34;
     constexpr int32_t HorseSpeedRows = 5, HorseGears = 4;
+    // the bsa state record: five current state ids from +0x84; the game has 0x11c states and 64 flag bits
+    constexpr uintptr_t BsaCurrent = 0x84;
+    constexpr uint32_t BsaFlagBits = 64;
 
     // a GameData reference as the game passes it: entry, index, valid byte
     struct GameRef {
@@ -174,6 +177,19 @@ bool kc_dismount(void* rider, uint32_t mode, bool flag) {
     void* comp = rider ? At<void* (*)(void*)>(game::RiderComp)(rider) : nullptr;
     if (!comp) return false;
     return At<bool (*)(void*, uintptr_t, bool)>(game::Dismount)(comp, mode, flag);
+}
+
+bool kc_bsa_states(void* actor, uint32_t out[KC_BSA_STATES]) {
+    void* bsa = kc_component(actor, kc::BsaRef);
+    void* record = bsa && out ? At<void* (*)(void**)>(game::BsaStates)(&bsa) : nullptr;
+    if (!record) return false;
+    memcpy(out, static_cast<char*>(record) + kc::BsaCurrent, KC_BSA_STATES * sizeof(uint32_t));
+    return true;
+}
+
+bool kc_bsa_flag(void* actor, uint32_t bit) {
+    void* bsa = kc_component(actor, kc::BsaRef);
+    return bsa && bit < kc::BsaFlagBits && (At<uint32_t (*)(void**, uint32_t)>(game::BsaFlag)(&bsa, bit) & 1);
 }
 
 int32_t kc_ride_state(void* ridable, int32_t seat) {
