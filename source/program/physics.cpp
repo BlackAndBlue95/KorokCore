@@ -36,7 +36,7 @@ namespace {
     constexpr uintptr_t NodeMatrixVt = 0xd0;
 
     // the actor's live physics entity; its layer is the low six bits of +8
-    constexpr uintptr_t ActorEntity = 0x140, EntityLayer = 0x8;
+    constexpr uintptr_t BodyEntity = 0x140, EntityLayer = 0x8;
     constexpr uint32_t LayerBits = 0x3f;
 
     // the layer mask table: count and mask array
@@ -218,7 +218,15 @@ using kc::At;
 using kc::Field;
 namespace game = kc::game;
 
-void* kc_body(void* actor) { return actor ? At<void* (*)(void*)>(game::CctBody)(actor) : nullptr; }
+void* kc_body(void* actor) {
+    if (!actor) return nullptr;
+    if (void* body = At<void* (*)(void*)>(game::CctBody)(actor)) return body;
+    // a prop has no character body; its first named body is its own
+    void* physics = At<void* (*)(void*)>(game::PhysicsComponent)(actor);
+    void** const table = physics ? Field<void**>(physics, kc::BodyTable) : nullptr;
+    if (!table || Field<int32_t>(physics, kc::BodyCount) < 1 || !table[0]) return nullptr;
+    return Field<void*>(table[0], kc::EntryBody);
+}
 
 bool kc_body_velocity(void* actor, float out[3]) {
     void* c = kc::Controller(actor);
@@ -325,13 +333,15 @@ bool kc_body_motion_set(void* actor, int32_t mode) {
 }
 
 int32_t kc_body_layer(void* actor) {
-    void* live = actor ? Field<void*>(actor, kc::ActorEntity) : nullptr;
+    void* body = kc_body(actor);
+    void* live = body ? Field<void*>(body, kc::BodyEntity) : nullptr;
     return live ? int32_t(Field<uint32_t>(live, kc::EntityLayer) & kc::LayerBits) : -1;
 }
 
 bool kc_body_layer_set(void* actor, int32_t layer) {
-    if (!actor || layer < 0 || layer >= KC_LAYER_COUNT) return false;
-    At<void (*)(void*, uint32_t)>(game::BodyLayerSet)(actor, uint32_t(layer));
+    void* body = kc_body(actor);
+    if (!body || layer < 0 || layer >= KC_LAYER_COUNT) return false;
+    At<void (*)(void*, uint32_t)>(game::BodyLayerSet)(body, uint32_t(layer));
     return true;
 }
 
@@ -346,15 +356,17 @@ bool kc_layer_mask(int32_t index, uint32_t* out) {
 }
 
 bool kc_body_mask_set(void* actor, uint32_t mask) {
-    if (!actor) return false;
-    At<void (*)(void*, uint32_t)>(game::BodyMaskSet)(actor, mask);
+    void* body = kc_body(actor);
+    if (!body) return false;
+    At<void (*)(void*, uint32_t)>(game::BodyMaskSet)(body, mask);
     return true;
 }
 
 bool kc_body_mask_index_set(void* actor, int32_t index) {
     uint32_t mask;
-    if (!actor || !kc_layer_mask(index, &mask)) return false;
-    At<void (*)(void*, uint32_t)>(game::BodyMaskIndexSet)(actor, uint32_t(index));
+    void* body = kc_body(actor);
+    if (!body || !kc_layer_mask(index, &mask)) return false;
+    At<void (*)(void*, uint32_t)>(game::BodyMaskIndexSet)(body, uint32_t(index));
     return true;
 }
 

@@ -38,7 +38,7 @@ enum {
 };
 
 // Physics calls run on the actor's update thread, unless a comment says otherwise.
-// the actor's main rigid body (a character's is its controller's), NULL when it has none
+// the actor's main rigid body: its character body, or a prop's first named body; NULL when it has none
 KC_API void *kc_body(void *actor);
 // linear velocity of the actor's controller in m/s, or of its body when it has no controller
 KC_API bool kc_body_velocity(void *actor, float out[3]);

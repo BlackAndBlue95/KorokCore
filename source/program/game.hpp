@@ -330,9 +330,9 @@ namespace kc::game {
     constexpr uintptr_t EntityMass = 0x2320df0;          // (mass holder: [entity+0x10]+8) -> float
     constexpr uintptr_t BodyImpulse = 0xcf600c;          // (body, const float impulse[3]) velocity += impulse / mass, under the body lock
     constexpr uintptr_t BodyMotion = 0xe8be30;           // (body, mode 1 or 2)
-    constexpr uintptr_t BodyLayerSet = 0x102a068;        // (actor, layer 0..25)
-    constexpr uintptr_t BodyMaskSet = 0xed9a98;          // (actor, layer mask)
-    constexpr uintptr_t BodyMaskIndexSet = 0x10823c8;    // (actor, layer index); the mask comes from the table
+    constexpr uintptr_t BodyLayerSet = 0x102a068;        // (body, layer 0..25)
+    constexpr uintptr_t BodyMaskSet = 0xed9a98;          // (body, layer mask)
+    constexpr uintptr_t BodyMaskIndexSet = 0x10823c8;    // (body, layer index); the mask comes from the table
     constexpr uintptr_t LayerMaskGlobal = 0x462e038;     // GOT slot; **slot is the mask table's owner
     constexpr uintptr_t BodyMassSet = 0x6ba934;          // (physics object, alias, priority, scale)
     constexpr uintptr_t PhysicsObject = 0x683504;        // (actor) -> the physics object at actor+0x228 +0x288
