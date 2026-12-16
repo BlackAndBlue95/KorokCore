@@ -87,4 +87,5 @@ namespace kc {
     void StartVersion();
     bool BuildOk();
     void AppendLog(const char* text, size_t size);
+    int OnEmit(const kc_plugin* p, bool sound, kc_emit_fn fn, void* user);
 }

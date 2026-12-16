@@ -205,4 +205,37 @@ namespace kc::game {
 
     // version
     constexpr uint8_t BuildId[8] = {0x9b, 0x4e, 0x43, 0x65, 0x05, 0x01, 0xa4, 0xd4};   // main's build id, TotK 1.2.1 (first 8 of 20 bytes)
+
+    // effects
+    constexpr uintptr_t EffectHolder = 0x1066da0;      // (actor) -> [actor+0x228] + 0x68, 0 if none
+    constexpr uintptr_t EffectEmit = 0x9ffe64;         // (XLink user, const char* key, handle*, 0); user+0x19 & 0x8 picks the Effect manager
+    constexpr uintptr_t EffectMove = 0x1daf314;        // (handle*, vec3 pos, vec3 scale)
+    constexpr uintptr_t EffectMatrix = 0x13b1bd0;      // (handle*, mat34*, vec3 scale)
+    constexpr uintptr_t EffectFade = 0xb94c7c;         // (handle*, int frames)
+    constexpr uintptr_t EffectFadeByKey = 0xaf78bc;    // (handle*, int frames)
+    constexpr uintptr_t EffectKill = 0xbbccac;         // (handle*)
+    constexpr uintptr_t EffectProperty = 0x698a0c;     // (holder, u32 property hash, s32 value)
+
+    // sound
+    constexpr uintptr_t AudioObject = 0x463a000;       // GOT: holds the address of the audio object variable (0x47198c8)
+    constexpr uintptr_t AudioVolume = 0xf300ec;        // (audio, float 0..128, int bus 0..2)
+    constexpr uintptr_t BgmOwnerFn = 0x1c950dc;        // () -> the BGM owner; its +0x38 is the BGM module
+    constexpr uintptr_t BgmStart = 0x1c95104;          // (BGM module, const char** name, sret handle)
+    constexpr uintptr_t BgmStop = 0x19fb958;           // (handle*): the object in handle+0 is stopped
+    constexpr uintptr_t BgmStopByName = 0x1a23d94;     // (BGM owner, const char** name, int fade)
+    constexpr uintptr_t BgmSceneOff = 0x1ec2c2c;       // ()
+    constexpr uintptr_t BgmTableOwner = 0x1017a44;     // () -> owner of the BGM table at +0x38
+    constexpr uintptr_t BgmFind = 0x101765c;           // (table, void** entry, u32 hash) -> bool
+    constexpr uintptr_t BgmSetS32 = 0x1138d48;         // (void** entry, u32 property hash, s32 value)
+    constexpr uintptr_t ScreenSoundVt = 0x278;         // screen vtable slot: (screen, const char* sound key)
+    constexpr uintptr_t VoiceManager = 0xfa853c;       // () -> the first live entry of the manager list at 0x46a4100 (0 if none)
+    constexpr uintptr_t VoiceStart = 0x1a1b2d0;        // (voices, evtm name, cue, u32 0, const char* "", u32 0); the return value is not used
+    constexpr uintptr_t EmptyString = 0x462e1b8;       // GOT: holds the address of the game's empty string
+    constexpr uintptr_t EventManagerGot = 0x462e3e8;   // GOT: holds the address of the event manager variable (0x47258c8)
+    constexpr uintptr_t EventMetaCount = 0xeb0, EventMetaEntries = 0xeb8, EventMetaList = 0x58;   // list object +0x58 of the event manager: entry count, entry array
+    constexpr uintptr_t MetaLoaderGot = 0x462fe48;     // GOT: holds the address of the loader variable (0x46ba270); its object +0x38 is the metadata manager
+    constexpr uintptr_t MetaLoaderField = 0x38;
+    constexpr uintptr_t MetaLoad = 0x1033270;          // (metadata manager, sead string*) -> the loaded resource, NULL until it is ready
+    constexpr uintptr_t MessageSystem = 0x1dd8204;     // () -> the message system (once-initialised getter)
+    constexpr uintptr_t MetaStartSlot = 0x78;          // metadata entry vtable: start after the bind (vt+0 takes the message system)
 }
