@@ -33,6 +33,8 @@ KC_API int kc_net_request(bool wait);
 KC_API bool kc_net_available(void);
 // Gives the connection back. Any thread.
 KC_API void kc_net_release(void);
+
+// The calls below return KC_NET_ENOINIT until kc_net_init has succeeded.
 // Resolves a host name to an IPv4 address in network byte order. Blocks until the resolver answers. Any thread.
 KC_API int kc_net_lookup(const char *host, uint32_t *ipv4);
 

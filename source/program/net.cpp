@@ -196,10 +196,12 @@ void kc_net_release(void) {
 
 int kc_net_lookup(const char* host, uint32_t* ipv4) {
     if (!host || !ipv4) return KC_EARGS;
+    if (!kc::Ready()) return KC_NET_ENOINIT;
     return kc::Lookup(host, ipv4);
 }
 
 int kc_net_tcp(void) {
+    if (!kc::Ready()) return KC_NET_ENOINIT;
     const int fd = nn::socket::Socket(nn::socket::Family_Inet, nn::socket::Type_Stream, nn::socket::Protocol_Tcp);
     if (fd < 0) return kc::Fail();
     if (nn::socket::Fcntl(fd, kc::FSetFl, kc::ONonBlock) < 0) {
@@ -212,36 +214,42 @@ int kc_net_tcp(void) {
 
 int kc_net_connect(int fd, uint32_t ipv4, uint16_t port) {
     if (fd < 0) return KC_EARGS;
+    if (!kc::Ready()) return KC_NET_ENOINIT;
     return kc::Connect(fd, ipv4, port);
 }
 
 int kc_net_connect_result(int fd) {
     if (fd < 0) return KC_EARGS;
+    if (!kc::Ready()) return KC_NET_ENOINIT;
     return kc::ConnectResult(fd);
 }
 
 int kc_net_send(int fd, const void* buf, uint32_t size) {
     if (fd < 0 || (!buf && size)) return KC_EARGS;
+    if (!kc::Ready()) return KC_NET_ENOINIT;
     if (!size) return 0;
     return kc::Transfer(nn::socket::Send(fd, buf, size, nn::socket::MsgFlag_None));
 }
 
 int kc_net_recv(int fd, void* buf, uint32_t size) {
     if (fd < 0 || (!buf && size)) return KC_EARGS;
+    if (!kc::Ready()) return KC_NET_ENOINIT;
     if (!size) return 0;
     return kc::Transfer(nn::socket::Recv(fd, buf, size, nn::socket::MsgFlag_None));
 }
 
 int kc_net_poll(int fd, uint32_t events, int timeout_ms) {
     if (fd < 0 || (events & ~(KC_NET_READ | KC_NET_WRITE))) return KC_EARGS;
+    if (!kc::Ready()) return KC_NET_ENOINIT;
     return kc::Poll(fd, events, timeout_ms);
 }
 
 int kc_net_select(int fd, uint32_t events, int timeout_ms) {
     if (fd < 0 || fd >= kc::NetFdSetSize || (events & ~(KC_NET_READ | KC_NET_WRITE))) return KC_EARGS;
+    if (!kc::Ready()) return KC_NET_ENOINIT;
     return kc::Select(fd, events, timeout_ms);
 }
 
 void kc_net_close(int fd) {
-    if (fd >= 0) nn::socket::Close(fd);
+    if (fd >= 0 && kc::Ready()) nn::socket::Close(fd);
 }
