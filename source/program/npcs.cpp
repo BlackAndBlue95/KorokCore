@@ -1,4 +1,5 @@
 #include "core.hpp"
+#include "hash.hpp"
 
 using kc::At;
 using kc::Field;
@@ -184,8 +185,8 @@ bool kc_dismount(void* rider, uint32_t mode, bool flag) {
 namespace {
     // the horse registry: the player's system item 21, read as the game's horse query reads it
     void* HorseComp() {
-        void* root = *At<void**>(game::PlayerDataRoot);
-        void* data = root ? At<void* (*)(void*)>(game::PlayerData)(root) : nullptr;
+        void* root = *At<void**>(game::SystemScene);
+        void* data = root ? At<void* (*)(void*)>(game::SceneSystems)(root) : nullptr;
         if (!data || Field<int32_t>(data, PlayerDataCount) < static_cast<int32_t>(HorseSystemItem + 1)) return nullptr;
         void* items = Field<void*>(data, PlayerDataItems);
         void* item = items ? Field<void*>(items, HorseItemOffset) : nullptr;
@@ -232,7 +233,7 @@ bool kc_talked_get(void* actor, bool* talked) {
     kc::GameRef ref = {nullptr, 0, 0};
     bool value = true;
     if (At<bool (*)(void*, kc::GameRef*, uint32_t)>(game::StructFind)(gmd, &ref, kc::HaveTalkedHash)) {
-        const uint32_t id = At<uint32_t (*)(const char*, uint32_t)>(game::ActorIdHash)(Field<const char*>(actor, kc::ActorNameOffset), 0);
+        const uint32_t id = kc::Hash(Field<const char*>(actor, kc::ActorNameOffset));
         uint8_t local = 1;
         At<void (*)(void*, uint8_t*, kc::GameRef*, uint32_t)>(game::StructGetBool)(gmd, &local, &ref, id);
         value = local != 0;
@@ -257,7 +258,7 @@ namespace {
         flags = static_cast<uint8_t>(flags & ~kc::TalkedSetBit);
         kc::GameRef ref = {nullptr, 0, 0};
         At<bool (*)(void*, kc::GameRef*, uint32_t)>(game::StructFind)(gmd, &ref, kc::HaveTalkedHash);
-        const uint32_t id = At<uint32_t (*)(const char*, uint32_t)>(game::ActorIdHash)(Field<const char*>(owner, kc::ActorNameOffset), 0);
+        const uint32_t id = kc::Hash(Field<const char*>(owner, kc::ActorNameOffset));
         At<void (*)(void*, bool, kc::GameRef*, uint32_t)>(game::TalkedWrite)(gmd, (flags & kc::TalkedBit) != 0, &ref, id);
     }
 }

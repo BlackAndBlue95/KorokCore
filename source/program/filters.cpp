@@ -118,22 +118,25 @@ namespace {
         return armed;
     }
 
+    // the AS request: the play call stores the rate into the slot's rate field, as kc_as_rate_set does
+    constexpr uintptr_t RequestActor = 0, RequestCommand = 8, RequestRate = 0x14;
+
     uint64_t (*AsNext)(void*, uint32_t);
+    // the filters' changes last for this request only
     uint64_t AsRequest(void* req, uint32_t flag) {
         if (anims.count == 0) return AsNext(req, flag);
-        // request+0 actor, +8 command name, +0x18 rate; the filters' changes last for this request only
-        void* actor = Field<void*>(req, 0);
-        const char* command = Field<const char*>(req, 8);
-        const float rate = Field<float>(req, 0x18);
+        void* actor = Field<void*>(req, RequestActor);
+        const char* command = Field<const char*>(req, RequestCommand);
+        const float rate = Field<float>(req, RequestRate);
         const char* rewritten = command;
         float value = rate;
         for (size_t i = 0; i < anims.count; i++)
             if (!anims.at[i].fn(actor, &rewritten, &value, anims.at[i].user)) return 0;
-        Field<const char*>(req, 8) = rewritten;
-        Field<float>(req, 0x18) = value;
+        Field<const char*>(req, RequestCommand) = rewritten;
+        Field<float>(req, RequestRate) = value;
         const uint64_t r = AsNext(req, flag);
-        Field<const char*>(req, 8) = command;
-        Field<float>(req, 0x18) = rate;
+        Field<const char*>(req, RequestCommand) = command;
+        Field<float>(req, RequestRate) = rate;
         return r;
     }
 

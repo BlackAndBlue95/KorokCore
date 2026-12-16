@@ -161,7 +161,6 @@ namespace kc::game {
     constexpr uintptr_t Mount = 0x80a274;               // (rider comp, ActorLink*, u32 kind, u32 seat) -> bool; kind 0 does nothing
     constexpr uintptr_t Dismount = 0x8096a8;            // (rider comp, u64 mode, bool flag) -> bool; mode is used as u32
     constexpr uintptr_t AffiliationComp = 0xfa8004;     // (actor) -> affiliation comp (comp 7); its s32 at +0x28 is the type
-    constexpr uintptr_t ActorIdHash = 0x89011c;         // (const char* name, seed) -> u32 actor id
     constexpr uintptr_t SystemItem = 0x11dc374;         // (mgr, index) -> system item; item 22 is the sage manager
     constexpr uintptr_t SageWarp = 0x1965ef0;           // (sage mgr, float x, float z), warps the sages
     constexpr uintptr_t SageWarpSoul = 0x19655d4;       // (sage mgr, float x, float z), warps the soul
@@ -172,8 +171,6 @@ namespace kc::game {
     constexpr uintptr_t TalkedOwnerComp = 0x686048;     // (actor) -> the comp at actor+0x228 +0x88, the talked write's target
     constexpr uintptr_t TalkedBusy = 0x10abb24;         // (comp, u64 0) -> bool; true while the comp is busy
     constexpr uintptr_t TalkedWrite = 0x1579334;        // (mgr, bool talked, ref, u32 actor id), writes the HaveTalked bool
-    constexpr uintptr_t PlayerDataRoot = 0x4728538;     // holds the system scene PlayerData reads
-    constexpr uintptr_t PlayerData = 0xcdc904;          // (scene) -> player data: count at +0x50, system item list at +0x58
     constexpr uintptr_t HorseOfItem = 0x15becd0;        // (system item 21) -> the horse comp
     constexpr uintptr_t HorseRegister = 0x197ff00;      // (horse comp, ActorLink* or null, u32 flag)
     constexpr uintptr_t HorseRegistered = 0x1995a54;    // (horse comp, ActorLink*) -> bool; the link is the registered horse
@@ -199,7 +196,7 @@ namespace kc::game {
     constexpr uintptr_t ConnectedCreate = 0x117f4a4;    // create and connect (from sub_117ac64)
     constexpr uintptr_t ConnectedCreateSync = 0x140cb58;  // create and connect, synchronous (from sub_140cae0)
     constexpr uintptr_t DamageTotal = 0x64b490;         // str w9 in the Life apply (life x19): w9 = calc counters +0x1a8 and +0x1230, stored to life+0x18e8
-    constexpr uintptr_t AsRequest = 0x6b4fd0;           // (request, flag): request+0 actor, +8 command, +0x18 rate, +0x28 who
+    constexpr uintptr_t AsRequest = 0x6b4fd0;           // (request, flag) -> bool: +0 actor, +8 command, +0x10 slot, +0x14 rate
     constexpr uintptr_t CookAdd = 0x1a5f684;            // (pouch, dish) adds a cooked dish; dish fields as in kc_dish
     constexpr uintptr_t CookNames = 0x4307bb0;          // 8-byte pointers to the dish actor names, one per cooking kind
     constexpr uint32_t CookKinds = 0x48;
@@ -336,7 +333,6 @@ namespace kc::game {
     // actors
     constexpr uintptr_t ActorRegistry = 0x462ded8;     // GOT: **GOT is the registry, its tree root at +0x38
     constexpr uintptr_t EntryValid = 0x14c40fc, EntryActor = 0x140d310;         // (registry entry) -> bool, actor
-    constexpr uintptr_t NamedActors = 0x462e3e8;      // GOT: **GOT is the named-actor registry
     constexpr uintptr_t FindNamedActor = 0xf0abf8;     // (registry, const char** name, const char** instance) -> link or 0
     constexpr uintptr_t LinkToActorRef = 0x86a170;     // (link) -> ActorRef, returned through x8
     constexpr uintptr_t LinkToActor = 0x753530;        // (link) -> ActorRef, returned through x8
@@ -353,14 +349,12 @@ namespace kc::game {
     constexpr uintptr_t LodHoldSet = 0x6858a4;         // (LOD, k) sets bit k+3 of +0x90 atomically
     constexpr uintptr_t InfoTable = 0x462e3c8;         // GOT: the ActorInfo table singleton
     constexpr uintptr_t InfoFind = 0x14dc7bc;          // (table, u32 hash) -> record, name at +0x54
-    constexpr uintptr_t PauseMaskName = 0x89011c;      // (const char*) -> mask id
     constexpr uintptr_t PauseMaskPush = 0x8aa77c;      // (actor, mask id, flags)
     constexpr uintptr_t PauseMaskErase = 0x7fc9e0;     // (actor, mask id) -> bool
 
     // anim
     constexpr uintptr_t AnimStepEnd = 0x639f14;        // actor step, after the animation call returns (x19 = step)
     constexpr uintptr_t AsOf = 0x1082400;              // (actor) -> the AS object
-    constexpr uintptr_t AsPlay = 0x6b4fd0;             // (request, 0) -> bool
     constexpr uintptr_t AsSlotState = 0xd2881c;        // (AS, slot) -> slot state
     constexpr uintptr_t AsFrame = 0x1345e1c;           // (AS, slot) -> float
     constexpr uintptr_t AsLength = 0x6b604c;           // (AS, slot) -> float

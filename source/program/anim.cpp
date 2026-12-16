@@ -35,15 +35,15 @@ namespace {
     constexpr GraphSlots GraphBool = {0x298, 0xe8, 0x78};
     constexpr GraphSlots GraphVec3 = {0x2a0, 0x180, 0x80};
 
-    // the game's AS play request: actor, command, part, rate, two -1 defaults, and the ignore-same flag
+    // the game's AS play request; -1 in both options keeps the game's defaults, zero flags change nothing
     struct PlayRequest {
         void* actor;
         const char* command;
         uint32_t partial;
         float rate;
-        float start;
-        float blend;
-        uint8_t rest[0x10];
+        float options[2];
+        uint8_t flags[8];
+        void* who;
     };
     static_assert(sizeof(PlayRequest) == 0x30);
 
@@ -221,8 +221,8 @@ bool kc_as_rate_set(void* actor, int32_t slot, float rate) {
 
 bool kc_as_play(void* actor, const char* command, uint32_t partial, float rate) {
     if (!actor || !command) return false;
-    kc::PlayRequest request = {actor, command, partial, rate, -1.0f, -1.0f, {}};
-    return At<uint32_t (*)(kc::PlayRequest*, uint32_t)>(kc::game::AsPlay)(&request, 0) & 1;
+    kc::PlayRequest request = {actor, command, partial, rate, {-1.0f, -1.0f}, {}, nullptr};
+    return At<uint32_t (*)(kc::PlayRequest*, uint32_t)>(kc::game::AsRequest)(&request, 0) & 1;
 }
 
 bool kc_graph_get_int(void* graph, const char* name, int32_t* out) { return kc::GetGraph(graph, name, kc::GraphInt, out); }

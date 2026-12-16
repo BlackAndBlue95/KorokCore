@@ -2,6 +2,7 @@
 #include <cstring>
 
 #include "core.hpp"
+#include "hash.hpp"
 
 namespace kc {
 namespace {
@@ -121,9 +122,9 @@ void ForgetActor(void* actor) {
         return dx * dx + dy * dy + dz * dz <= s.r2;
     }
 
-    // the named-actor registry lookup that QueryFindActorPositionByName uses, with no flags
+    // the named-actor lookup that QueryFindActorPositionByName uses, with no flags; the event manager keeps the names
     void* FindByName(const char* name, const char* instance) {
-        void* registry = **At<void***>(game::NamedActors);
+        void* registry = **At<void***>(game::EventManagerGot);
         if (!registry || !name) return nullptr;
         const char* nameRef = name;
         const char* instanceRef = instance ? instance : "";
@@ -311,7 +312,7 @@ bool kc_lod_hold(void* actor, uint32_t k, bool on) {
 
 bool kc_actor_pause_mask(void* actor, const char* mask, uint32_t flags, bool on) {
     if (!actor || !mask) return false;
-    const uint32_t id = At<uint32_t (*)(const char*)>(game::PauseMaskName)(mask);
+    const uint32_t id = kc::Hash(mask);
     if (on) {
         At<void (*)(void*, uint32_t, uint32_t)>(game::PauseMaskPush)(actor, id, flags);
         return true;
