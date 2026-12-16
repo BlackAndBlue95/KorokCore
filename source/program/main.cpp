@@ -7,6 +7,7 @@ extern "C" void exl_main(void*, void*) {
     kc::StartInput();
     kc::StartEvents();
     kc::StartSaves();
+    kc::StartPlacement();
     kc::ArmHooks();
 }
 

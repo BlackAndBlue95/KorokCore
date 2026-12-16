@@ -163,6 +163,8 @@ void StartEvents() {
     AddFunc(&core, game::SceneLoaded, CoreOrder, Fn(LoadDone), Next(&LoadDoneNext));
     AddFunc(&core, game::SceneOpened, CoreOrder, Fn(Opened), Next(&OpenedNext));
 }
+
+int OnScene(kc_scene_fn fn, void* user) { return On(&core, scene, 0, fn, user); }
 }
 using kc::Fn;
 using kc::Next;

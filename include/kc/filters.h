@@ -40,6 +40,20 @@ typedef bool (*kc_anim_filter_fn)(void *actor, const char **command, float *rate
 
 KC_API int kc_filter_anim(kc_plugin *p, int order, kc_anim_filter_fn fn, void *user);
 
+// a placement entry of a Banc Actors list, as the game parses it; the accessors below read and write it
+typedef void (*kc_placement_fn)(void *entry, void *user);
+
+// runs after the game parses each placement entry, before the entry is created
+KC_API int kc_filter_placement(kc_plugin *p, int order, kc_placement_fn fn, void *user);
+KC_API const char *kc_placement_name(void *entry);
+KC_API uint64_t kc_placement_hash(void *entry);
+// the name is copied into a pool of 1024 names, each kept until the pool wraps
+KC_API void kc_placement_set_name(void *entry, const char *name);
+KC_API void kc_placement_set_hash(void *entry, uint64_t hash);
+
+// the actor a placement created under its Banc hash, NULL if none, or it has been deleted
+KC_API void *kc_actor_find_hash(uint64_t hash);
+
 // The cooked dish as the pouch add (sub_1a5f684) reads it, at the game's offsets. The effects list is the game's
 // intrusive list: its head is the link at +0x20 (prev at +0x20, next at +0x28), and each entry has its name pointer
 // at +0x00 (the string "None" for no effect), prev at +0x08 and next at +0x10. The entry is the link minus 8.

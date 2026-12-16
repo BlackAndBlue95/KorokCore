@@ -82,4 +82,6 @@ namespace kc {
     void RestoreSaved(bool fresh);
     void SeenPlayer(void* actor);
     void ForgetActor(void* actor);
+    int OnScene(kc_scene_fn fn, void* user);
+    void StartPlacement();
 }
