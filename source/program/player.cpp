@@ -94,7 +94,7 @@ void StartPlayer() { AddInline(&core, game::MainChooser, CoreOrder, MainChooser,
 
 int OnState(const kc_plugin* p, kc_state_fn fn, void* user) {
     int r = On(p, states, 0, fn, user);
-    if (r == KC_OK && states.count == 1 && (r = AddInline(&core, game::NodeSwitch, CoreOrder, Switched, nullptr)) != KC_OK)
+    if (r == KC_OK && states.count == 1 && (r = AddInline(&core, game::NodeSwitchTo, CoreOrder, Switched, nullptr)) != KC_OK)
         states.count = 0;
     return r;
 }

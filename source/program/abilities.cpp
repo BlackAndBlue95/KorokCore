@@ -120,7 +120,7 @@ namespace {
 
 int kc_on_ability(kc_plugin* p, kc_ability_fn fn, void* user) {
     int r = kc::On(p, kc::abilities, 0, fn, user);
-    if (r == KC_OK && kc::abilities.count == 1 && (r = kc::AddInline(&kc::core, kc::game::NodeSwitch, kc::CoreOrder, kc::SwitchedAbility, nullptr)) != KC_OK)
+    if (r == KC_OK && kc::abilities.count == 1 && (r = kc::AddInline(&kc::core, kc::game::NodeSwitchTo, kc::CoreOrder, kc::SwitchedAbility, nullptr)) != KC_OK)
         kc::abilities.count = 0;
     return r;
 }

@@ -441,6 +441,7 @@ namespace kc::game {
     // nodes
     constexpr uintptr_t NodeChild = 0x759d70;            // (node, const char** name, required) -> child index, 0xff if none
     constexpr uintptr_t NodeSwitch = 0x93d098;           // (node, child index): leaves the current child, enters this one
+    constexpr uintptr_t NodeSwitchTo = 0x93d138;         // (node, child index, flag) the switch itself; the player's selectors call it directly
     constexpr uintptr_t NodeDefinition = 0x98;           // vt offset: (node) -> definition, child count byte at +0x94
     constexpr uintptr_t NodeResult = 0x27e37f4;          // (node) -> state >> 30, the default result (+0x78)
     constexpr uintptr_t NodeSetup = 0x75b608;           // the default setup (+0xe8)
