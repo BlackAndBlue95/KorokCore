@@ -9,8 +9,7 @@ namespace {
     constexpr size_t MaxRedirects = 64;
     constexpr size_t MaxServed = 64;
     constexpr size_t NameSize = 128;
-    constexpr size_t RingSlots = 16;
-    constexpr uint32_t RingSize = 256;
+    constexpr uint32_t RequestNameSize = 256;
 
     // the game's device offsets: the mount name, a FileObj's handle, position and flag, the device's status
     constexpr uintptr_t MountName = 0x60, Status = 0x5c;
@@ -107,20 +106,18 @@ namespace {
     uint32_t ResourceRequest(void* mgr, void* req, const char** name, void* info) {
         if (!name || !*name) return ResourceNext(mgr, req, name, info);
         const size_t n = std::strlen(*name);
-        if (n >= RingSize) return ResourceNext(mgr, req, name, info);
+        if (n >= RequestNameSize) return ResourceNext(mgr, req, name, info);
 
-        // a ring of copies: the rewritten name must outlive this call only, and nested requests take other slots
-        static constinit char ring[RingSlots][RingSize];
-        static constinit uint32_t cursor;
-        char* buf = ring[cursor++ % RingSlots];
+        // loader threads request at once, so each call rewrites its own copy; the game copies it (main+0x7b7354)
+        char buf[RequestNameSize];
         std::memcpy(buf, *name, n + 1);
         for (size_t i = 0; i < redirectCount; i++)
             if (std::strcmp(buf, redirects[i].from) == 0) {
-                std::strncpy(buf, redirects[i].to, RingSize - 1);
-                buf[RingSize - 1] = 0;
+                std::strncpy(buf, redirects[i].to, RequestNameSize - 1);
+                buf[RequestNameSize - 1] = 0;
                 break;
             }
-        filters.Run(buf, RingSize);
+        filters.Run(buf, RequestNameSize);
 
         const char* rewritten = buf;
         return ResourceNext(mgr, req, &rewritten, info);
