@@ -104,6 +104,7 @@ namespace kc {
     void SeenPlayer(void* actor);
     void ForgetActor(void* actor);
     bool SetHeldLife(const char* name, int32_t value);
+    bool SetLifeCounters(void* actor, int32_t life);
     void TickWorldFlags();
     int OnScene(kc_scene_fn fn, void* user);
     void StartVersion();

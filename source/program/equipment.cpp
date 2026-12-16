@@ -110,12 +110,13 @@ uint32_t kc_weapon_type(void* actor, uint32_t slot) {
 }
 
 namespace kc {
+// the counters only: the life message, applied outside an enemy's own update, adds the life instead of setting it
 bool SetHeldLife(const char* name, int32_t value) {
     void* player = kc_player_actor();
     bool set = false;
     for (uint32_t s = 0; player && s <= LastHeldSlot; ++s) {
         void* held = kc_equipped(player, s);
-        if (held && !strcmp(kc_actor_name(held), name)) set = kc_life_set(held, value, 0, 0) || set;
+        if (held && !strcmp(kc_actor_name(held), name)) set = SetLifeCounters(held, value) || set;
     }
     return set;
 }

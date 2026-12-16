@@ -202,6 +202,10 @@ bool kc_life_get(void* actor, int32_t* out) {
     return true;
 }
 
+namespace kc {
+bool SetLifeCounters(void* actor, int32_t life) { return SetCounters(actor, life, nullptr); }
+}
+
 // bit 0 of the flags sets the life, 0x10 the max; the player's set-life node sends 0x281
 bool kc_life_set(void* actor, int32_t life, int32_t extra_life, int32_t break_life) {
     const bool player = actor == kc_player_actor();
