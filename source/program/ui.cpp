@@ -5,7 +5,7 @@ namespace kc {
 namespace {
     // nn::ui2d::Pane
     constexpr uintptr_t Translate = 0x30, Flags = 0x58;
-    constexpr uint8_t Visible = 0x1;
+    constexpr uint8_t Visible = 0x1, Moved = 0x10;
 }
 }
 
@@ -40,6 +40,7 @@ void kc_pane_move(void* pane, float x, float y) {
     if (!pane) return;
     Field<float>(pane, kc::Translate) = x;
     Field<float>(pane, kc::Translate + 4) = y;
+    Field<uint8_t>(pane, kc::Flags) |= kc::Moved;
 }
 
 // the pane's property setter, id 0x10 being alpha
