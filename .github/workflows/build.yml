@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     container: devkitpro/devkita64
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install Python
         run: command -v python3 || (apt-get update && apt-get install -y --no-install-recommends python3)
       # nothing in KorokCore uses compiler TLS, so it builds the same way as on a stock aarch64-none-elf GCC
