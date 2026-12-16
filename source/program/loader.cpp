@@ -124,14 +124,14 @@ namespace {
         return kc_config_string(Self(), file, value, sizeof(value)) && !strcmp(value, "0");
     }
 
-    void AddRow(const Nro& n) {
-        char label[NameSize];
-        snprintf(label, sizeof(label), "%.*s", int(strlen(n.file) - 4), n.file);
-        const int r = kc_settings_toggle(Self(), n.file, label, true);
-        if (r != KC_OK) kc_log("korokcore: %s has no row in the settings (%d)", n.file, r);
+    // its page is named after the file until the plugin names it
+    void AddPage(const Nro& n) {
+        char title[NameSize];
+        snprintf(title, sizeof(title), "%.*s", int(strlen(n.file) - 4), n.file);
+        if (!AddPluginPage(n.file, title)) kc_log("korokcore: %s has no page in the settings", n.file);
     }
 
-    // the row's caption says how the plugin's start went
+    // the caption of its page's row and load toggle says how the plugin's start went
     void Report(const Nro& n) {
         char text[HelpSize];
         if (!n.refused)
@@ -139,12 +139,13 @@ namespace {
         else if (n.stopped)
             snprintf(text, sizeof(text), "%s stopped the game while it started, so it was turned off. Turn it on to try it again.", n.file);
         else if (n.refused == TurnedOff)
-            snprintf(text, sizeof(text), "%s is off. Turning it on takes effect the next time the game starts.", n.file);
+            snprintf(text, sizeof(text), "%s is off, so its settings aren't here. Turning it on takes effect the next time the game starts.", n.file);
         else if (n.missing[0])
             snprintf(text, sizeof(text), "%s did not load: %s (%s).", n.file, n.refused, n.missing);
         else
             snprintf(text, sizeof(text), "%s %s: %s.", n.file, n.loaded ? "did not start" : "did not load", n.refused);
-        kc_settings_help(Self(), n.file, text);
+        const PluginState state = !n.refused ? PluginState::Running : n.refused == TurnedOff || n.stopped ? PluginState::Off : PluginState::Failed;
+        PluginReport(n.file, state, text);
     }
 
     // reads the plugin into a page-aligned buffer of the game's heap, which nn::ro maps as the module's memory
@@ -234,7 +235,9 @@ namespace {
             n.refused = "it exports no kc_plugin_main";
             return;
         }
+        PluginsFrom(n.file);
         reinterpret_cast<void (*)()>(main)();
+        PluginsFrom(nullptr);
     }
 
     void LoadPlugins() {
@@ -247,7 +250,7 @@ namespace {
             kc_log("korokcore: %s stopped the game while it started last time; it stays off until it is turned on in the settings", last);
         }
         for (size_t i = 0; i < nroCount; i++) {
-            AddRow(nros[i]);
+            AddPage(nros[i]);
             nros[i].stopped = !strcmp(nros[i].file, last);
         }
         nn::ro::Initialize();

@@ -11,6 +11,7 @@ namespace {
     constinit kc_plugin plugins[MaxPlugins];
     constinit size_t pluginCount;
     constinit bool closed;
+    constinit const char* starting;
 
     constinit Callbacks<kc_fn, MaxCallbacks> init;
     constinit Callbacks<kc_module_fn, MaxCallbacks> moduleReady;
@@ -67,6 +68,8 @@ void StartSites() {
 void RunInit() { init.Run(); }
 void RunModuleReady(uint32_t index) { moduleReady.Run(index); }
 
+void PluginsFrom(const char* file) { starting = file; }
+
 void RunFrame() {
     frames.fetch_add(1, std::memory_order_relaxed);
     TickWorldFlags();
@@ -78,7 +81,7 @@ void RunFrame() {
 kc_plugin* kc_register(const char* name, uint32_t version) {
     if (!name || version > KC_VERSION || kc::closed || kc::pluginCount == kc::MaxPlugins) return nullptr;
     kc_plugin* p = &kc::plugins[kc::pluginCount];
-    *p = {name, static_cast<uint32_t>(kc::pluginCount++)};
+    *p = {name, static_cast<uint32_t>(kc::pluginCount++), kc::starting};
     return p;
 }
 

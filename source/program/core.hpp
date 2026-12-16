@@ -12,6 +12,7 @@
 struct kc_plugin {
     const char* name;
     uint32_t index;
+    const char* file;    // the NRO it registered from, or NULL
 };
 
 namespace kc {
@@ -87,6 +88,12 @@ namespace kc {
 
     void StartModule();
     void StartPlugins();
+    // the NRO whose kc_plugin_main is running, or NULL
+    void PluginsFrom(const char* file);
+    // an NRO's settings page; its load toggle is KorokCore's setting of the file name
+    bool AddPluginPage(const char* file, const char* title);
+    enum class PluginState : uint8_t { Running, Off, Failed };
+    void PluginReport(const char* file, PluginState state, const char* text);
     void** Modules(uint32_t* count);
 
     void RunInit();

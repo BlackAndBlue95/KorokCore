@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstddef>
@@ -9,23 +10,35 @@
 
 namespace kc {
 namespace {
-    constexpr size_t MaxSettings = 32, MaxOptions = 8, KeySize = 32, LabelSize = 48, HelpSize = 160, OptionSize = 24;
+    constexpr size_t MaxSettings = 256, MaxPages = MaxPlugins, PageSettings = 30, MaxOptions = 32;
+    constexpr size_t KeySize = 32, LabelSize = 48, HelpSize = 160, OptionSize = 24, TitleSize = 32;
+    constexpr size_t ArenaSize = 0x8000;
     constexpr uint32_t MaxSteps = 100;
+    // a float holds every whole number up to this
+    constexpr int32_t MaxWhole = 1 << 24;
 
     // our rows' option ids come after the game's (0 to 13); its message labels print an id with two digits
-    constexpr uint32_t FirstId = 20, SeparatorId = 98, ButtonId = 99;
-    static_assert(FirstId + MaxSettings <= SeparatorId);
+    constexpr uint32_t FirstId = 20, ButtonId = 99;
+    // the rows the views share: a page's toggles, a page's other settings, then the list's buttons
+    constexpr size_t MaxSlots = ButtonId - FirstId;
+    static_assert(PageSettings + 1 + PageSettings + MaxPages <= MaxSlots);
+    static_assert(MaxOptions <= MaxSteps + 1);
+
     constexpr char OptionsFile[] = "LayoutMsg/SystemOption_00";
     constexpr char TitlePane[] = "T_Title_00";
     constexpr char NoActionText[] = "Press A";
+    constexpr char LoadLabel[] = "Load when the game starts";
+    constexpr char OpenText[] = "Open settings", OffText[] = "Not running", ErrorText[] = "Did not start";
 
-    // the KorokCore button: a copy of the amiibo button, under it
+    // the KorokCore button, under the amiibo button, and the list's buttons are copies of it
     constexpr char AmiiboPart[] = "Pa_AmiiboBtn_00";
     constexpr char AmiiboPicture[] = "P_amiibo_00";
+    // the text of the enabled look, then of the disabled look; a list button's name takes the second
     constexpr char ButtonPanes[][10] = {"T_Text_00", "T_Text_01"};
+    constexpr char WidthPane[] = "N_BtnWidth_00";
     constexpr char ButtonText[] = "KorokCore";
     constexpr char ButtonHelp[] = "Settings for the mods built on KorokCore.";
-    constexpr char PageTitle[] = "KorokCore";
+    constexpr char ListTitle[] = "KorokCore";
     // the logo the button shows in place of the amiibo picture, served from the module
     constexpr char LogoFile[] = "UI/Tex/KorokCore/Logo.bntx";
 
@@ -33,16 +46,16 @@ namespace {
     constexpr size_t CaptionColumns = 46, CaptionSize = 256;
 
     constexpr uint32_t BackButton = KC_PAD_B, ResetButton = KC_PAD_Y;
-    // rows off the page move this far down, out of the cursor's reach
+    // rows off the view move this far down, out of the cursor's reach
     constexpr float Away = 10000.0f;
     // updates between refreshes of action text
     constexpr uint32_t RefreshUpdates = 15;
-    // frames without an Options update before the buttons go back to the game
+    // frames without an Options update before the buttons go back to the game and changes are written
     constexpr uint32_t QuietFrames = 2;
 
     // the game's option table, at the UI manager's +0x5a0
     constexpr uintptr_t UiOptions = 0x5a0;
-    constexpr size_t MaxEntries = 64;
+    constexpr size_t MaxEntries = 96;
 
     enum RowKind : uint32_t { RowToggle, RowChoice, RowAmiibo, RowSeparator };
 
@@ -51,7 +64,7 @@ namespace {
         RowKind kind;
         uint32_t extra;           // copied into the row
         uint32_t reserved0;
-        uint32_t count;           // a choice row's options
+        uint32_t count;           // a choice row's options; its steps read this, so a row can be given another setting
         uint32_t reserved1;
         const uint32_t* names;    // per option, an index into the game's value names; a step writes that name's hash
         uint32_t flag;            // GameData hash of the value; ours have 0, which no flag has, so the game's reads and writes miss
@@ -89,10 +102,17 @@ namespace {
     // a row holds its part at +0x20; a part (a separator is one) holds its nn::ui2d pane at +0x18
     constexpr uintptr_t RowPart = 0x20, PartPane = 0x18;
     constexpr size_t PartSize = 0x98;
+    // the Init calls copy the entry's id and flag into the row, then read the label and value text by the id
     constexpr uintptr_t ToggleId = 0x2c, ToggleFlag = 0x30, ChoiceId = 0x48, ChoiceIndex = 0x4c;
+    constexpr uintptr_t ChoiceLeft = 0x38;
     constexpr uintptr_t ButtonOn = 0x89;          // a toggle button's state
     constexpr uintptr_t ButtonPress = 0x38;       // vtable
-    constexpr uintptr_t PaneParent = 0x18, PaneY = 0x34, PaneFlags = 0x58;
+    // a pane's place among its siblings, as ui2d links them: previous, next; a pane on no list links to itself
+    constexpr uintptr_t PaneLink = 0x8;
+    constexpr uintptr_t PaneParent = 0x18, PaneX = 0x30, PaneY = 0x34, PaneWidth = 0x50, PaneFlags = 0x58;
+    // a text pane's ID: the game sets text on every pane whose ID is "@" and the name asked for, or "@" and its own name
+    constexpr uintptr_t TextId = 0xe0;
+    constexpr char OwnNameId[] = "@";
     constexpr uintptr_t PaneMaterial = 0x58;      // vtable (pane, index) -> its material
     constexpr uintptr_t MaterialTexMaps = 0x18, TexMapTexture = 0x8;
     constexpr size_t HandleSize = 0x28;
@@ -117,43 +137,69 @@ namespace {
     struct Setting {
         kc_plugin* owner;
         char key[KeySize];
-        char label[LabelSize];
-        char help[HelpSize];
+        uint32_t label, help, options;    // in the arena; a choice's option names follow one another
         Kind kind;
+        bool whole;               // an int setting: whole numbers, stored without a fraction
+        uint8_t page;
         uint32_t count;           // positions: a choice's options, a slider's steps plus one, 1 for a toggle or an action
-        char option[MaxOptions][OptionSize];
         float min, max, step, def;
         kc_fn fn;
         kc_settings_text_fn text;
         void* user;
+        kc_settings_format_fn format;
+        void* formatUser;
+        kc_settings_shown_fn shown;
+        void* shownUser;
     };
 
-    // a row of our page: a setting, or the line between two plugins' settings
-    struct Item {
-        RowKind kind;
-        int setting;              // -1 for a separator
+    // an NRO's page, with its load toggle first, or the page of a plugin from outside the plugins folder
+    struct PluginPage {
+        const kc_plugin* owner;   // NULL for an NRO's
+        const char* file;
+        char title[TitleSize];
+        uint32_t help;            // the caption of its row on the list, in the arena
+        int toggle;               // the load toggle's setting, or -1
+        PluginState state;        // how the NRO's start went
+        bool conditional;         // one of its settings has a shown callback
     };
-    constexpr size_t MaxItems = MaxSettings + MaxPlugins;
+
+    struct Watcher {
+        const kc_plugin* owner;
+        kc_settings_change_fn fn;
+        void* user;
+    };
+
+    // what one of our rows shows: a setting of a page, or a page on the list
+    struct Slot {
+        int setting;
+        int page;
+    };
 
     // what the build made of one Options screen; the game has one at the title and one in play
-    constexpr size_t MaxScreens = 2, MaxRows = 96;
-    enum Page : uint8_t { GamePage, OurPage };
+    constexpr size_t MaxScreens = 2, MaxRows = 112;
+    // a view is a page's index, or one of these
+    constexpr int GameView = -2, ListView = -1, NoView = -3;
     enum LogoState : uint8_t { LogoNone, LogoLoading, LogoShown, LogoMissing };
     struct Row {
         ListItem item;
+        void* object;
         void* pane;
         float rest;               // the pane's y before the layout
         bool shown;               // whether the game showed it
-        Page page;
+        bool on;                  // in the view
+        int slot;                 // -1 for the game's rows and the button
     };
     struct Screen {
         void* screen;
-        uint32_t count;           // rows; our page's are the last itemCount
+        uint32_t count;           // rows; the slots' are the last
         Row rows[MaxRows];
         void* button;             // the KorokCore button's row
-        Page page;
-        bool enter;               // the button was pressed; the page turns on the next update
-        bool stray;               // the cursor went to a row off the page
+        int view;
+        int open;                 // the view the next update turns to
+        int top;                  // the view's first slot, or -1
+        bool stray;               // the cursor went to a row off the view
+        bool relayout;            // a change on the page may show or hide rows
+        uint32_t seen;            // the changes from code its rows have read
         uint32_t held;            // buttons held at the last update
         uint32_t updates;
         LogoState logo;
@@ -162,15 +208,35 @@ namespace {
 
     constinit Setting settings[MaxSettings];
     constinit std::atomic<float> values[MaxSettings];
+    constinit std::atomic<bool> dirty[MaxSettings];
+    constinit bool pending[MaxSettings];      // registered before the SD card could be read
     constinit size_t settingCount;
-    constinit std::atomic<bool> loaded;
+    constinit bool pendingAny;
+    constinit std::atomic<bool> unsaved;
+    constinit std::atomic<uint32_t> changes;  // values set from code
+
+    constinit PluginPage pages[MaxPages];
+    constinit size_t pageCount;
+    constinit Watcher watchers[MaxPlugins + 1];
+    constinit size_t watcherCount;
+
+    // labels, help and option names, kept for the run; offset 0 is ""
+    constinit char arena[ArenaSize];
+    constinit size_t arenaUsed = 1;
+
+    // the config of the plugin registering settings, read once for all of them
+    constinit char configText[ConfigSize];
+    constinit const kc_plugin* configOwner;
+    constinit uint32_t configSeen;
+    constinit bool configFound;
+
     constinit bool armed;
     constinit int armResult;
     constinit bool logoServed;
 
-    // our page, plugin by plugin in the order their first settings came
-    constinit Item items[MaxItems];
-    constinit size_t itemCount;
+    constinit Slot slots[MaxSlots];
+    constinit uint32_t toggleSlots, choiceSlots, pageSlots;
+    constinit bool sized;
 
     constinit Option entries[MaxEntries];
     constinit Table table;
@@ -186,23 +252,84 @@ namespace {
     constinit uint16_t messages[MessageSlots][CaptionSize];
     constinit std::atomic<uint32_t> nextMessage;
 
+    const char* Kept(uint32_t at) { return arena + at; }
+
+    // false when the arena is full
+    bool Keep(const char* text, uint32_t* at) {
+        const size_t n = strlen(text) + 1;
+        if (n == 1) {
+            *at = 0;
+            return true;
+        }
+        if (ArenaSize - arenaUsed < n) return false;
+        memcpy(arena + arenaUsed, text, n);
+        *at = uint32_t(arenaUsed);
+        arenaUsed += n;
+        return true;
+    }
+
+    bool KeepOptions(const char* const* names, uint32_t count, uint32_t* at) {
+        size_t n = 0;
+        for (uint32_t k = 0; k < count; k++) n += strlen(names[k]) + 1;
+        if (ArenaSize - arenaUsed < n) return false;
+        *at = uint32_t(arenaUsed);
+        for (uint32_t k = 0; k < count; k++) {
+            const size_t len = strlen(names[k]) + 1;
+            memcpy(arena + arenaUsed, names[k], len);
+            arenaUsed += len;
+        }
+        return true;
+    }
+
+    const char* OptionName(const Setting& s, uint32_t position) {
+        const char* t = Kept(s.options);
+        for (uint32_t k = 0; k < position; k++) t += strlen(t) + 1;
+        return t;
+    }
+
     int Find(const kc_plugin* p, const char* key) {
         for (size_t i = 0; i < settingCount; i++)
             if (settings[i].owner == p && !strcmp(settings[i].key, key)) return int(i);
         return -1;
     }
 
-    // the setting behind one of our option ids
-    int Ours(uint32_t id) { return id >= FirstId && id - FirstId < settingCount ? int(id - FirstId) : -1; }
+    int FindPage(const kc_plugin* p) {
+        for (size_t g = 0; g < pageCount; g++) {
+            const PluginPage& page = pages[g];
+            if (p->file ? page.file && !strcmp(page.file, p->file) : page.owner == p) return int(g);
+        }
+        return -1;
+    }
+
+    int NewPage(const kc_plugin* owner, const char* file, const char* title) {
+        if (pageCount == MaxPages) return -1;
+        PluginPage& page = pages[pageCount];
+        page = {};
+        page.owner = owner;
+        page.file = file;
+        page.toggle = -1;
+        snprintf(page.title, sizeof(page.title), "%s", title);
+        return int(pageCount++);
+    }
+
+    // a page's settings, its load toggle aside
+    size_t CountOn(int page) {
+        size_t n = 0;
+        for (size_t i = 0; i < settingCount; i++) n += settings[i].page == page && int(i) != pages[page].toggle;
+        return n;
+    }
 
     float Sanitize(const Setting& s, float v) {
+        if (std::isnan(v)) return s.def;
         switch (s.kind) {
             case Toggle: return v >= 0.5f ? 1.0f : 0.0f;
             case Choice: {
                 const float top = float(s.count - 1);
                 return v < 0 ? 0.0f : v > top ? top : std::round(v);
             }
-            case Slider: return v < s.min ? s.min : v > s.max ? s.max : v;
+            case Slider:
+                if (s.whole) v = std::round(v);
+                return v < s.min ? s.min : v > s.max ? s.max : v;
             case Action: return 0.0f;
         }
         return s.def;
@@ -224,86 +351,155 @@ namespace {
         return s.kind == Choice ? uint32_t(v) : 0;
     }
 
-    void Save(size_t i) {
+    // the stored value; a missing one keeps the default and is written, so the file lists every setting
+    void Load(size_t i) {
         const Setting& s = settings[i];
         if (s.kind == Action) return;
+        if (!FilesReady()) {
+            pending[i] = true;
+            pendingAny = true;
+            return;
+        }
+        pending[i] = false;
+        if (configOwner != s.owner || configSeen != ConfigWrites()) {
+            configOwner = s.owner;
+            configSeen = ConfigWrites();
+            configFound = ReadConfig(s.owner, configText);
+        }
+        float v;
+        if (configFound && ConfigFloat(configText, s.key, &v)) {
+            values[i].store(Sanitize(s, v), std::memory_order_relaxed);
+        } else {
+            dirty[i].store(true);
+            unsaved.store(true);
+        }
+    }
+
+    void LoadPending() {
+        if (!pendingAny || !FilesReady()) return;
+        pendingAny = false;
+        for (size_t i = 0; i < settingCount; i++)
+            if (pending[i]) Load(i);
+    }
+
+    void Stored(size_t i, char (&text)[OptionSize]) {
+        const Setting& s = settings[i];
         const float v = values[i].load(std::memory_order_relaxed);
-        char text[OptionSize];
-        if (s.kind == Slider) snprintf(text, sizeof(text), "%g", v);
+        if (s.kind == Slider && !s.whole) snprintf(text, sizeof(text), "%g", v);
         else snprintf(text, sizeof(text), "%d", int(v));
-        kc_config_set(s.owner, s.key, text);
     }
 
-    void Store(size_t i, float v) {
-        v = Sanitize(settings[i], v);
-        if (values[i].exchange(v, std::memory_order_relaxed) != v) Save(i);
+    void Write(kc_plugin* owner, const char* const* keys, const char* const* texts, size_t n) {
+        if (!SetConfig(owner, keys, texts, n)) kc_log("korokcore: %s's settings were not saved", owner->name);
     }
 
-    // a missing key takes the default and writes it, so the file holds every setting after the first load
-    void LoadValues() {
-        if (loaded.exchange(true, std::memory_order_relaxed)) return;
+    // every changed setting written, one write a plugin
+    void Flush() {
+        if (!unsaved.exchange(false)) return;
         for (size_t i = 0; i < settingCount; i++) {
-            if (settings[i].kind == Action) continue;
-            float v;
-            if (kc_config_float(settings[i].owner, settings[i].key, &v)) {
-                values[i].store(Sanitize(settings[i], v), std::memory_order_relaxed);
-            } else {
-                values[i].store(settings[i].def, std::memory_order_relaxed);
-                Save(i);
+            if (!dirty[i].load()) continue;
+            kc_plugin* owner = settings[i].owner;
+            const char* keys[MaxConfigKeys];
+            const char* texts[MaxConfigKeys];
+            char buffers[MaxConfigKeys][OptionSize];
+            size_t n = 0;
+            for (size_t j = i; j < settingCount; j++) {
+                if (settings[j].owner != owner || !dirty[j].exchange(false)) continue;
+                Stored(j, buffers[n]);
+                keys[n] = settings[j].key;
+                texts[n] = buffers[n];
+                if (++n < MaxConfigKeys) continue;
+                Write(owner, keys, texts, n);
+                n = 0;
             }
+            if (n) Write(owner, keys, texts, n);
         }
     }
 
-    // B and Y stay claimed only while an Options screen updates
+    // false when the value was already v
+    bool Store(size_t i, float v) {
+        v = Sanitize(settings[i], v);
+        if (values[i].exchange(v, std::memory_order_relaxed) == v) return false;
+        dirty[i].store(true);
+        unsaved.store(true);
+        return true;
+    }
+
+    // a change made on the page: the plugin hears of it, and rows that depend on it may come or go
+    void Set(size_t i, float v) {
+        if (!Store(i, v)) return;
+        const Setting& s = settings[i];
+        if (pages[s.page].conditional)
+            for (Screen& screen : screens) screen.relayout = true;
+        for (size_t k = 0; k < watcherCount; k++)
+            if (watchers[k].owner == s.owner) watchers[k].fn(s.key, watchers[k].user);
+    }
+
+    // B and Y stay claimed only while an Options screen updates; changes are written once none does
     void OnFrame(void*) {
-        LoadValues();
-        if (claimed.load(std::memory_order_relaxed) && quiet.fetch_add(1, std::memory_order_relaxed) >= QuietFrames) {
-            claimed.store(0, std::memory_order_relaxed);
-            ClaimCoreButtons(0);
-        }
+        LoadPending();
+        if (quiet.fetch_add(1, std::memory_order_relaxed) < QuietFrames) return;
+        if (claimed.exchange(0, std::memory_order_relaxed)) ClaimCoreButtons(0);
+        Flush();
     }
 
-    void Group() {
-        kc_plugin* last = nullptr;
-        for (size_t i = 0; i < settingCount; i++) {
-            kc_plugin* p = settings[i].owner;
-            bool seen = false;
-            for (size_t k = 0; k < i; k++) seen |= settings[k].owner == p;
-            if (seen) continue;
-            if (last) items[itemCount++] = {RowSeparator, -1};
-            for (size_t j = i; j < settingCount; j++)
-                if (settings[j].owner == p) items[itemCount++] = {settings[j].kind == Toggle ? RowToggle : RowChoice, int(j)};
-            last = p;
+    // toggles and other settings for the page with the most of each, and a button for each page
+    void Size() {
+        sized = true;
+        uint32_t t = 0, c = 0;
+        for (size_t g = 0; g < pageCount; g++) {
+            uint32_t pageToggles = 0, pageChoices = 0;
+            for (size_t i = 0; i < settingCount; i++) {
+                if (settings[i].page != g) continue;
+                if (settings[i].kind == Toggle) pageToggles++;
+                else pageChoices++;
+            }
+            t = std::max(t, pageToggles);
+            c = std::max(c, pageChoices);
         }
+        toggleSlots = t;
+        choiceSlots = c;
+        pageSlots = uint32_t(pageCount);
+        for (Slot& slot : slots) slot = {-1, -1};
     }
 
-    // the game's entries, the button's, then our page's; ours always show and have no flag
+    uint32_t SlotCount() { return toggleSlots + choiceSlots + pageSlots; }
+
+    RowKind SlotKind(uint32_t k) { return k >= toggleSlots && k < toggleSlots + choiceSlots ? RowChoice : RowToggle; }
+
+    // the game's entries, the button's, then one for each slot; ours always show and have no flag
     void Install() {
         void* ui = Global(game::UiMgr);
         Table* game = ui ? Field<Table*>(ui, UiOptions) : nullptr;
         if (!game || game == &table || !game->entries) return;
-        if (!itemCount) Group();
-        if (game->count + 1 + itemCount > MaxEntries) return;
+        if (!sized) Size();
+        const uint32_t slotCount = SlotCount();
+        if (game->count + 1 + slotCount > MaxEntries) return;
         memcpy(entries, game->entries, game->count * sizeof(Option));
         gameEntries = game->count;
         uint32_t n = gameEntries;
         entries[n++] = {ButtonId, RowToggle, 0, 0, 1, 0, NoNames, 0, 0};
-        for (size_t k = 0; k < itemCount; k++) {
-            const Item& it = items[k];
-            Option& o = entries[n++];
-            o = {};
-            o.id = it.setting < 0 ? SeparatorId : FirstId + uint32_t(it.setting);
-            o.kind = it.kind;
-            o.count = it.setting < 0 ? 0 : settings[it.setting].count;
-            o.names = NoNames;
-        }
+        for (uint32_t k = 0; k < slotCount; k++) entries[n++] = {FirstId + k, SlotKind(k), 0, 0, 1, 0, NoNames, 0, 0};
         table = {n, entries};
         Field<Table*>(ui, UiOptions) = &table;
     }
 
-    // the build makes a toggle row for the button's entry and takes its part by name when one is there: a copy of the
+    // the build makes a toggle row for each toggle entry and takes its part by name when one is there: a copy of the
     // amiibo button with that name makes the row the size and look of the amiibo button
-    void AddButton(void* s, void* heap) {
+    void AddButton(void* s, void* heap, void* tmpl, uint32_t toggle) {
+        char name[24];
+        snprintf(name, sizeof(name), "Pa_ToggleBtn_%02u", toggle);
+        if (At<void* (*)(void*, const char*)>(game::PartFind)(Field<void*>(s, ScreenLayout), name)) return;
+        void* part = At<void* (*)(size_t, void*, int32_t)>(game::HeapNew)(PartSize, heap, 8);
+        if (!part) return;
+        At<void (*)(void*, void*, const char*, void*)>(game::PartClone)(part, tmpl, name, nullptr);
+        Virtual<void (*)(void*, void*, void*, void*)>(s, ScreenAddPart)(s, heap, tmpl, part);
+        void* parent = Field<void*>(Field<void*>(tmpl, PartPane), PaneParent);
+        At<void (*)(void*, void*)>(game::PaneAppend)(parent, Field<void*>(part, PartPane));
+    }
+
+    // the KorokCore button, then the list's buttons, which come after the slots' toggles
+    void AddButtons(void* s, void* heap) {
         const auto count = At<int32_t (*)(const Table*)>(game::OptionsShownCount);
         const auto at = At<const Option* (*)(const Table*, int32_t)>(game::OptionsShownAt);
         uint32_t toggles = 0;
@@ -315,17 +511,10 @@ namespace {
         // the first toggle row is the template itself
         if (!toggles) return;
         void* layout = Field<void*>(s, ScreenLayout);
-        const auto find = At<void* (*)(void*, const char*)>(game::PartFind);
-        char name[24];
-        snprintf(name, sizeof(name), "Pa_ToggleBtn_%02u", toggles);
-        void* tmpl = layout ? find(layout, AmiiboPart) : nullptr;
-        if (!tmpl || find(layout, name)) return;
-        void* part = At<void* (*)(size_t, void*, int32_t)>(game::HeapNew)(PartSize, heap, 8);
-        if (!part) return;
-        At<void (*)(void*, void*, const char*, void*)>(game::PartClone)(part, tmpl, name, nullptr);
-        Virtual<void (*)(void*, void*, void*, void*)>(s, ScreenAddPart)(s, heap, tmpl, part);
-        void* parent = Field<void*>(Field<void*>(tmpl, PartPane), PaneParent);
-        At<void (*)(void*, void*)>(game::PaneAppend)(parent, Field<void*>(part, PartPane));
+        void* tmpl = layout ? At<void* (*)(void*, const char*)>(game::PartFind)(layout, AmiiboPart) : nullptr;
+        if (!tmpl) return;
+        AddButton(s, heap, tmpl, toggles);
+        for (uint32_t k = 0; k < pageSlots; k++) AddButton(s, heap, tmpl, toggles + 1 + toggleSlots + k);
     }
 
     Screen* FindScreen(void* s) {
@@ -372,15 +561,24 @@ namespace {
     int RowOf(const Screen& v, void* button) {
         if (!button) return -1;
         for (uint32_t i = 0; i < v.count; i++)
-            if (v.rows[i].item.kind != RowSeparator && ButtonOf(RowAt(v.screen, v.rows[i].item), v.rows[i].item.kind) == button) return int(i);
+            if (v.rows[i].item.kind != RowSeparator && ButtonOf(v.rows[i].object, v.rows[i].item.kind) == button) return int(i);
         return -1;
     }
 
-    // the item of row i, or NULL for the game's rows and the button
-    const Item* ItemOf(const Screen& v, uint32_t i) {
-        const uint32_t first = v.count - uint32_t(itemCount);
-        return i >= first ? &items[i - first] : nullptr;
+    Screen* ScreenOf(void* row) {
+        for (Screen& v : screens)
+            for (uint32_t i = 0; v.screen && i < v.count; i++)
+                if (v.rows[i].object == row) return &v;
+        return nullptr;
     }
+
+    // the slot behind one of our option ids
+    Slot* SlotOf(uint32_t id) { return id >= FirstId && id - FirstId < SlotCount() ? &slots[id - FirstId] : nullptr; }
+
+    // the list's buttons are the last slots
+    bool ListSlot(uint32_t id) { return SlotOf(id) && id - FirstId >= toggleSlots + choiceSlots; }
+
+    Row& SlotRow(Screen& v, uint32_t slot) { return v.rows[v.count - SlotCount() + slot]; }
 
     void* Picture(void* row) {
         void* part = row ? Field<void*>(row, RowPart) : nullptr;
@@ -448,30 +646,15 @@ namespace {
         f = uint8_t((visible ? f | PaneVisible : f & ~PaneVisible) | PaneMoved);
     }
 
-    // every row back to its y before the layout, then the page's rows listed and laid out by the game
-    void Arrange(Screen& v, Page page) {
-        Array<ListItem>& list = Field<Array<ListItem>>(v.screen, ScreenList);
-        uint32_t n = 0;
-        for (uint32_t i = 0; i < v.count; i++) {
-            const Row& r = v.rows[i];
-            const bool on = r.page == page;
-            if (r.pane) Place(r.pane, r.rest + (on ? 0.0f : Away), on && r.shown);
-            if (on) list.items[n++] = r.item;
-        }
-        list.count = n;
-        At<void (*)(void*)>(game::OptionsLayout)(v.screen);
-        v.page = page;
-        v.stray = false;
-    }
-
-    // what the build left before the layout runs: the button's row moves under the amiibo button, our page's rows hide
+    // what the build left before the layout runs: the button's row moves under the amiibo button, the slots' rows hide
     void Capture(void* s) {
         Array<ListItem>& list = Field<Array<ListItem>>(s, ScreenList);
-        if (!list.items || list.count > MaxRows || list.count < itemCount + 1) return;
-        const uint32_t ours = list.count - uint32_t(itemCount), at = ours - 1;
+        const uint32_t slotCount = SlotCount();
+        if (!list.items || list.count > MaxRows || list.count < slotCount + 1) return;
+        const uint32_t ours = list.count - slotCount, at = ours - 1;
         if (list.items[at].kind != RowToggle) return;
-        for (size_t k = 0; k < itemCount; k++)
-            if (list.items[ours + k].kind != items[k].kind) return;
+        for (uint32_t k = 0; k < slotCount; k++)
+            if (list.items[ours + k].kind != SlotKind(k)) return;
         uint32_t under = 0;
         while (under < at && list.items[under].kind != RowAmiibo) under++;
         under = under < at ? under + 1 : 0;
@@ -480,45 +663,77 @@ namespace {
         Forget(*v);
         v->screen = s;
         v->count = list.count;
+        v->view = GameView;
+        v->open = NoView;
+        v->top = -1;
         for (uint32_t i = 0, from = 0; i < list.count; i++) {
             const uint32_t k = i == under ? at : i >= ours ? i : from++;
             Row& r = v->rows[i];
             r.item = list.items[k];
-            r.page = k >= ours ? OurPage : GamePage;
-            void* row = RowAt(s, r.item);
-            if (k == at) v->button = row;
-            r.pane = PaneOf(row, r.item.kind);
+            r.slot = k >= ours ? int(k - ours) : -1;
+            r.object = RowAt(s, r.item);
+            if (k == at) v->button = r.object;
+            r.pane = PaneOf(r.object, r.item.kind);
             r.rest = r.pane ? Field<float>(r.pane, PaneY) : 0.0f;
             r.shown = r.pane && (Field<uint8_t>(r.pane, PaneFlags) & PaneVisible);
+            r.on = r.slot < 0;
         }
         uint32_t n = 0;
         for (uint32_t i = 0; i < v->count; i++) {
             const Row& r = v->rows[i];
-            if (r.page == GamePage) list.items[n++] = r.item;
+            if (r.on) list.items[n++] = r.item;
             else if (r.pane) Place(r.pane, r.rest + Away, false);
         }
         list.count = n;
     }
 
-    // ASCII into UTF-16; the length in units
+    // UTF-8 into UTF-16, a broken sequence as U+FFFD; the length in units
     uint32_t Widen(const char* text, uint16_t* out, size_t cap) {
+        constexpr uint32_t Replacement = 0xfffd;
+        const auto* s = reinterpret_cast<const uint8_t*>(text);
         uint32_t n = 0;
-        for (; text[n] && n + 1 < cap; n++) out[n] = uint8_t(text[n]);
+        while (*s && n + 1 < cap) {
+            uint32_t c = *s++;
+            const int extra = c >= 0xf8 ? 0 : c >= 0xf0 ? 3 : c >= 0xe0 ? 2 : c >= 0xc0 ? 1 : 0;
+            if (extra) {
+                c &= 0x3fu >> extra;
+                int k = 0;
+                for (; k < extra && (*s & 0xc0) == 0x80; k++) c = c << 6 | (*s++ & 0x3f);
+                if (k < extra || c > 0x10ffff) c = Replacement;
+            } else if (c >= 0x80) {
+                c = Replacement;
+            }
+            if (c < 0x10000) {
+                out[n++] = uint16_t(c);
+                continue;
+            }
+            if (n + 2 >= cap) break;
+            c -= 0x10000;
+            out[n++] = uint16_t(0xd800 | c >> 10);
+            out[n++] = uint16_t(0xdc00 | (c & 0x3ff));
+        }
         out[n] = 0;
         return n;
     }
 
-    // text into lines of at most CaptionColumns, broken at spaces; breaks already in text stay
+    // text into lines of at most CaptionColumns characters, broken at spaces; breaks already in text stay
     void Wrap(const char* text, char* out, size_t size) {
+        auto first = [](char c) { return (uint8_t(c) & 0xc0) != 0x80; };
         size_t n = 0, line = 0, space = SIZE_MAX;
         for (; *text && n + 1 < size; text++) {
             const char c = *text;
             out[n] = c;
-            if (c == '\n') line = 0, space = SIZE_MAX;
-            else if (c == ' ') space = n;
-            if (c != '\n' && ++line > CaptionColumns && space != SIZE_MAX) {
+            if (c == '\n') {
+                line = 0;
+                space = SIZE_MAX;
+            } else if (c == ' ') {
+                space = n;
+            }
+            // a character counts at its first byte
+            if (c != '\n' && first(c) && ++line > CaptionColumns && space != SIZE_MAX) {
                 out[space] = '\n';
-                line = n - space;
+                line = 0;
+                for (size_t k = space + 1; k <= n; k++) line += first(out[k]);
                 space = SIZE_MAX;
             }
             n++;
@@ -532,10 +747,10 @@ namespace {
         if (n >= 0) kc_pane_text(Field<void*>(s, ScreenLayout), TitlePane, wide, uint32_t(n));
     }
 
-    // claimed while our page takes input, and after that until the button is let go, so the game sees no half press
+    // claimed while a view of ours takes input, and after that until the button is let go, so the game sees no half press
     void Claim(const Screen& v, bool input, uint32_t held) {
         const uint32_t ours = BackButton | ResetButton;
-        const uint32_t mask = ((input && v.page == OurPage) ? ours : 0) | (claimed.load(std::memory_order_relaxed) & held & ours);
+        const uint32_t mask = ((input && v.view != GameView) ? ours : 0) | (claimed.load(std::memory_order_relaxed) & held & ours);
         quiet.store(0, std::memory_order_relaxed);
         if (claimed.exchange(mask, std::memory_order_relaxed) != mask) ClaimCoreButtons(mask);
     }
@@ -545,18 +760,92 @@ namespace {
         return kind == RowToggle ? Field<uint32_t>(row, ToggleId) : kind == RowChoice ? Field<uint32_t>(row, ChoiceId) : 0;
     }
 
+    // the slots a view uses, top to bottom; a setting whose shown callback says no takes none
+    uint32_t Bind(int view, uint32_t (&order)[MaxSlots]) {
+        for (Slot& s : slots) s = {-1, -1};
+        uint32_t n = 0;
+        if (view == ListView) {
+            for (uint32_t g = 0; g < pageCount && g < pageSlots; g++) {
+                const uint32_t slot = toggleSlots + choiceSlots + g;
+                slots[slot].page = int(g);
+                order[n++] = slot;
+            }
+            return n;
+        }
+        if (view < 0) return 0;
+        uint32_t t = 0, c = 0;
+        auto add = [&](size_t i) {
+            const Setting& s = settings[i];
+            if (s.shown && !s.shown(s.shownUser)) return;
+            uint32_t slot;
+            if (s.kind == Toggle) {
+                if (t == toggleSlots) return;
+                slot = t++;
+            } else {
+                if (c == choiceSlots) return;
+                slot = toggleSlots + c++;
+            }
+            slots[slot] = {int(i), view};
+            order[n++] = slot;
+        };
+        const PluginPage& page = pages[view];
+        if (page.toggle >= 0) add(size_t(page.toggle));
+        for (size_t i = 0; i < settingCount; i++)
+            if (settings[i].page == view && int(i) != page.toggle) add(i);
+        return n;
+    }
+
+    // the view's rows read what they now show, every other row moves off, and the game lays the view out
+    void Show(Screen& v, int view) {
+        uint32_t order[MaxSlots];
+        const uint32_t n = Bind(view, order);
+        for (uint32_t k = 0; k < n; k++) {
+            const uint32_t slot = order[k];
+            Option& o = entries[gameEntries + 1 + slot];
+            o.count = slots[slot].setting >= 0 ? settings[slots[slot].setting].count : 1;
+            void* row = SlotRow(v, slot).object;
+            if (!row) continue;
+            if (SlotKind(slot) == RowToggle) At<void (*)(void*, const Option*)>(game::ToggleInit)(row, &o);
+            else At<void (*)(void*, const Option*)>(game::ChoiceInit)(row, &o);
+        }
+        Array<ListItem>& list = Field<Array<ListItem>>(v.screen, ScreenList);
+        uint32_t m = 0;
+        for (uint32_t i = 0; i < v.count; i++) {
+            Row& r = v.rows[i];
+            r.on = view == GameView && r.slot < 0;
+            if (r.on) list.items[m++] = r.item;
+        }
+        for (uint32_t k = 0; k < n; k++) {
+            Row& r = SlotRow(v, order[k]);
+            r.on = true;
+            list.items[m++] = r.item;
+        }
+        for (uint32_t i = 0; i < v.count; i++) {
+            const Row& r = v.rows[i];
+            if (r.pane) Place(r.pane, r.rest + (r.on ? 0.0f : Away), r.on && r.shown);
+        }
+        list.count = m;
+        At<void (*)(void*)>(game::OptionsLayout)(v.screen);
+        v.view = view;
+        v.top = n ? int(order[0]) : -1;
+        v.stray = false;
+        v.relayout = false;
+        v.seen = changes.load(std::memory_order_relaxed);
+        Title(v.screen, view == GameView ? nullptr : view == ListView ? ListTitle : pages[view].title);
+    }
+
     // what the game's own call does, with the row found by its button, as the list no longer follows the table
     void (*FocusNext)(void*, void*);
     void Focus(void* s, void* button) {
         Screen* v = FindScreen(s);
         if (!v) return FocusNext(s, button);
         const int i = RowOf(*v, button);
-        if (i >= 0 && v->rows[i].page != v->page) {
+        if (i >= 0 && !v->rows[i].on) {
             v->stray = true;
             return;
         }
         Field<int32_t>(s, ScreenDecided) = -1;
-        const uint32_t id = i >= 0 ? IdOf(RowAt(s, v->rows[i].item), v->rows[i].item.kind) : 0;
+        const uint32_t id = i >= 0 ? IdOf(v->rows[i].object, v->rows[i].item.kind) : 0;
         At<void (*)(void*, uint32_t)>(game::OptionsCaption)(s, id);
         Field<void*>(s, ScreenFocused) = button;
     }
@@ -568,48 +857,66 @@ namespace {
         Focus(v.screen, button);
     }
 
-    void Enter(Screen& v) {
-        Arrange(v, OurPage);
-        Title(v.screen, PageTitle);
-        for (uint32_t i = 0; i < v.count; i++)
-            if (v.rows[i].page == OurPage && v.rows[i].item.kind != RowSeparator)
-                return Select(v, ButtonOf(RowAt(v.screen, v.rows[i].item), v.rows[i].item.kind));
+    // the cursor to the row of setting, or of page on the list, else to the view's first row
+    void Pick(Screen& v, int setting, int page) {
+        int pick = v.top;
+        for (uint32_t k = 0; k < SlotCount(); k++) {
+            const Slot& s = slots[k];
+            if ((setting >= 0 && s.setting == setting) || (page >= 0 && s.setting < 0 && s.page == page)) pick = int(k);
+        }
+        if (pick < 0) return;
+        const Row& r = SlotRow(v, uint32_t(pick));
+        Select(v, ButtonOf(r.object, r.item.kind));
     }
 
-    void Leave(Screen& v) {
-        Arrange(v, GamePage);
-        Title(v.screen, nullptr);
+    // back on the list, the cursor goes to the page it came from
+    void Open(Screen& v, int view) {
+        const int from = v.view;
+        Show(v, view);
+        Pick(v, -1, view == ListView ? from : -1);
+    }
+
+    // a page goes back to the list and writes what changed on it; the list goes back to the game's options
+    void Back(Screen& v) {
+        if (v.view >= 0) {
+            Flush();
+            return Open(v, ListView);
+        }
+        Show(v, GameView);
         Select(v, ButtonOf(v.button, RowToggle));
     }
 
-    // our settings back to their defaults, and their rows set up again
-    void Reset(const Screen& v) {
-        for (uint32_t i = 0; i < v.count; i++) {
-            const Item* it = ItemOf(v, i);
-            if (!it || it->setting < 0 || settings[it->setting].kind == Action) continue;
-            Store(size_t(it->setting), settings[it->setting].def);
-            void* row = RowAt(v.screen, v.rows[i].item);
-            if (!row) continue;
-            const Option* o = &entries[gameEntries + 1 + (it - items)];
-            if (it->kind == RowToggle) At<void (*)(void*, const Option*)>(game::ToggleInit)(row, o);
-            else At<void (*)(void*, const Option*)>(game::ChoiceInit)(row, o);
-        }
+    // the view again, the cursor kept: rows may have come or gone, or values been set from code
+    void Refresh(Screen& v) {
+        const int i = RowOf(v, Field<void*>(v.screen, ScreenFocused));
+        const int slot = i >= 0 ? v.rows[i].slot : -1;
+        const Slot was = slot >= 0 ? slots[slot] : Slot{-1, -1};
+        Show(v, v.view);
+        Pick(v, was.setting, was.setting < 0 ? was.page : -1);
+    }
+
+    // Y: the page's settings back to their defaults; the load toggle stays
+    void Reset(Screen& v) {
+        const PluginPage& page = pages[v.view];
+        for (size_t i = 0; i < settingCount; i++)
+            if (settings[i].page == v.view && int(i) != page.toggle && settings[i].kind != Action) Set(i, settings[i].def);
+        Refresh(v);
     }
 
     // left and right on our toggles (the game reads its own flag for those), and the action rows' text
     void Rows(Screen& v, uint32_t bits) {
         void* focused = Field<void*>(v.screen, ScreenFocused);
-        const int row = (bits & (InputLeft | InputRight)) ? RowOf(v, focused) : -1;
-        const Item* it = row >= 0 ? ItemOf(v, uint32_t(row)) : nullptr;
-        if (it && it->setting >= 0 && settings[it->setting].kind == Toggle) {
+        const int i = (bits & (InputLeft | InputRight)) ? RowOf(v, focused) : -1;
+        const int setting = i >= 0 && v.rows[i].slot >= 0 ? slots[v.rows[i].slot].setting : -1;
+        if (setting >= 0 && settings[setting].kind == Toggle) {
             const bool on = Field<uint8_t>(focused, ButtonOn);
             if (((bits & InputRight) && on) || ((bits & InputLeft) && !on)) Virtual<void (*)(void*)>(focused, ButtonPress)(focused);
         }
         if (++v.updates % RefreshUpdates) return;
-        for (uint32_t i = 0; i < v.count; i++) {
-            const Item* a = ItemOf(v, i);
-            if (a && a->setting >= 0 && settings[a->setting].kind == Action)
-                if (void* r = RowAt(v.screen, v.rows[i].item)) At<void (*)(void*)>(game::ChoiceText)(r);
+        for (uint32_t k = 0; k < SlotCount(); k++) {
+            const int a = slots[k].setting;
+            if (a >= 0 && settings[a].kind == Action)
+                if (void* row = SlotRow(v, k).object) At<void (*)(void*)>(game::ChoiceText)(row);
         }
     }
 
@@ -618,22 +925,22 @@ namespace {
         Install();
         void* ui = Global(game::UiMgr);
         const bool ours = ui && Field<Table*>(ui, UiOptions) == &table;
-        if (ours) AddButton(s, heap);
+        if (ours) AddButtons(s, heap);
         BuildNext(s, heap);
         if (ours) Capture(s);
     }
 
-    // on open: back to the game's page
+    // on open: back to the game's options
     void (*SetupNext)(void*);
     void Setup(void* s) {
-        LoadValues();
+        LoadPending();
         Screen* v = FindScreen(s);
-        if (v && v->page != GamePage) {
-            Arrange(*v, GamePage);
-            Title(s, nullptr);
-        }
+        if (v && v->view != GameView) Show(*v, GameView);
         SetupNext(s);
-        if (v) v->stray = v->enter = false;
+        if (v) {
+            v->stray = false;
+            v->open = NoView;
+        }
     }
 
     void (*UpdateNext)(void*);
@@ -651,13 +958,19 @@ namespace {
         if (!kc_read_pad(&pad)) pad = {};
         const uint32_t pressed = pad.held & ~v->held;
         v->held = pad.held;
-        if (v->enter) {
-            v->enter = false;
-            Enter(*v);
-        } else if (input && v->page == OurPage) {
-            if (pressed & BackButton) Leave(*v);
-            else if (pressed & ResetButton) Reset(*v);
-            else Rows(*v, Field<uint32_t>(input, InputBits));
+        if (v->open != NoView) {
+            const int view = v->open;
+            v->open = NoView;
+            Open(*v, view);
+        } else if (input && v->view != GameView) {
+            if (pressed & BackButton) {
+                Back(*v);
+            } else if ((pressed & ResetButton) && v->view >= 0) {
+                Reset(*v);
+            } else {
+                if (v->relayout || v->seen != changes.load(std::memory_order_relaxed)) Refresh(*v);
+                Rows(*v, Field<uint32_t>(input, InputBits));
+            }
         }
         Claim(*v, input, pad.held);
         Logo(*v);
@@ -666,60 +979,103 @@ namespace {
 
     void (*DestroyNext)(void*);
     void Destroy(void* s) {
+        Flush();
         if (Screen* v = FindScreen(s)) Forget(*v);
         DestroyNext(s);
     }
 
-    // the button's row: its text, our logo or no picture, and the look the amiibo button has while amiibo is on
-    void ButtonInit(void* row) {
-        Field<uint32_t>(row, ToggleId) = ButtonId;
+    const char* ActionText(const PluginPage& page) {
+        switch (page.state) {
+            case PluginState::Running: return OpenText;
+            case PluginState::Off: return OffText;
+            case PluginState::Failed: return ErrorText;
+        }
+        return "";
+    }
+
+    // a list button's name goes where the amiibo button has its picture: the disabled look's text, which these rows
+    // never show, moves out of that look. It shares the enabled look's ID, so it gets one of its own
+    void MoveName(void* part) {
+        void* name = kc_pane_find(part, ButtonPanes[1]);
+        void* width = kc_pane_find(part, WidthPane);
+        void* picture = kc_pane_find(part, AmiiboPicture);
+        if (!name || !width || !picture || Field<void*>(name, PaneParent) == width) return;
+        void** node = &Field<void*>(name, PaneLink);
+        void** prev = static_cast<void**>(node[0]);
+        void** next = static_cast<void**>(node[1]);
+        prev[1] = next;
+        next[0] = prev;
+        node[0] = node[1] = node;
+        Field<void*>(name, PaneParent) = nullptr;
+        Field<const char*>(name, TextId) = OwnNameId;
+        // centred on the picture, whose origin is its left edge
+        Field<float>(name, PaneX) = Field<float>(picture, PaneX) + Field<float>(picture, PaneWidth) / 2;
+        At<void (*)(void*, void*)>(game::PaneAppend)(width, name);
+    }
+
+    // a row with the amiibo button's part: the KorokCore button with our logo, or a page's button on the list with its
+    // title on the left and what A does on the right. Both get the look the amiibo button has while amiibo is on
+    void BigButton(void* row, uint32_t id, const Slot* slot) {
+        Field<uint32_t>(row, ToggleId) = id;
         Field<uint32_t>(row, ToggleFlag) = 0;
         void* part = Field<void*>(row, RowPart);
-        uint16_t text[LabelSize];
-        const uint32_t n = Widen(ButtonText, text, LabelSize);
-        for (const char* pane : ButtonPanes) kc_pane_text(part, pane, text, n);
+        const char* texts[] = {ButtonText, ButtonText};
+        if (slot) {
+            MoveName(part);
+            const PluginPage* page = slot->page >= 0 ? &pages[slot->page] : nullptr;
+            texts[0] = page ? ActionText(*page) : "";
+            texts[1] = page ? page->title : "";
+        }
+        for (size_t k = 0; k < 2; k++) {
+            uint16_t wide[LabelSize];
+            const uint32_t n = Widen(texts[k], wide, LabelSize);
+            kc_pane_text(part, ButtonPanes[k], wide, n);
+        }
         bool logo = false;
         for (const Screen& v : screens)
-            if (v.screen && v.button == row) logo = v.logo == LogoShown;
+            if (!slot && v.screen && v.button == row) logo = v.logo == LogoShown;
         kc_pane_show(Picture(row), logo);
         if (void* button = At<void* (*)(void*)>(game::ToggleButton)(row)) At<void (*)(void*, bool)>(game::ToggleShow)(button, false);
     }
 
     void (*ToggleInitNext)(void*, const Option*);
     void ToggleInit(void* row, const Option* o) {
-        if (o->id == ButtonId) return ButtonInit(row);
+        if (o->id == ButtonId || ListSlot(o->id)) return BigButton(row, o->id, SlotOf(o->id));
         ToggleInitNext(row, o);
-        const int i = Ours(o->id);
-        if (i < 0) return;
+        const Slot* slot = SlotOf(o->id);
+        if (!slot || slot->setting < 0) return;
         void* button = At<void* (*)(void*)>(game::ToggleButton)(row);
-        if (button) At<void (*)(void*, bool)>(game::ToggleShow)(button, values[i].load(std::memory_order_relaxed) >= 0.5f);
+        if (button) At<void (*)(void*, bool)>(game::ToggleShow)(button, values[slot->setting].load(std::memory_order_relaxed) >= 0.5f);
     }
 
     void (*ToggleDecideNext)(void*, void*);
     void ToggleDecide(void* row, void* button) {
         const uint32_t id = Field<uint32_t>(row, ToggleId);
-        const int i = Ours(id);
-        if (i < 0 && id != ButtonId) return ToggleDecideNext(row, button);
+        const Slot* slot = SlotOf(id);
+        if (!slot && id != ButtonId) return ToggleDecideNext(row, button);
         if (!button || At<void* (*)(void*)>(game::ToggleButton)(row) != button) return;
-        if (i >= 0) return Store(size_t(i), Field<uint8_t>(button, ButtonOn) ? 1.0f : 0.0f);
-        // the press flipped the button's look; the page turns on the next update, outside the game's decide
+        if (slot && slot->setting >= 0) return Set(size_t(slot->setting), Field<uint8_t>(button, ButtonOn) ? 1.0f : 0.0f);
+        if (slot && slot->page < 0) return;
+        // a big button: the press flipped its look; its view opens on the next update, outside the game's decide
         At<void (*)(void*, bool)>(game::ToggleShow)(button, false);
-        for (Screen& v : screens)
-            if (v.screen && v.button == row) v.enter = true;
+        if (Screen* v = ScreenOf(row)) v->open = slot ? slot->page : ListView;
     }
 
-    // the game keeps the index the row holds when its flag read misses
+    // the game keeps the index the row holds when its flag read misses; on its last option it shows the left arrow even
+    // when there is only one
     void (*ChoiceInitNext)(void*, const Option*);
     void ChoiceInit(void* row, const Option* o) {
-        const int i = Ours(o->id);
-        if (i >= 0) Field<uint32_t>(row, ChoiceIndex) = Position(size_t(i));
+        const Slot* slot = SlotOf(o->id);
+        if (slot) Field<uint32_t>(row, ChoiceIndex) = slot->setting >= 0 ? Position(size_t(slot->setting)) : 0;
         ChoiceInitNext(row, o);
+        if (slot && o->count <= 1) At<void (*)(void*, bool)>(game::ChoiceArrow)(Field<void*>(row, ChoiceLeft), true);
     }
 
     // a choice row's index, after the game moved it
     void Moved(void* row) {
-        const int i = Ours(Field<uint32_t>(row, ChoiceId));
-        if (i >= 0 && settings[i].kind != Action) Store(size_t(i), ValueAt(settings[i], Field<uint32_t>(row, ChoiceIndex)));
+        const Slot* slot = SlotOf(Field<uint32_t>(row, ChoiceId));
+        const int i = slot ? slot->setting : -1;
+        if (i >= 0 && settings[i].kind != Action) Set(size_t(i), ValueAt(settings[i], Field<uint32_t>(row, ChoiceIndex)));
     }
 
     void (*ChoiceStepNext)(void*, bool);
@@ -732,31 +1088,69 @@ namespace {
     void (*ChoiceDecideNext)(void*, void*);
     void ChoiceDecide(void* row, void* button) {
         ChoiceDecideNext(row, button);
-        const int i = Ours(Field<uint32_t>(row, ChoiceId));
-        if (i < 0 || settings[i].kind != Action) return Moved(row);
+        const Slot* slot = SlotOf(Field<uint32_t>(row, ChoiceId));
+        const int i = slot ? slot->setting : -1;
+        if (i < 0) return;
+        if (settings[i].kind != Action) return Moved(row);
         if (!button || At<void* (*)(void*)>(game::ChoiceButton)(row) != button) return;
         settings[i].fn(settings[i].user);
         At<void (*)(void*)>(game::ChoiceText)(row);
     }
 
-    const char* PositionText(const Setting& s, uint32_t position, char* buffer, size_t size) {
-        if (position >= s.count) return nullptr;
+    const char* PositionText(const Slot& slot, uint32_t position, char* buffer, size_t size) {
+        if (slot.setting < 0) return "";
+        const Setting& s = settings[slot.setting];
+        if (position >= s.count) return "";
         switch (s.kind) {
-            case Choice: return s.option[position];
-            case Slider: snprintf(buffer, size, "%g", ValueAt(s, position)); return buffer;
+            case Choice: return OptionName(s, position);
+            case Slider: {
+                const float v = ValueAt(s, position);
+                if (s.format) {
+                    buffer[0] = 0;
+                    s.format(v, buffer, uint32_t(size), s.formatUser);
+                    buffer[size - 1] = 0;
+                } else if (s.whole) {
+                    snprintf(buffer, size, "%d", int(v));
+                } else {
+                    snprintf(buffer, size, "%g", v);
+                }
+                return buffer;
+            }
             case Action: {
                 const char* t = s.text ? s.text(s.user) : nullptr;
                 return t && *t ? t : NoActionText;
             }
             case Toggle: break;
         }
-        return nullptr;
+        return "";
     }
 
-    // a setting's caption: its plugin's name, then its help or its label
-    const char* Caption(const Setting& s, char* buffer, size_t size) {
-        char text[CaptionSize];
-        snprintf(text, sizeof(text), "%s: %s", s.owner->name, s.help[0] ? s.help : s.label);
+    const char* LabelOf(const Slot& slot) { return slot.setting >= 0 ? Kept(settings[slot.setting].label) : ""; }
+
+    // a setting's help or its label; the load toggle's says how the NRO's start went, a list button's what it opens
+    const char* CaptionOf(const Slot& slot, char* buffer, size_t size) {
+        char line[CaptionSize];
+        const char* text = "";
+        if (slot.setting >= 0) {
+            const Setting& s = settings[slot.setting];
+            const PluginPage& page = pages[s.page];
+            text = slot.setting == page.toggle ? Kept(page.help) : Kept(s.help ? s.help : s.label);
+        } else if (slot.page >= 0) {
+            const PluginPage& page = pages[slot.page];
+            const bool on = page.toggle < 0 || values[page.toggle].load(std::memory_order_relaxed) >= 0.5f;
+            const char* name = page.file ? page.file : page.title;
+            if (page.state == PluginState::Failed)
+                snprintf(line, sizeof(line), "%s did not start, so it has no settings to show. Its page says why.", name);
+            else if (page.state == PluginState::Off && on)
+                snprintf(line, sizeof(line), "%s is not running, so it has no settings to show. It loads the next time the game starts.", name);
+            else if (page.state == PluginState::Off)
+                snprintf(line, sizeof(line), "%s is turned off, so it has no settings to show. Its page can turn it back on.", name);
+            else if (!page.file)
+                snprintf(line, sizeof(line), "Settings for %s, which runs from outside the plugins folder.", name);
+            else
+                snprintf(line, sizeof(line), "Settings for %s.", name);
+            text = line;
+        }
         Wrap(text, buffer, size);
         return buffer;
     }
@@ -769,22 +1163,21 @@ namespace {
         const uint32_t id = uint32_t((label[2] - '0') * 10 + label[3] - '0');
         const bool caption = label[0] == '0' && label[1] == '0', row = label[0] == '1' && label[1] == '0';
         if (id == ButtonId && !label[4]) return caption ? ButtonHelp : row ? ButtonText : nullptr;
-        const int i = Ours(id);
-        if (i < 0) return nullptr;
-        const Setting& s = settings[i];
-        if (!label[4]) return caption ? Caption(s, buffer, size) : row ? s.label : nullptr;
+        const Slot* slot = SlotOf(id);
+        if (!slot) return nullptr;
+        if (!label[4]) return caption ? CaptionOf(*slot, buffer, size) : row ? LabelOf(*slot) : nullptr;
         if (!row || label[4] != '_' || !digit(label[5])) return nullptr;
         uint32_t position = 0;
         for (const char* c = label + 5; *c; c++) {
             if (!digit(*c) || position > MaxSteps) return nullptr;
             position = position * 10 + uint32_t(*c - '0');
         }
-        return PositionText(s, position, buffer, size);
+        return PositionText(*slot, position, buffer, size);
     }
 
     uint32_t (*LookupNext)(void*, Text*, const char**, const char**);
     uint32_t Lookup(void* mgr, Text* result, const char** file, const char** label) {
-        if (settingCount && result && file && label && *file && *label && !strcmp(*file, OptionsFile)) {
+        if (pageCount && result && file && label && *file && *label && !strcmp(*file, OptionsFile)) {
             char buffer[CaptionSize];
             if (const char* text = Message(*label, buffer, sizeof(buffer))) {
                 uint16_t* out = messages[nextMessage.fetch_add(1, std::memory_order_relaxed) % MessageSlots];
@@ -832,25 +1225,70 @@ namespace {
         return r;
     }
 
-    int Register(kc_plugin* p, const char* key, const char* label, Setting& s) {
+    // page is the plugin's own unless given
+    int Register(kc_plugin* p, int page, const char* key, const char* label, Setting s, const char* const* options) {
         if (!p || !key || !label || !*key || strlen(key) >= KeySize || strlen(label) >= LabelSize) return KC_EARGS;
         if (Closed()) return KC_ECLOSED;
         if (Find(p, key) >= 0) return KC_ECONFLICT;
-        if (settingCount == MaxSettings) return KC_EFULL;
+        if (page < 0) page = FindPage(p);
+        if (settingCount == MaxSettings || (page < 0 && pageCount == MaxPages) || (page >= 0 && CountOn(page) >= PageSettings)) return KC_EFULL;
+        const size_t mark = arenaUsed;
+        if (!Keep(label, &s.label) || (options && !KeepOptions(options, s.count, &s.options))) {
+            arenaUsed = mark;
+            return KC_EFULL;
+        }
         const int r = Arm(p);
-        if (r != KC_OK) return r;
+        if (r != KC_OK) {
+            arenaUsed = mark;
+            return r;
+        }
+        if (page < 0) page = NewPage(p->file ? nullptr : p, p->file, p->name);
         const size_t i = settingCount++;
+        s.owner = p;
+        s.page = uint8_t(page);
+        snprintf(s.key, sizeof(s.key), "%s", key);
         settings[i] = s;
-        settings[i].owner = p;
-        snprintf(settings[i].key, sizeof(settings[i].key), "%s", key);
-        snprintf(settings[i].label, sizeof(settings[i].label), "%s", label);
         values[i].store(s.def, std::memory_order_relaxed);
+        Load(i);
         return KC_OK;
     }
 
+    int Registered(const kc_plugin* p, const char* key) {
+        if (!p || !key) return KC_EARGS;
+        if (Closed()) return KC_ECLOSED;
+        return Find(p, key);
+    }
+
     float Get(const kc_plugin* p, const char* key) {
-        const int i = key ? Find(p, key) : -1;
+        const int i = p && key ? Find(p, key) : -1;
         return i < 0 ? 0.0f : values[i].load(std::memory_order_relaxed);
+    }
+}
+
+bool AddPluginPage(const char* file, const char* title) {
+    const int g = NewPage(nullptr, file, title);
+    if (g < 0) return false;
+    Setting s = {};
+    s.kind = Toggle;
+    s.count = 1;
+    s.max = 1;
+    s.def = 1;
+    if (Register(const_cast<kc_plugin*>(&core), g, file, LoadLabel, s, nullptr) != KC_OK) {
+        pageCount--;
+        return false;
+    }
+    pages[g].toggle = int(settingCount - 1);
+    return true;
+}
+
+void PluginReport(const char* file, PluginState state, const char* text) {
+    for (size_t g = 0; g < pageCount; g++) {
+        PluginPage& page = pages[g];
+        if (!page.file || strcmp(page.file, file)) continue;
+        page.state = state;
+        uint32_t at;
+        if (Keep(text, &at)) page.help = at;
+        return;
     }
 }
 }
@@ -859,23 +1297,20 @@ int kc_settings_toggle(kc_plugin* p, const char* key, const char* label, bool de
     kc::Setting s = {};
     s.kind = kc::Toggle;
     s.count = 1;
-    s.min = 0;
     s.max = 1;
     s.def = def ? 1 : 0;
-    return kc::Register(p, key, label, s);
+    return kc::Register(p, -1, key, label, s, nullptr);
 }
 
 int kc_settings_choice(kc_plugin* p, const char* key, const char* label, const char* const* options, uint32_t count, uint32_t def) {
     if (!options || count < 1 || count > kc::MaxOptions || def >= count) return KC_EARGS;
+    for (uint32_t i = 0; i < count; i++)
+        if (!options[i] || strlen(options[i]) >= kc::OptionSize) return KC_EARGS;
     kc::Setting s = {};
     s.kind = kc::Choice;
     s.count = count;
     s.def = float(def);
-    for (uint32_t i = 0; i < count; i++) {
-        if (!options[i] || strlen(options[i]) >= kc::OptionSize) return KC_EARGS;
-        snprintf(s.option[i], kc::OptionSize, "%s", options[i]);
-    }
-    return kc::Register(p, key, label, s);
+    return kc::Register(p, -1, key, label, s, options);
 }
 
 int kc_settings_slider(kc_plugin* p, const char* key, const char* label, float min, float max, float step, float def) {
@@ -889,7 +1324,22 @@ int kc_settings_slider(kc_plugin* p, const char* key, const char* label, float m
     s.max = max;
     s.step = step;
     s.def = def;
-    return kc::Register(p, key, label, s);
+    return kc::Register(p, -1, key, label, s, nullptr);
+}
+
+int kc_settings_int(kc_plugin* p, const char* key, const char* label, int32_t min, int32_t max, int32_t step, int32_t def) {
+    if (min >= max || step <= 0 || def < min || def > max || min < -kc::MaxWhole || max > kc::MaxWhole) return KC_EARGS;
+    const int64_t steps = (int64_t(max) - min + step - 1) / step;
+    if (steps > kc::MaxSteps) return KC_EARGS;
+    kc::Setting s = {};
+    s.kind = kc::Slider;
+    s.whole = true;
+    s.count = uint32_t(steps) + 1;
+    s.min = float(min);
+    s.max = float(max);
+    s.step = float(step);
+    s.def = float(def);
+    return kc::Register(p, -1, key, label, s, nullptr);
 }
 
 int kc_settings_action(kc_plugin* p, const char* key, const char* label, kc_fn fn, kc_settings_text_fn text, void* user) {
@@ -900,15 +1350,61 @@ int kc_settings_action(kc_plugin* p, const char* key, const char* label, kc_fn f
     s.fn = fn;
     s.text = text;
     s.user = user;
-    return kc::Register(p, key, label, s);
+    return kc::Register(p, -1, key, label, s, nullptr);
 }
 
 int kc_settings_help(kc_plugin* p, const char* key, const char* text) {
-    if (!p || !key || !text || strlen(text) >= kc::HelpSize) return KC_EARGS;
+    if (!text || strlen(text) >= kc::HelpSize) return KC_EARGS;
+    const int i = kc::Registered(p, key);
+    if (i < 0) return i == KC_ECLOSED ? i : KC_EARGS;
+    uint32_t at;
+    if (!kc::Keep(text, &at)) return KC_EFULL;
+    kc::settings[i].help = at;
+    return KC_OK;
+}
+
+int kc_settings_format(kc_plugin* p, const char* key, kc_settings_format_fn fn, void* user) {
+    const int i = fn ? kc::Registered(p, key) : KC_EARGS;
+    if (i < 0) return i == KC_ECLOSED ? i : KC_EARGS;
+    if (kc::settings[i].kind != kc::Slider) return KC_EARGS;
+    kc::settings[i].format = fn;
+    kc::settings[i].formatUser = user;
+    return KC_OK;
+}
+
+int kc_settings_shown(kc_plugin* p, const char* key, kc_settings_shown_fn fn, void* user) {
+    const int i = fn ? kc::Registered(p, key) : KC_EARGS;
+    if (i < 0) return i == KC_ECLOSED ? i : KC_EARGS;
+    kc::settings[i].shown = fn;
+    kc::settings[i].shownUser = user;
+    kc::pages[kc::settings[i].page].conditional = true;
+    return KC_OK;
+}
+
+int kc_settings_on_change(kc_plugin* p, kc_settings_change_fn fn, void* user) {
+    if (!p || !fn) return KC_EARGS;
     if (kc::Closed()) return KC_ECLOSED;
-    const int i = kc::Find(p, key);
-    if (i < 0) return KC_EARGS;
-    snprintf(kc::settings[i].help, kc::HelpSize, "%s", text);
+    for (size_t k = 0; k < kc::watcherCount; k++)
+        if (kc::watchers[k].owner == p) return KC_ECONFLICT;
+    if (kc::watcherCount == sizeof(kc::watchers) / sizeof(kc::watchers[0])) return KC_EFULL;
+    kc::watchers[kc::watcherCount++] = {p, fn, user};
+    return KC_OK;
+}
+
+int kc_settings_title(kc_plugin* p, const char* title) {
+    if (!p || !title || !*title || strlen(title) >= kc::TitleSize) return KC_EARGS;
+    if (kc::Closed()) return KC_ECLOSED;
+    int g = kc::FindPage(p);
+    if (g < 0) g = kc::NewPage(p->file ? nullptr : p, p->file, p->name);
+    if (g < 0) return KC_EFULL;
+    snprintf(kc::pages[g].title, sizeof(kc::pages[g].title), "%s", title);
+    return KC_OK;
+}
+
+int kc_settings_set(kc_plugin* p, const char* key, float value) {
+    const int i = p && key ? kc::Find(p, key) : -1;
+    if (i < 0 || kc::settings[i].kind == kc::Action) return KC_EARGS;
+    if (kc::Store(size_t(i), value)) kc::changes.fetch_add(1, std::memory_order_relaxed);
     return KC_OK;
 }
 

@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 
-#define KC_VERSION 1
+#define KC_VERSION 2
 #ifndef KC_API
 #define KC_API __attribute__((visibility("default")))
 #endif

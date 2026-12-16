@@ -314,6 +314,7 @@ namespace kc::game {
     constexpr uintptr_t ChoiceDecide = 0x1ad3230;         // (row, button): A on button; the next option, wrapping, to the flag
     constexpr uintptr_t ChoiceButton = 0x1ad3224;         // (row) -> its button
     constexpr uintptr_t ChoiceText = 0x1ad3168;           // (row): value text, message "10%02d_%02d" of id and index
+    constexpr uintptr_t ChoiceArrow = 0x1ad3148;          // (arrow, bool hide): the row's right arrow at +0x30, left at +0x38
     constexpr uintptr_t OptionsShownCount = 0x1a50f68;    // (table) -> entries whose show flag is set
     constexpr uintptr_t OptionsShownAt = 0x1a50ff4;       // (table, i) -> the i-th of those
     constexpr uintptr_t PartFind = 0x70156c;              // (layout, name) -> the part of that name, or NULL
