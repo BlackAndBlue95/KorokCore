@@ -203,6 +203,15 @@ namespace kc::game {
     constexpr uintptr_t ContentFlush = 0x2a27004;       // vt+0x78 (device, FileObj*) -> bool
     constexpr uintptr_t ContentRead = 0x2a270d4;        // vt+0x90 (device, u64* count, FileObj*, buf, u32 size) -> bool
     constexpr uintptr_t ContentSize = 0x2a2735c;        // vt+0xb8 (device, u32* size, FileObj*) -> bool
+    // a resource handle is 0x28 bytes its owner keeps, zeroed while empty. A file with no size table entry is sized
+    // from the file itself
+    constexpr uintptr_t ResourceLoad = 0x7b6f38;        // (handle, const char** name, load args or NULL, u32* status or NULL) -> bool
+    constexpr uintptr_t ResourceUnload = 0x76fd90;      // (handle): lets go of the resource and empties the handle
+    constexpr uintptr_t ResourceFailed = 0xb1c1e8;      // (handle) -> bool
+    constexpr uintptr_t ResourceLoaded = 0x10a0668;     // (handle) -> bool
+    constexpr uintptr_t ResourceReady = 0x9905c0;       // (handle, 0) -> bool: set up for use; the UI asks once a frame until it is
+    constexpr uintptr_t ResourceOf = 0xb51804;          // (handle) -> the resource, or NULL
+    constexpr uintptr_t TextureInfoOf = 0xb517e0;       // (texture resource) -> its nn::ui2d TextureInfo
 
     // filters
     constexpr uintptr_t ActorSlotCreate = 0xabab98;     // (mgr, kind, const char** name, ctx, u32* out, flag) -> slot item or 0
@@ -284,6 +293,7 @@ namespace kc::game {
 
     // settings: the Options screen (UISystemOptionScreen) and its rows
     constexpr uintptr_t OptionsVtable = 0x43e9d70;
+    constexpr uintptr_t OptionsDestroy = 0x1b274f8;       // vt+0x0 (screen): the destructor, also called by the deleting one
     constexpr uintptr_t OptionsBuild = 0x1b27584;         // vt+0x2a0 (screen, heap): a row for each shown table entry
     constexpr uintptr_t OptionsLayout = 0x1b27d34;        // (screen): adds each listed row's stacked offset to its y; scroll to 0
     constexpr uintptr_t OptionsSetup = 0x1b280d0;         // vt+0x2c0 (screen): rows read their values; the amiibo button takes focus
