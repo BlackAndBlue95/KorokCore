@@ -155,6 +155,13 @@ namespace {
         return false;
     }
 
+    // the hit list's first point, or the point the query's hit fraction gives when the list is empty
+    void HitPoint(void* query, const float* from, const float* to, float hit[3]) {
+        if (FirstHit(query, hit)) return;
+        const float f = Field<float>(query, QueryFraction);
+        for (int i = 0; i < 3; i++) hit[i] = from[i] + (to[i] - from[i]) * f;
+    }
+
     // the game's walk over one body's contacts, returned by game::ContactCursorInit: an array of 16-byte entries,
     // or a list when linked is set
     struct ContactCursor {
@@ -395,7 +402,8 @@ bool kc_shape_cast_custom(const float from[3], const float to[3], const void* sh
     memcpy(&bits, &radius, sizeof(bits));
     At<void (*)(void*, const void*, uint32_t, int32_t, int32_t, uint32_t, uint32_t)>(game::ShapeInit)(
         query.get(), shape, bits, layer, sub_layer, 0, 0);
-    const bool found = kc::Cast(query.get(), from, to, nullptr, kc::HitAll, radius) && kc::FirstHit(query.get(), hit);
+    const bool found = kc::Cast(query.get(), from, to, nullptr, kc::HitAll, radius);
+    if (found) kc::HitPoint(query.get(), from, to, hit);
     At<void (*)(void*)>(game::QueryFree)(query.get());
     return found;
 }
@@ -404,7 +412,8 @@ bool kc_shape_cast(const float from[3], const float to[3], float radius, int32_t
     if (!from || !to || !hit || layer < 0 || layer >= KC_LAYER_COUNT || sub_layer < 0 || sub_layer >= KC_LAYER_COUNT) return false;
     kc::Query query;
     kc::Build(query.get(), layer, sub_layer, radius);
-    const bool found = kc::Cast(query.get(), from, to, nullptr, kc::HitAll, radius) && kc::FirstHit(query.get(), hit);
+    const bool found = kc::Cast(query.get(), from, to, nullptr, kc::HitAll, radius);
+    if (found) kc::HitPoint(query.get(), from, to, hit);
     At<void (*)(void*)>(game::QueryFree)(query.get());
     return found;
 }
