@@ -26,6 +26,12 @@ namespace {
     // otherwise the body's own copy at +0x104 is current
     constexpr uintptr_t MotionRecord = 0x60, MotionFlags = 0xd4, MotionAngular = 0x50, BodyAngular = 0x104;
     constexpr uint32_t MotionAngularLive = 0x100;
+    // the same for the matrix (+8, flag 0x40) and the linear velocity (+0x44, flag 0x80), which the game reads from
+    // the record under the body's lock (+0x78); the body's own copies are at +0x98 and +0xf8
+    constexpr uintptr_t MotionMatrix = 0x8, MotionLinear = 0x44, BodyMatrix = 0x98, BodyLinear = 0xf8, BodyLock = 0x78;
+    constexpr uint32_t MotionMatrixLive = 0x40, MotionLinearLive = 0x80;
+    // the controller node's virtual that returns its 3x4 matrix
+    constexpr uintptr_t NodeMatrixVt = 0xd0;
 
     // the actor's live physics entity; its layer is the low six bits of +8
     constexpr uintptr_t ActorEntity = 0x140, EntityLayer = 0x8;
@@ -56,6 +62,19 @@ namespace {
     }
 
     void* Controller(void* actor) { return actor ? At<void* (*)(void*)>(game::CctController)(actor) : nullptr; }
+
+    // copy n floats of a body value from the motion record when its flag is set, else from the body
+    void ReadBody(void* body, uintptr_t own, uintptr_t live, uint32_t flag, float* out, size_t n) {
+        void* motion = Field<void*>(body, MotionRecord);
+        if (motion && (Field<uint32_t>(motion, MotionFlags) & flag)) {
+            void* lock = static_cast<char*>(body) + BodyLock;
+            At<void (*)(void*)>(game::MutexLock)(lock);
+            memcpy(out, static_cast<char*>(motion) + live, n * sizeof(float));
+            At<void (*)(void*)>(game::MutexUnlock)(lock);
+        } else {
+            memcpy(out, static_cast<char*>(body) + own, n * sizeof(float));
+        }
+    }
 
     // the water object the controller's wrapper names
     void* Water(void* controller) {
@@ -215,6 +234,31 @@ bool kc_body_angular_velocity(void* actor, float out[3]) {
     out[0] = Field<float>(src, 0);
     out[1] = Field<float>(src, 4);
     out[2] = Field<float>(src, 8);
+    return true;
+}
+
+bool kc_body_matrix(void* actor, float out[12]) {
+    void* body = kc_body(actor);
+    if (!body || !out) return false;
+    kc::ReadBody(body, kc::BodyMatrix, kc::MotionMatrix, kc::MotionMatrixLive, out, 12);
+    return true;
+}
+
+bool kc_body_linear_velocity(void* actor, float out[3]) {
+    void* body = kc_body(actor);
+    if (!body || !out) return false;
+    kc::ReadBody(body, kc::BodyLinear, kc::MotionLinear, kc::MotionLinearLive, out, 3);
+    return true;
+}
+
+bool kc_controller_matrix(void* actor, float out[12]) {
+    void* c = kc::Controller(actor);
+    void* node = c ? Field<void*>(c, kc::ControllerNode) : nullptr;
+    if (!node || !out) return false;
+    using Fn = const float* (*)(void*);
+    const float* m = reinterpret_cast<Fn>((*static_cast<void***>(node))[kc::NodeMatrixVt / 8])(node);
+    if (!m) return false;
+    memcpy(out, m, 12 * sizeof(float));
     return true;
 }
 

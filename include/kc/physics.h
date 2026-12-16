@@ -48,6 +48,13 @@ KC_API bool kc_body_velocity_set(void *actor, const float vel[3]);
 KC_API bool kc_body_angular_velocity_set(void *actor, const float vel[3]);
 // the body's current angular velocity in rad/s, read the way the game's setter does; false without a body
 KC_API bool kc_body_angular_velocity(void *actor, float out[3]);
+// the body's row-major 3x4 matrix, read as the game's rail move reads it; false without a body
+KC_API bool kc_body_matrix(void *actor, float out[12]);
+// the body's own linear velocity in m/s (kc_body_velocity gives the controller's), read as the game's velocity setter
+// reads it; false without a body
+KC_API bool kc_body_linear_velocity(void *actor, float out[3]);
+// the character controller's row-major 3x4 matrix, as the player's AI nodes read it; false without a controller
+KC_API bool kc_controller_matrix(void *actor, float out[12]);
 // add impulse / mass to the actor's rigid body (kg m/s); false without one
 KC_API bool kc_body_impulse(void *actor, const float impulse[3]);
 // the rigid body's mass in kg
