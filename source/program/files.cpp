@@ -20,14 +20,14 @@ namespace kc {
 namespace {
     constexpr char Root[] = "sd:/korokcore";
     constexpr size_t PathSize = 0x300;   // the SDK's path limit
-    constexpr size_t ConfigSize = 0x2000;
     constexpr char ConfigName[] = "config.txt";
     constexpr char LogName[] = "korokcore.log";
     constexpr size_t LogLine = 0x200;
     constexpr size_t EarlySize = 0x1000;
 
-    constinit std::atomic_flag mountBusy, logBusy;
+    constinit std::atomic_flag mountBusy, logBusy, configBusy;
     constinit bool mountTried, mounted, fsReady;
+    constinit std::atomic<uint32_t> configWrites;
 
     // lines logged while the SDK cannot open files yet, written out once it can
     constinit char early[EarlySize];
@@ -108,16 +108,6 @@ namespace {
         }
     };
 
-    // the config file's text, NUL-terminated; false if the plugin has none
-    bool ReadConfig(const kc_plugin* p, char (&text)[ConfigSize]) {
-        char path[PathSize];
-        if (!p || !Mount() || !FilePath(p, ConfigName, path)) return false;
-        const int32_t n = ReadBytes(path, text, ConfigSize - 1);
-        if (n < 0) return false;
-        text[n < int32_t(ConfigSize - 1) ? n : ConfigSize - 1] = 0;
-        return true;
-    }
-
     struct Span {
         const char* b;
         const char* e;
@@ -176,6 +166,31 @@ namespace {
 
 void StartFiles() { GameMain::InstallAtFuncPtr(nnMain); }
 
+bool FilesReady() { return Mount(); }
+
+uint32_t ConfigWrites() { return configWrites.load(std::memory_order_relaxed); }
+
+// the config file's text, NUL-terminated; false if the plugin has none
+bool ReadConfig(const kc_plugin* p, char (&text)[ConfigSize]) {
+    char path[PathSize];
+    if (!p || !Mount() || !FilePath(p, ConfigName, path)) return false;
+    const int32_t n = ReadBytes(path, text, ConfigSize - 1);
+    if (n < 0) return false;
+    text[n < int32_t(ConfigSize - 1) ? n : ConfigSize - 1] = 0;
+    return true;
+}
+
+bool ConfigFloat(const char* text, const char* key, float* out) {
+    Span v;
+    char tmp[0x40];
+    if (!Lookup(text, key, &v) || !Number(v, tmp)) return false;
+    char* end;
+    const float x = strtof(tmp, &end);
+    if (*end) return false;
+    *out = x;
+    return true;
+}
+
 void AppendLog(const char* text, size_t size) {
     char line[LogLine + 1];
     const size_t n = size < LogLine ? size : LogLine;
@@ -189,6 +204,42 @@ void AppendLog(const char* text, size_t size) {
         earlyUsed += n + 1;
     }
     logBusy.clear(std::memory_order_release);
+}
+
+bool SetConfig(kc_plugin* p, const char* const* keys, const char* const* values, size_t count) {
+    if (!p || !count || count > MaxConfigKeys) return false;
+    for (size_t i = 0; i < count; i++)
+        if (!keys[i] || !*keys[i] || !values[i]) return false;
+    while (configBusy.test_and_set(std::memory_order_acquire)) {}
+    static char text[ConfigSize], out[ConfigSize];
+    bool done[MaxConfigKeys] = {};
+    if (!ReadConfig(p, text)) text[0] = 0;
+    size_t n = 0;
+    bool ok = true;
+    auto line = [&](const char* key, const char* value) {
+        return Append(out, sizeof(out), n, key, strlen(key)) && Append(out, sizeof(out), n, " = ", 3) &&
+               Append(out, sizeof(out), n, value, strlen(value)) && Append(out, sizeof(out), n, "\n", 1);
+    };
+    for (const char* b = text; *b && ok;) {
+        const char* e = strchr(b, '\n');
+        if (!e) e = b + strlen(b);
+        Span k, v;
+        size_t i = count;
+        if (Split(b, e, &k, &v))
+            for (i = 0; i < count && !Same(k, keys[i]); i++) {}
+        if (i < count) {
+            ok = line(keys[i], values[i]);
+            done[i] = true;
+        } else {
+            ok = Append(out, sizeof(out), n, b, size_t(e - b)) && Append(out, sizeof(out), n, "\n", 1);
+        }
+        b = *e ? e + 1 : e;
+    }
+    for (size_t i = 0; i < count && ok; i++)
+        if (!done[i]) ok = line(keys[i], values[i]);
+    ok = ok && kc_file_write(p, ConfigName, out, uint32_t(n));
+    configBusy.clear(std::memory_order_release);
+    return ok;
 }
 }
 
@@ -204,6 +255,7 @@ bool kc_file_write(kc_plugin* p, const char* name, const void* buf, uint32_t siz
     char dir[kc::PathSize], path[kc::PathSize];
     if (!p || (!buf && size) || !kc::Mount() || !kc::PluginDir(p, dir) || !kc::FilePath(p, name, path)) return false;
     nn::fs::CreateDirectory(dir);
+    if (!strcmp(name, kc::ConfigName)) kc::configWrites.fetch_add(1, std::memory_order_relaxed);
     return kc::WriteBytes(path, buf, size);
 }
 
@@ -238,39 +290,8 @@ bool kc_config_int(kc_plugin* p, const char* key, int32_t* out) {
 }
 
 bool kc_config_float(kc_plugin* p, const char* key, float* out) {
-    char text[kc::ConfigSize], tmp[0x40];
-    Span v;
-    if (!out || !key || !kc::ReadConfig(p, text) || !kc::Lookup(text, key, &v) || !kc::Number(v, tmp)) return false;
-    char* end;
-    const float x = strtof(tmp, &end);
-    if (*end) return false;
-    *out = x;
-    return true;
+    char text[kc::ConfigSize];
+    return out && key && kc::ReadConfig(p, text) && kc::ConfigFloat(text, key, out);
 }
 
-bool kc_config_set(kc_plugin* p, const char* key, const char* value) {
-    if (!p || !key || !value || !*key) return false;
-    static char text[kc::ConfigSize], out[kc::ConfigSize];
-    if (!kc::ReadConfig(p, text)) text[0] = 0;
-    size_t n = 0;
-    bool replaced = false;
-    const size_t vlen = strlen(value);
-    for (const char* b = text; *b;) {
-        const char* e = strchr(b, '\n');
-        if (!e) e = b + strlen(b);
-        Span k, v;
-        if (kc::Split(b, e, &k, &v) && kc::Same(k, key)) {
-            replaced = true;
-            if (!kc::Append(out, sizeof(out), n, key, strlen(key)) || !kc::Append(out, sizeof(out), n, " = ", 3) ||
-                !kc::Append(out, sizeof(out), n, value, vlen) || !kc::Append(out, sizeof(out), n, "\n", 1))
-                return false;
-        } else if (!kc::Append(out, sizeof(out), n, b, size_t(e - b)) || !kc::Append(out, sizeof(out), n, "\n", 1)) {
-            return false;
-        }
-        b = *e ? e + 1 : e;
-    }
-    if (!replaced && (!kc::Append(out, sizeof(out), n, key, strlen(key)) || !kc::Append(out, sizeof(out), n, " = ", 3) ||
-                      !kc::Append(out, sizeof(out), n, value, vlen) || !kc::Append(out, sizeof(out), n, "\n", 1)))
-        return false;
-    return kc_file_write(p, kc::ConfigName, out, uint32_t(n));
-}
+bool kc_config_set(kc_plugin* p, const char* key, const char* value) { return kc::SetConfig(p, &key, &value, 1); }

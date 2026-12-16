@@ -112,6 +112,14 @@ namespace kc {
     bool BuildOk();
     void StartFiles();
     void AppendLog(const char* text, size_t size);
+    constexpr size_t ConfigSize = 0x2000, MaxConfigKeys = 64;
+    bool FilesReady();
+    // a count that goes up with every config write
+    uint32_t ConfigWrites();
+    bool ReadConfig(const kc_plugin* p, char (&text)[ConfigSize]);
+    bool ConfigFloat(const char* text, const char* key, float* out);
+    // keys set in one write of the file
+    bool SetConfig(kc_plugin* p, const char* const* keys, const char* const* values, size_t count);
     int OnEmit(const kc_plugin* p, bool sound, kc_emit_fn fn, void* user);
 
     // the game's text object (0x18 bytes): UTF-16 data, its length in units, and aux (-1 when the game initialises it)
