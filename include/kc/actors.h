@@ -65,6 +65,12 @@ KC_API bool kc_life_set_max(void *actor, int32_t life, int32_t max_life, int32_t
 KC_API bool kc_delete(void *actor, uint32_t reason);
 // request the actor's death, as OneShotDeathRequestDeath does; false if it cannot die
 KC_API bool kc_kill(void *actor, uint32_t reason);
+// put the actor away for reason 0..5, as the game puts away a horse left far behind (reason 2); the actor keeps the
+// reason in its flags until the game acts on it. false when it already has that reason or the game refuses
+KC_API bool kc_actor_put_away(void *actor, uint32_t reason);
+// clear sleep reasons (a mask of the low 11 bits of the actor's flags; the game wakes a sage it calls with 1) and place
+// the actor at pos, as the game's own wake does; false when the actor is in no state to wake
+KC_API bool kc_actor_wake(void *actor, uint32_t reasons, const float pos[3]);
 
 // zero it before its first spawn
 typedef struct {

@@ -65,6 +65,8 @@ namespace kc::game {
     constexpr uintptr_t ActorRequestDelete = 0x83aa68;  // (actor, reason)
     constexpr uintptr_t LifeUpdate = 0xf1187c;          // Life component vt+0x50 (life, ctx)
     constexpr uintptr_t DeathRequest = 0x64cc14;        // (death component, reason hash, ptr, int)
+    constexpr uintptr_t PutAway = 0x842d3c;             // (actor, reason 0..5) -> bool; keeps the reason at bit 11 + reason of +0x28
+    constexpr uintptr_t Wake = 0xaedc50;                // (actor, mask of +0x28's low 11 bits, transform request) -> bool
     constexpr uintptr_t SceneLoadStart = 0x124ce64;     // SeqOneShotNotifyLoadStart execute
     constexpr uintptr_t SceneLoaded = 0x2816c34;        // SeqOneShotDoneLoadingWorldMgr execute
     constexpr uintptr_t SceneOpened = 0x281af34;        // SeqOneShotOpenScenery execute

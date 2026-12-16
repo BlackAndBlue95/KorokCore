@@ -189,6 +189,29 @@ bool kc_kill(void* actor, uint32_t reason) {
 
 namespace kc {
 namespace {
+    // put away keeps its reasons in six bits of the actor's flags; wake clears a mask of the eleven below them
+    constexpr uint32_t PutAwayReasons = 6, WakeReasons = 0x7ff;
+    // the request wake hands on: the position first, then at +0x48 what to apply (1 = the position)
+    constexpr size_t WakeRequestSize = 0x50;
+    constexpr uintptr_t WakeApply = 0x48;
+    constexpr uint8_t ApplyPosition = 1;
+}
+}
+
+bool kc_actor_put_away(void* actor, uint32_t reason) {
+    return actor && reason < kc::PutAwayReasons && (At<uint32_t (*)(void*, uint32_t)>(game::PutAway)(actor, reason) & 1);
+}
+
+bool kc_actor_wake(void* actor, uint32_t reasons, const float pos[3]) {
+    if (!actor || !pos || !reasons || (reasons & ~kc::WakeReasons)) return false;
+    alignas(16) uint8_t request[kc::WakeRequestSize] = {};
+    memcpy(request, pos, 3 * sizeof(float));
+    request[kc::WakeApply] = kc::ApplyPosition;
+    return At<uint32_t (*)(void*, uint32_t, void*)>(game::Wake)(actor, reasons, request) & 1;
+}
+
+namespace kc {
+namespace {
     // the game's create parameters: capacity, entry array and count, then entries of 0xc8 bytes holding a type
     // (1 = string), a pointer to the key's own buffer and its size, the buffer, and the value
     constexpr uintptr_t ParamCapacity = 0, ParamEntries = 0x8, ParamCount = 0x10, ParamFirst = 0x18;
