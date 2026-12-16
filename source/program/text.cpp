@@ -6,8 +6,9 @@
 namespace kc {
 namespace {
     constexpr size_t MaxCallbacks = 32;
+    // the lookup's result: the message's UTF-16 text, its length in units, then its index in the file
     constexpr size_t TextResultBytes = 0x20;
-    constexpr uintptr_t TextResultValue = 0x10;   // the message's UTF-16 text
+    constexpr uintptr_t TextResultValue = 0x0, TextResultLength = 0x8;
     constexpr uintptr_t TipsManager = 0x5b0, SimpleInfoManager = 0x5c8;
     constexpr size_t DialogStringBytes = 0x80;
     // the previous pick: on the dialog screen once it has loaded, else on the dialog manager
@@ -59,8 +60,9 @@ int32_t kc_text(const char* file, const char* label, uint16_t* out, uint32_t cap
         out[0] = 0;
         return -1;
     }
+    const uint32_t length = Field<uint32_t>(result, kc::TextResultLength);
     uint32_t n = 0;
-    for (; n + 1 < cap && text[n]; n++) out[n] = text[n];
+    for (; n + 1 < cap && n < length && text[n]; n++) out[n] = text[n];
     out[n] = 0;
     return static_cast<int32_t>(n);
 }
