@@ -100,6 +100,9 @@ int32_t kc_pouch_each(uint32_t category, kc_pouch_fn fn, void* user) {
     void* pouch = kc::Pouch();
     if (!gmd || !pouch || !fn) return 0;
     void* list = kc::Category(pouch, category);
+    // the game gives some category numbers another category's list; that list is visited under its own number only
+    for (uint32_t c = 0; c < category; ++c)
+        if (kc::Category(pouch, c) == list) return 0;
     int32_t total = 0;
     if (!At<bool (*)(void*, int32_t*, void*, uint32_t)>(kc::game::StructMemberCount)(gmd, &total, list, kc::ContentTag) || total < 1) return 0;
     int32_t selected = -1;

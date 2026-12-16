@@ -50,7 +50,7 @@ KC_API bool kc_rupees_add(int32_t delta);
 typedef void (*kc_pouch_fn)(const char *name, int32_t index, int32_t count, int32_t durability, bool equipped, void *user);
 
 // each element of a pouch category (0 to 11), in the game's list order, with its pouch index; game thread; returns how
-// many were visited
+// many were visited. A number the game maps onto a lower category's list visits nothing
 KC_API int32_t kc_pouch_each(uint32_t category, kc_pouch_fn fn, void *user);
 // the category and index the game shows as active; game thread; false if the pouch is not there
 KC_API bool kc_pouch_active(int32_t *category, int32_t *index);
