@@ -55,7 +55,7 @@ int32_t kc_perceived(void* actor, uint32_t sense, kc_perceived_fn fn, void* user
     int32_t called = 0;
     for (uint32_t i = 0; entries && i < count; i++) {
         void* entry = entries[i];
-        if (!At<bool (*)(void*, void*)>(game::SenseFilter)(list, entry)) continue;
+        if (At<bool (*)(void*, void*)>(game::SenseFilter)(list, entry)) continue;
         fn(entry, user);
         called++;
     }
