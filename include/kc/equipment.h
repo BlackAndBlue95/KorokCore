@@ -11,6 +11,8 @@ typedef void (*kc_durability_fn)(void *life_owner, int32_t value, void *user);
 // the weapon type of equipment slot 0 to 2 (0 when empty); slot 3 gives the game's kind 4 when its item has that
 // component; 0 for other values
 KC_API uint32_t kc_weapon_type(void *actor, uint32_t slot);
+// the actor in an equipment slot: 0 to 2 the weapons, 3 the bow, 4 the shield; NULL when the slot is empty
+KC_API void *kc_equipped(void *actor, uint32_t slot);
 // create equipment in a slot, as the game's equipment create node does; name is a base name, attach may be NULL or
 // empty; the slot is the game's slot value (1 to 7); false if the name is empty or the slot is not one of the game's
 KC_API bool kc_equip_create(void *actor, uint32_t slot, const char *name, uint32_t state, const char *attach, uint32_t effect_type, uint32_t effect_value);

@@ -12,6 +12,7 @@ namespace {
     constexpr uint32_t WeaponRef = 138;
     constexpr uint32_t LifeRef = 72;
     constexpr uint32_t KindSlot = 3;
+    constexpr uint32_t LastHeldSlot = 4;
     constexpr uint32_t KindComponent = 35;
     constexpr uint32_t KindValue = 4;
     constexpr uint32_t ArmorSeriesCount = 45;
@@ -50,6 +51,8 @@ namespace {
         At<void (*)(NameText*, const char**)>(game::NameBase)(&t, &src);
         if (t.size < NameSize) t.bytes[t.size] = 0;
     }
+
+    void StoreActor(void* actor, void* user) { *static_cast<void**>(user) = actor; }
 
     struct WeaponQuery {
         uint32_t type;
@@ -103,6 +106,14 @@ uint32_t kc_weapon_type(void* actor, uint32_t slot) {
     kc::WeaponQuery q = {0};
     kc_with_link(static_cast<char*>(equip) + slot * kc::SlotStride + kc::WeaponLink, kc::WeaponOfLink, &q);
     return q.type;
+}
+
+void* kc_equipped(void* actor, uint32_t slot) {
+    void* equip = kc_component(actor, kc::EquipUserRef);
+    if (!equip || slot > kc::LastHeldSlot) return nullptr;
+    void* held = nullptr;
+    kc_with_link(static_cast<char*>(equip) + slot * kc::SlotStride + kc::WeaponLink, kc::StoreActor, &held);
+    return held;
 }
 
 bool kc_equip_create(void* actor, uint32_t slot, const char* name, uint32_t state, const char* attach, uint32_t effect_type, uint32_t effect_value) {
