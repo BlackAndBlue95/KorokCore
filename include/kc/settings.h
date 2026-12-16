@@ -7,9 +7,10 @@ extern "C" {
 #endif
 
 // Plugin settings. Register during plugin load. The game's Options screen gets a KorokCore button under the amiibo
-// button. It opens a list with a button for each plugin, and each button opens that plugin's page: its load toggle first
-// for a plugin from the plugins folder, then its settings in the order they were registered. The rows are the game's: a
-// toggle is an Enabled/Disabled row, a choice, a slider or an int is a row with arrows, an action is a row that A runs.
+// button. It opens a list of the plugins: each one's title, a box that opens its page, and for a plugin from the plugins
+// folder a toggle for whether it loads at the next start. The page holds its settings in the order they were
+// registered. The rows are the game's: a toggle is an Enabled/Disabled row, a choice, a slider or an int is a row with
+// arrows, an action is a row that A runs.
 // B goes back a step, and Y on a page puts that page's settings back to their defaults. The caption box shows the
 // focused setting's help, or its label.
 // A value is read from the plugin's config (kc_config_*) when it is registered, so the getters give the stored value in
@@ -48,7 +49,7 @@ KC_API int kc_settings_shown(kc_plugin *p, const char *key, kc_settings_shown_fn
 // a plugin; KC_ECONFLICT for a second. Values set with kc_settings_set do not call it.
 typedef void (*kc_settings_change_fn)(const char *key, void *user);
 KC_API int kc_settings_on_change(kc_plugin *p, kc_settings_change_fn fn, void *user);
-// the name of the plugin's page and its button on the list (at most 31 bytes); the NRO's file name, or the plugin's name,
+// the name of the plugin's page and its row on the list (at most 31 bytes); the NRO's file name, or the plugin's name,
 // until it is set
 KC_API int kc_settings_title(kc_plugin *p, const char *title);
 

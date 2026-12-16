@@ -139,7 +139,7 @@ namespace {
         else if (n.stopped)
             snprintf(text, sizeof(text), "%s stopped the game while it started, so it was turned off. Turn it on to try it again.", n.file);
         else if (n.refused == TurnedOff)
-            snprintf(text, sizeof(text), "%s is off, so its settings aren't here. Turning it on takes effect the next time the game starts.", n.file);
+            snprintf(text, sizeof(text), "%s is turned off. Turning it on takes effect the next time the game starts.", n.file);
         else if (n.missing[0])
             snprintf(text, sizeof(text), "%s did not load: %s (%s).", n.file, n.refused, n.missing);
         else

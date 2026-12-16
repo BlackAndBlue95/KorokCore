@@ -19,24 +19,33 @@ namespace {
 
     // our rows' option ids come after the game's (0 to 13); its message labels print an id with two digits
     constexpr uint32_t FirstId = 20, ButtonId = 99;
-    // the rows the views share: a page's toggles, a page's other settings, then the list's buttons
+    // the rows the views share: a row for each page, a page's toggles, then its other settings. The list puts each
+    // page's load toggle, in the toggles' rows, under the page's own row
     constexpr size_t MaxSlots = ButtonId - FirstId;
-    static_assert(PageSettings + 1 + PageSettings + MaxPages <= MaxSlots);
+    static_assert(MaxPages + PageSettings + PageSettings <= MaxSlots);
     static_assert(MaxOptions <= MaxSteps + 1);
 
     constexpr char OptionsFile[] = "LayoutMsg/SystemOption_00";
     constexpr char TitlePane[] = "T_Title_00";
     constexpr char NoActionText[] = "Press A";
     constexpr char LoadLabel[] = "Load when the game starts";
-    constexpr char OpenText[] = "Open settings", OffText[] = "Not running", ErrorText[] = "Did not start";
+    constexpr char OpenText[] = "Open settings", NotRunningText[] = "Not running", FailedText[] = "Did not start";
+    constexpr char EmptyText[] = "No settings";
 
-    // the KorokCore button, under the amiibo button, and the list's buttons are copies of it
+    // the KorokCore button, under the amiibo button, is a copy of it
     constexpr char AmiiboPart[] = "Pa_AmiiboBtn_00";
     constexpr char AmiiboPicture[] = "P_amiibo_00";
-    // the text of the enabled look, then of the disabled look; a list button's name takes the second
-    constexpr char ButtonPanes[][10] = {"T_Text_00", "T_Text_01"};
-    constexpr char WidthPane[] = "N_BtnWidth_00";
+    // both looks' text, which share this ID
+    constexpr char ButtonPane[] = "T_Text_00";
     constexpr char ButtonText[] = "KorokCore";
+    // a page's row on the list is a toggle row whose box reaches down beside the load toggle: the panes it changes,
+    // and the game's first toggle row, which keeps the look the layout gives them
+    constexpr char ToggleTemplate[] = "Pa_ToggleBtn_00";
+    constexpr char WidthPane[] = "N_BtnWidth_00", SpacePane[] = "N_BtnSpace_00";
+    constexpr char BarPane[] = "W_Base_02", LabelPane[] = "T_Option_00";
+    // a toggle's fill behind each half, and each half's text
+    constexpr char FillPane[] = "W_CheckL_00", OtherFillPane[] = "W_CheckR_00";
+    constexpr char OnPane[] = "T_BtnON_00", OffPane[] = "T_BtnOFF_00";
     constexpr char ButtonHelp[] = "Settings for the mods built on KorokCore.";
     constexpr char ListTitle[] = "KorokCore";
     // the logo the button shows in place of the amiibo picture, served from the module
@@ -107,12 +116,13 @@ namespace {
     constexpr uintptr_t ChoiceLeft = 0x38;
     constexpr uintptr_t ButtonOn = 0x89;          // a toggle button's state
     constexpr uintptr_t ButtonPress = 0x38;       // vtable
-    // a pane's place among its siblings, as ui2d links them: previous, next; a pane on no list links to itself
-    constexpr uintptr_t PaneLink = 0x8;
-    constexpr uintptr_t PaneParent = 0x18, PaneX = 0x30, PaneY = 0x34, PaneWidth = 0x50, PaneFlags = 0x58;
+    constexpr uintptr_t PaneParent = 0x18, PaneX = 0x30, PaneY = 0x34, PaneWidth = 0x50, PaneHeight = 0x54;
+    constexpr uintptr_t PaneFlags = 0x58;
     // a text pane's ID: the game sets text on every pane whose ID is "@" and the name asked for, or "@" and its own name
     constexpr uintptr_t TextId = 0xe0;
     constexpr char OwnNameId[] = "@";
+    // a text box's room in characters, its end included, and the virtual that makes more; it never uses its device
+    constexpr uintptr_t TextRoom = 0x110, TextAllocate = 0x130;
     constexpr uintptr_t PaneMaterial = 0x58;      // vtable (pane, index) -> its material
     constexpr uintptr_t MaterialTexMaps = 0x18, TexMapTexture = 0x8;
     constexpr size_t HandleSize = 0x28;
@@ -152,12 +162,12 @@ namespace {
         void* shownUser;
     };
 
-    // an NRO's page, with its load toggle first, or the page of a plugin from outside the plugins folder
+    // an NRO's page, whose load toggle is on the list, or the page of a plugin from outside the plugins folder
     struct PluginPage {
         const kc_plugin* owner;   // NULL for an NRO's
         const char* file;
         char title[TitleSize];
-        uint32_t help;            // the caption of its row on the list, in the arena
+        uint32_t help;            // the load toggle's caption, in the arena
         int toggle;               // the load toggle's setting, or -1
         PluginState state;        // how the NRO's start went
         bool conditional;         // one of its settings has a shown callback
@@ -202,6 +212,8 @@ namespace {
         uint32_t seen;            // the changes from code its rows have read
         uint32_t held;            // buttons held at the last update
         uint32_t updates;
+        float bar, label;         // the first toggle row's bar height and label y
+        float drop;               // from a row's middle to the middle of it and the row under it
         LogoState logo;
         alignas(8) uint8_t handle[HandleSize];    // the logo's resource
     };
@@ -443,29 +455,34 @@ namespace {
         Flush();
     }
 
-    // toggles and other settings for the page with the most of each, and a button for each page
+    // a row for each page, and toggles and other settings for the page with the most of each; the list needs a toggle
+    // for each page
     void Size() {
         sized = true;
         uint32_t t = 0, c = 0;
         for (size_t g = 0; g < pageCount; g++) {
             uint32_t pageToggles = 0, pageChoices = 0;
             for (size_t i = 0; i < settingCount; i++) {
-                if (settings[i].page != g) continue;
+                if (settings[i].page != g || int(i) == pages[g].toggle) continue;
                 if (settings[i].kind == Toggle) pageToggles++;
                 else pageChoices++;
             }
             t = std::max(t, pageToggles);
             c = std::max(c, pageChoices);
         }
-        toggleSlots = t;
-        choiceSlots = c;
         pageSlots = uint32_t(pageCount);
+        toggleSlots = std::max(t, pageSlots);
+        choiceSlots = c;
         for (Slot& slot : slots) slot = {-1, -1};
     }
 
-    uint32_t SlotCount() { return toggleSlots + choiceSlots + pageSlots; }
+    uint32_t SlotCount() { return pageSlots + toggleSlots + choiceSlots; }
 
-    RowKind SlotKind(uint32_t k) { return k >= toggleSlots && k < toggleSlots + choiceSlots ? RowChoice : RowToggle; }
+    RowKind SlotKind(uint32_t k) { return k < pageSlots + toggleSlots ? RowToggle : RowChoice; }
+
+    uint32_t ToggleSlot(uint32_t t) { return pageSlots + t; }
+
+    uint32_t ChoiceSlot(uint32_t c) { return pageSlots + toggleSlots + c; }
 
     // the game's entries, the button's, then one for each slot; ours always show and have no flag
     void Install() {
@@ -484,22 +501,9 @@ namespace {
         Field<Table*>(ui, UiOptions) = &table;
     }
 
-    // the build makes a toggle row for each toggle entry and takes its part by name when one is there: a copy of the
-    // amiibo button with that name makes the row the size and look of the amiibo button
-    void AddButton(void* s, void* heap, void* tmpl, uint32_t toggle) {
-        char name[24];
-        snprintf(name, sizeof(name), "Pa_ToggleBtn_%02u", toggle);
-        if (At<void* (*)(void*, const char*)>(game::PartFind)(Field<void*>(s, ScreenLayout), name)) return;
-        void* part = At<void* (*)(size_t, void*, int32_t)>(game::HeapNew)(PartSize, heap, 8);
-        if (!part) return;
-        At<void (*)(void*, void*, const char*, void*)>(game::PartClone)(part, tmpl, name, nullptr);
-        Virtual<void (*)(void*, void*, void*, void*)>(s, ScreenAddPart)(s, heap, tmpl, part);
-        void* parent = Field<void*>(Field<void*>(tmpl, PartPane), PaneParent);
-        At<void (*)(void*, void*)>(game::PaneAppend)(parent, Field<void*>(part, PartPane));
-    }
-
-    // the KorokCore button, then the list's buttons, which come after the slots' toggles
-    void AddButtons(void* s, void* heap) {
+    // the build makes a toggle row for each toggle entry and takes its part by name when one is there, else copies the
+    // first. A copy of the amiibo button with the KorokCore button's name makes that row the size and look of it
+    void AddButton(void* s, void* heap) {
         const auto count = At<int32_t (*)(const Table*)>(game::OptionsShownCount);
         const auto at = At<const Option* (*)(const Table*, int32_t)>(game::OptionsShownAt);
         uint32_t toggles = 0;
@@ -511,10 +515,17 @@ namespace {
         // the first toggle row is the template itself
         if (!toggles) return;
         void* layout = Field<void*>(s, ScreenLayout);
-        void* tmpl = layout ? At<void* (*)(void*, const char*)>(game::PartFind)(layout, AmiiboPart) : nullptr;
-        if (!tmpl) return;
-        AddButton(s, heap, tmpl, toggles);
-        for (uint32_t k = 0; k < pageSlots; k++) AddButton(s, heap, tmpl, toggles + 1 + toggleSlots + k);
+        const auto find = At<void* (*)(void*, const char*)>(game::PartFind);
+        void* tmpl = layout ? find(layout, AmiiboPart) : nullptr;
+        char name[24];
+        snprintf(name, sizeof(name), "Pa_ToggleBtn_%02u", toggles);
+        if (!tmpl || find(layout, name)) return;
+        void* part = At<void* (*)(size_t, void*, int32_t)>(game::HeapNew)(PartSize, heap, 8);
+        if (!part) return;
+        At<void (*)(void*, void*, const char*, void*)>(game::PartClone)(part, tmpl, name, nullptr);
+        Virtual<void (*)(void*, void*, void*, void*)>(s, ScreenAddPart)(s, heap, tmpl, part);
+        void* parent = Field<void*>(Field<void*>(tmpl, PartPane), PaneParent);
+        At<void (*)(void*, void*)>(game::PaneAppend)(parent, Field<void*>(part, PartPane));
     }
 
     Screen* FindScreen(void* s) {
@@ -575,8 +586,10 @@ namespace {
     // the slot behind one of our option ids
     Slot* SlotOf(uint32_t id) { return id >= FirstId && id - FirstId < SlotCount() ? &slots[id - FirstId] : nullptr; }
 
-    // the list's buttons are the last slots
-    bool ListSlot(uint32_t id) { return SlotOf(id) && id - FirstId >= toggleSlots + choiceSlots; }
+    // the pages' rows are the first slots
+    bool PageSlot(uint32_t id) { return SlotOf(id) && id - FirstId < pageSlots; }
+
+    bool LoadToggle(const Slot& slot) { return slot.setting >= 0 && slot.page >= 0 && slot.setting == pages[slot.page].toggle; }
 
     Row& SlotRow(Screen& v, uint32_t slot) { return v.rows[v.count - SlotCount() + slot]; }
 
@@ -666,6 +679,17 @@ namespace {
         v->view = GameView;
         v->open = NoView;
         v->top = -1;
+        void* layout = Field<void*>(s, ScreenLayout);
+        void* first = At<void* (*)(void*, const char*)>(game::PartFind)(layout, ToggleTemplate);
+        void* bar = kc_pane_find(first, BarPane);
+        void* label = kc_pane_find(first, LabelPane);
+        void* width = kc_pane_find(first, WidthPane);
+        void* space = kc_pane_find(layout, SpacePane);
+        if (bar && label && width && space) {
+            v->bar = Field<float>(bar, PaneHeight);
+            v->label = Field<float>(label, PaneY);
+            v->drop = (Field<float>(width, PaneHeight) + Field<float>(space, PaneHeight)) / 2;
+        }
         for (uint32_t i = 0, from = 0; i < list.count; i++) {
             const uint32_t k = i == under ? at : i >= ours ? i : from++;
             Row& r = v->rows[i];
@@ -677,6 +701,20 @@ namespace {
             r.rest = r.pane ? Field<float>(r.pane, PaneY) : 0.0f;
             r.shown = r.pane && (Field<uint8_t>(r.pane, PaneFlags) & PaneVisible);
             r.on = r.slot < 0;
+        }
+        // the toggle texts the pages' rows reuse hold a word, and have no ID of their own; before anything draws them
+        // they get room for more, which starts out unset
+        for (uint32_t k = 0; k < pageSlots; k++) {
+            void* row = SlotRow(*v, k).object;
+            void* part = row ? Field<void*>(row, RowPart) : nullptr;
+            for (const char* name : {OnPane, OffPane}) {
+                void* text = kc_pane_find(part, name);
+                if (!text) continue;
+                Field<const char*>(text, TextId) = OwnNameId;
+                if (Field<uint16_t>(text, TextRoom) < LabelSize)
+                    Virtual<void (*)(void*, void*, uint16_t)>(text, TextAllocate)(text, nullptr, uint16_t(LabelSize - 1));
+                kc_pane_text(part, name, nullptr, 0);
+            }
         }
         uint32_t n = 0;
         for (uint32_t i = 0; i < v->count; i++) {
@@ -766,32 +804,31 @@ namespace {
         uint32_t n = 0;
         if (view == ListView) {
             for (uint32_t g = 0; g < pageCount && g < pageSlots; g++) {
-                const uint32_t slot = toggleSlots + choiceSlots + g;
-                slots[slot].page = int(g);
-                order[n++] = slot;
+                slots[g].page = int(g);
+                order[n++] = g;
+                if (pages[g].toggle < 0) continue;
+                slots[ToggleSlot(g)] = {pages[g].toggle, int(g)};
+                order[n++] = ToggleSlot(g);
             }
             return n;
         }
         if (view < 0) return 0;
         uint32_t t = 0, c = 0;
-        auto add = [&](size_t i) {
+        const PluginPage& page = pages[view];
+        for (size_t i = 0; i < settingCount; i++) {
             const Setting& s = settings[i];
-            if (s.shown && !s.shown(s.shownUser)) return;
+            if (s.page != view || int(i) == page.toggle || (s.shown && !s.shown(s.shownUser))) continue;
             uint32_t slot;
             if (s.kind == Toggle) {
-                if (t == toggleSlots) return;
-                slot = t++;
+                if (t == toggleSlots) continue;
+                slot = ToggleSlot(t++);
             } else {
-                if (c == choiceSlots) return;
-                slot = toggleSlots + c++;
+                if (c == choiceSlots) continue;
+                slot = ChoiceSlot(c++);
             }
             slots[slot] = {int(i), view};
             order[n++] = slot;
-        };
-        const PluginPage& page = pages[view];
-        if (page.toggle >= 0) add(size_t(page.toggle));
-        for (size_t i = 0; i < settingCount; i++)
-            if (settings[i].page == view && int(i) != page.toggle) add(i);
+        }
         return n;
     }
 
@@ -895,7 +932,7 @@ namespace {
         Pick(v, was.setting, was.setting < 0 ? was.page : -1);
     }
 
-    // Y: the page's settings back to their defaults; the load toggle stays
+    // Y: the page's settings back to their defaults; the load toggle, which is on the list, stays
     void Reset(Screen& v) {
         const PluginPage& page = pages[v.view];
         for (size_t i = 0; i < settingCount; i++)
@@ -925,7 +962,7 @@ namespace {
         Install();
         void* ui = Global(game::UiMgr);
         const bool ours = ui && Field<Table*>(ui, UiOptions) == &table;
-        if (ours) AddButtons(s, heap);
+        if (ours) AddButton(s, heap);
         BuildNext(s, heap);
         if (ours) Capture(s);
     }
@@ -984,68 +1021,82 @@ namespace {
         DestroyNext(s);
     }
 
-    const char* ActionText(const PluginPage& page) {
-        switch (page.state) {
-            case PluginState::Running: return OpenText;
-            case PluginState::Off: return OffText;
-            case PluginState::Failed: return ErrorText;
+    void SetText(void* part, const char* pane, const char* text) {
+        uint16_t wide[LabelSize];
+        const uint32_t n = Widen(text, wide, LabelSize);
+        kc_pane_text(part, pane, wide, n);
+    }
+
+    // a running page with settings to show
+    bool Openable(int g) { return g >= 0 && pages[g].state == PluginState::Running && CountOn(g); }
+
+    const char* BoxText(int g) {
+        switch (pages[g].state) {
+            case PluginState::Running: return CountOn(g) ? OpenText : EmptyText;
+            case PluginState::Off: return NotRunningText;
+            case PluginState::Failed: return FailedText;
         }
         return "";
     }
 
-    // a list button's name goes where the amiibo button has its picture: the disabled look's text, which these rows
-    // never show, moves out of that look. It shares the enabled look's ID, so it gets one of its own
-    void MoveName(void* part) {
-        void* name = kc_pane_find(part, ButtonPanes[1]);
-        void* width = kc_pane_find(part, WidthPane);
-        void* picture = kc_pane_find(part, AmiiboPicture);
-        if (!name || !width || !picture || Field<void*>(name, PaneParent) == width) return;
-        void** node = &Field<void*>(name, PaneLink);
-        void** prev = static_cast<void**>(node[0]);
-        void** next = static_cast<void**>(node[1]);
-        prev[1] = next;
-        next[0] = prev;
-        node[0] = node[1] = node;
-        Field<void*>(name, PaneParent) = nullptr;
-        Field<const char*>(name, TextId) = OwnNameId;
-        // centred on the picture, whose origin is its left edge
-        Field<float>(name, PaneX) = Field<float>(picture, PaneX) + Field<float>(picture, PaneWidth) / 2;
-        At<void (*)(void*, void*)>(game::PaneAppend)(width, name);
-    }
-
-    // a row with the amiibo button's part: the KorokCore button with our logo, or a page's button on the list with its
-    // title on the left and what A does on the right. Both get the look the amiibo button has while amiibo is on
-    void BigButton(void* row, uint32_t id, const Slot* slot) {
-        Field<uint32_t>(row, ToggleId) = id;
+    // the KorokCore button: our logo where the amiibo button has its picture, and the look that button has while amiibo
+    // is on
+    void CoreButton(void* row) {
+        Field<uint32_t>(row, ToggleId) = ButtonId;
         Field<uint32_t>(row, ToggleFlag) = 0;
-        void* part = Field<void*>(row, RowPart);
-        const char* texts[] = {ButtonText, ButtonText};
-        if (slot) {
-            MoveName(part);
-            const PluginPage* page = slot->page >= 0 ? &pages[slot->page] : nullptr;
-            texts[0] = page ? ActionText(*page) : "";
-            texts[1] = page ? page->title : "";
-        }
-        for (size_t k = 0; k < 2; k++) {
-            uint16_t wide[LabelSize];
-            const uint32_t n = Widen(texts[k], wide, LabelSize);
-            kc_pane_text(part, ButtonPanes[k], wide, n);
-        }
+        SetText(Field<void*>(row, RowPart), ButtonPane, ButtonText);
         bool logo = false;
         for (const Screen& v : screens)
-            if (!slot && v.screen && v.button == row) logo = v.logo == LogoShown;
+            if (v.screen && v.button == row) logo = v.logo == LogoShown;
         kc_pane_show(Picture(row), logo);
         if (void* button = At<void* (*)(void*)>(game::ToggleButton)(row)) At<void (*)(void*, bool)>(game::ToggleShow)(button, false);
     }
 
+    // a page's row on the list: its title in a bar that reaches down beside the load toggle, and one box where a
+    // toggle has two halves. The box takes the left half's fill, shown while the page can open, and each look's text
+    // goes in the middle
+    void PageRow(void* row, void* button, const Slot& slot) {
+        const Screen* v = ScreenOf(row);
+        if (!v || slot.page < 0) return;
+        void* part = Field<void*>(row, RowPart);
+        const float drop = pages[slot.page].toggle >= 0 ? v->drop : 0.0f;
+        if (void* bar = kc_pane_find(part, BarPane)) {
+            Field<float>(bar, PaneHeight) = v->bar + 2 * drop;
+            Place(bar, -drop, true);
+        }
+        if (void* label = kc_pane_find(part, LabelPane)) Place(label, v->label - drop, true);
+        void* fill = kc_pane_find(part, FillPane);
+        void* other = kc_pane_find(part, OtherFillPane);
+        if (!fill || !other) return;
+        // the left fill's origin is its left edge, the right's its right edge
+        const float width = Field<float>(other, PaneX) - Field<float>(fill, PaneX);
+        Field<float>(fill, PaneWidth) = width;
+        kc_pane_show(other, false);
+        const bool open = Openable(slot.page);
+        const char* const names[] = {OnPane, OffPane};
+        const char* const texts[] = {open ? OpenText : "", open ? "" : BoxText(slot.page)};
+        for (size_t k = 0; k < 2; k++) {
+            void* text = kc_pane_find(part, names[k]);
+            if (!text) continue;
+            Field<float>(text, PaneWidth) = width;
+            kc_pane_move(text, 0.0f, Field<float>(text, PaneY));
+            SetText(part, names[k], texts[k]);
+        }
+        if (button) At<void (*)(void*, bool)>(game::ToggleShow)(button, open);
+    }
+
     void (*ToggleInitNext)(void*, const Option*);
     void ToggleInit(void* row, const Option* o) {
-        if (o->id == ButtonId || ListSlot(o->id)) return BigButton(row, o->id, SlotOf(o->id));
+        if (o->id == ButtonId) return CoreButton(row);
         ToggleInitNext(row, o);
         const Slot* slot = SlotOf(o->id);
-        if (!slot || slot->setting < 0) return;
+        if (!slot) return;
         void* button = At<void* (*)(void*)>(game::ToggleButton)(row);
-        if (button) At<void (*)(void*, bool)>(game::ToggleShow)(button, values[slot->setting].load(std::memory_order_relaxed) >= 0.5f);
+        if (PageSlot(o->id)) return PageRow(row, button, *slot);
+        // on the list the page's row above draws the bar
+        kc_pane_show(kc_pane_find(Field<void*>(row, RowPart), BarPane), !LoadToggle(*slot));
+        if (slot->setting >= 0 && button)
+            At<void (*)(void*, bool)>(game::ToggleShow)(button, values[slot->setting].load(std::memory_order_relaxed) >= 0.5f);
     }
 
     void (*ToggleDecideNext)(void*, void*);
@@ -1055,9 +1106,11 @@ namespace {
         if (!slot && id != ButtonId) return ToggleDecideNext(row, button);
         if (!button || At<void* (*)(void*)>(game::ToggleButton)(row) != button) return;
         if (slot && slot->setting >= 0) return Set(size_t(slot->setting), Field<uint8_t>(button, ButtonOn) ? 1.0f : 0.0f);
-        if (slot && slot->page < 0) return;
-        // a big button: the press flipped its look; its view opens on the next update, outside the game's decide
-        At<void (*)(void*, bool)>(game::ToggleShow)(button, false);
+        // the KorokCore button or a page's row: the press flipped its look; a view opens on the next update, outside
+        // the game's decide
+        const bool open = !slot || Openable(slot->page);
+        At<void (*)(void*, bool)>(game::ToggleShow)(button, slot && open);
+        if (!open) return;
         if (Screen* v = ScreenOf(row)) v->open = slot ? slot->page : ListView;
     }
 
@@ -1125,26 +1178,28 @@ namespace {
         return "";
     }
 
-    const char* LabelOf(const Slot& slot) { return slot.setting >= 0 ? Kept(settings[slot.setting].label) : ""; }
+    // a page's row shows its title; the load toggle beside it has none
+    const char* LabelOf(const Slot& slot) {
+        if (slot.setting < 0) return slot.page >= 0 ? pages[slot.page].title : "";
+        return LoadToggle(slot) ? "" : Kept(settings[slot.setting].label);
+    }
 
-    // a setting's help or its label; the load toggle's says how the NRO's start went, a list button's what it opens
+    // a setting's help or its label; the load toggle's says how the NRO's start went, a page's row what it opens
     const char* CaptionOf(const Slot& slot, char* buffer, size_t size) {
         char line[CaptionSize];
         const char* text = "";
         if (slot.setting >= 0) {
             const Setting& s = settings[slot.setting];
-            const PluginPage& page = pages[s.page];
-            text = slot.setting == page.toggle ? Kept(page.help) : Kept(s.help ? s.help : s.label);
+            text = LoadToggle(slot) ? Kept(pages[s.page].help) : Kept(s.help ? s.help : s.label);
         } else if (slot.page >= 0) {
             const PluginPage& page = pages[slot.page];
-            const bool on = page.toggle < 0 || values[page.toggle].load(std::memory_order_relaxed) >= 0.5f;
             const char* name = page.file ? page.file : page.title;
             if (page.state == PluginState::Failed)
-                snprintf(line, sizeof(line), "%s did not start, so it has no settings to show. Its page says why.", name);
-            else if (page.state == PluginState::Off && on)
-                snprintf(line, sizeof(line), "%s is not running, so it has no settings to show. It loads the next time the game starts.", name);
+                snprintf(line, sizeof(line), "%s did not start, so it has no settings to show.", name);
             else if (page.state == PluginState::Off)
-                snprintf(line, sizeof(line), "%s is turned off, so it has no settings to show. Its page can turn it back on.", name);
+                snprintf(line, sizeof(line), "%s is not running, so it has no settings to show.", name);
+            else if (!CountOn(slot.page))
+                snprintf(line, sizeof(line), "%s has no settings.", name);
             else if (!page.file)
                 snprintf(line, sizeof(line), "Settings for %s, which runs from outside the plugins folder.", name);
             else
