@@ -127,7 +127,7 @@ KC_API uint32_t kc_actor_find_tag(const char *tag, kc_actor_fn fn, void *user);
 // fn gets every live actor whose position (actor+0x2b4) is within radius of pos, under the registry lock; returns
 // how many
 KC_API uint32_t kc_actor_near(const float pos[3], float radius, kc_actor_fn fn, void *user);
-// the ActorInfo name for a u32 name hash, NULL when the table has none
+// the ActorInfo name for an actor name's hash (kc_flag_hash of the name), NULL when the table has none
 KC_API const char *kc_actor_info_by_hash(uint32_t hash);
 
 // warps the actor to the 3x4 row-major matrix m (translation in m[3], m[7], m[11]); game thread

@@ -30,7 +30,8 @@ typedef struct {
     uint32_t tag;
 } kc_shot_key;
 
-// hit an actor's sensor as the game's sensor-hit node does; false if it has no sensor or req->type is 0
+// set up the actor's own attack sensors from req, as the game's SensorHitSetupAttack node does; false if it has no
+// sensor or req->type is 0
 KC_API bool kc_attack(void *actor, const kc_attack_req *req);
 // fire a shot from the actor's shooter, as the game's shooter node does; offset is the 3-float offset of the shot;
 // false if no shooter
