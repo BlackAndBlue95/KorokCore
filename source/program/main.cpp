@@ -8,6 +8,7 @@ extern "C" void exl_main(void*, void*) {
     kc::StartInput();
     kc::StartCamera();
     kc::StartEvents();
+    kc::StartPlayer();
     kc::StartSaves();
     kc::StartPlacement();
     if (kc::BuildOk()) kc::ArmHooks();

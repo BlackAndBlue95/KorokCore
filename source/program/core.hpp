@@ -89,6 +89,7 @@ namespace kc {
     void ClaimCoreButtons(uint32_t mask);
     void StartCamera();
     void StartEvents();
+    void StartPlayer();
     int HookLifecycle();
     void StartSaves();
     void RestoreSaved(bool fresh);

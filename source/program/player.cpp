@@ -91,13 +91,13 @@ namespace {
     void FlurryEnd(kc_regs* r, void*) { flurry.Run(OwnerOf(reinterpret_cast<void*>(r->x[0])), false); }
 }
 
+// the chooser hook is always in, so kc_player_state has the node without a state callback
+void StartPlayer() { AddInline(&core, game::MainChooser, CoreOrder, MainChooser, nullptr); }
+
 int OnState(const kc_plugin* p, kc_state_fn fn, void* user) {
     int r = On(p, states, 0, fn, user);
-    if (r == KC_OK && states.count == 1) {
-        if ((r = AddInline(&core, game::MainChooser, CoreOrder, MainChooser, nullptr)) != KC_OK ||
-            (r = AddInline(&core, game::NodeSwitch, CoreOrder, Switched, nullptr)) != KC_OK)
-            states.count = 0;
-    }
+    if (r == KC_OK && states.count == 1 && (r = AddInline(&core, game::NodeSwitch, CoreOrder, Switched, nullptr)) != KC_OK)
+        states.count = 0;
     return r;
 }
 
