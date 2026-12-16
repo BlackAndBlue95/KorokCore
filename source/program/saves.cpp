@@ -240,16 +240,22 @@ int32_t kc_save_slot(void) {
     return mgr ? kc::At<int32_t (*)(void*)>(kc::game::SaveSlot)(mgr) : -1;
 }
 
+namespace {
+    // the save, load and autosave requests go to the autosave system, as the game's save node sends them
+    void* AutoSaves() {
+        void* scene = kc::Global(kc::game::SystemScene);
+        return scene ? kc::At<void* (*)(void*, uint32_t)>(kc::game::SystemAt)(scene, kc::game::AutoSaveSystem) : nullptr;
+    }
+}
+
 void kc_save_to(int32_t slot) {
-    if (void* mgr = kc::Global(kc::game::SaveMgr)) kc::At<void (*)(void*, int32_t)>(kc::game::SaveTo)(mgr, slot);
+    if (void* saves = AutoSaves()) kc::At<void (*)(void*, int32_t)>(kc::game::SaveTo)(saves, slot);
 }
 
 void kc_load_slot(int32_t slot) {
-    if (void* mgr = kc::Global(kc::game::SaveMgr)) kc::At<void (*)(void*, uint32_t, int32_t)>(kc::game::LoadSlot)(mgr, 0, slot);
+    if (void* saves = AutoSaves()) kc::At<void (*)(void*, uint32_t, int32_t)>(kc::game::LoadSlot)(saves, 0, slot);
 }
 
 void kc_autosave(uint32_t kind) {
-    void* scene = kc::Global(kc::game::SystemScene);
-    void* saves = scene ? kc::At<void* (*)(void*, uint32_t)>(kc::game::SystemAt)(scene, kc::game::AutoSaveSystem) : nullptr;
-    if (saves) kc::At<void (*)(void*, uint32_t)>(kc::game::AutoSave)(saves, kind);
+    if (void* saves = AutoSaves()) kc::At<void (*)(void*, uint32_t)>(kc::game::AutoSave)(saves, kind);
 }

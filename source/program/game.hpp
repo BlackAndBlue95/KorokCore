@@ -631,8 +631,8 @@ namespace kc::game {
     // save calls
     constexpr uintptr_t SaveMgr = 0x46cbcf8;            // global: the save manager
     constexpr uintptr_t SaveSlot = 0x173028c;           // (save mgr) -> latest slot, -1 none
-    constexpr uintptr_t SaveTo = 0x172f358;             // (save mgr, slot)
-    constexpr uintptr_t LoadSlot = 0x1730454;           // (save mgr, load type, index)
+    constexpr uintptr_t SaveTo = 0x172f358;             // (autosave system, slot)
+    constexpr uintptr_t LoadSlot = 0x1730454;           // (autosave system, load type, index)
     constexpr uintptr_t SystemAt = 0x1139bc0;           // (system scene, index) -> system object
     constexpr uintptr_t AutoSaveSystem = 0xa;           // the AutoSaveMgr's system index
     constexpr uintptr_t AutoSave = 0x103e84c;           // (AutoSaveMgr, kind)
