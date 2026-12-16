@@ -11,6 +11,8 @@ concurrency:
 
 jobs:
   build:
+    # a private repository pays for its runner minutes, so builds wait until the repository is public
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     container: devkitpro/devkita64
     steps:
