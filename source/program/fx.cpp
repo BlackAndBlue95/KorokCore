@@ -21,6 +21,10 @@ namespace {
         memset(h->b + 4, 0, 4);
     }
 
+    // a handle names an instance by type (byte 0), index (int16 at 2) and serial (u32 at 4); the instance keeps its
+    // serial at +0x20 until the slot is reused
+    constexpr uintptr_t InstanceSerial = 0x20;
+
     bool Live(const kc_fx_handle* h) {
         if (!h) return false;
         int16_t index;
@@ -102,6 +106,20 @@ void kc_effect_fade(kc_fx_handle* handle, int32_t frames) {
 
 void kc_effect_kill(kc_fx_handle* handle) {
     if (handle && kc::Live(handle)) At<void (*)(void*)>(game::EffectKill)(handle);
+}
+
+bool kc_fx_alive(const kc_fx_handle* handle) {
+    if (!kc::Live(handle)) return false;
+    const int8_t type = int8_t(handle->b[0]);
+    int16_t index;
+    uint32_t serial;
+    memcpy(&index, handle->b + 2, sizeof(index));
+    memcpy(&serial, handle->b + 4, sizeof(serial));
+    if (type < 0) return false;
+    char* const* pools = *At<char* const* const*>(game::FxPools);
+    const int64_t* sizes = *At<const int64_t* const*>(game::FxSizes);
+    char* instance = pools[type] + sizes[type] * index;
+    return instance && Field<uint32_t>(instance, kc::InstanceSerial) == serial;
 }
 
 bool kc_effect_prop(void* actor, const char* name, int32_t value) {

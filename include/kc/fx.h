@@ -10,6 +10,8 @@ extern "C" {
 typedef struct {
     uint8_t b[16];
 } kc_fx_handle;
+// a handle that names nothing
+#define KC_FX_NONE {{0xff, 0, 0xff, 0xff}}
 
 // Runs before each emit by key, on the emitting thread. *key may be replaced; NULL drops the emit, and the
 // caller's handle then reads as none. link is the emitter's XLink user. Effects and sounds share this emit:
@@ -35,6 +37,8 @@ KC_API bool kc_effect_matrix(kc_fx_handle *handle, const float mtx[12], const fl
 KC_API void kc_effect_fade(kc_fx_handle *handle, int32_t frames);
 // stop an instance at once
 KC_API void kc_effect_kill(kc_fx_handle *handle);
+// true while the handle's effect or sound is still playing; false once it ended or its slot went to another
+KC_API bool kc_fx_alive(const kc_fx_handle *handle);
 // set an s32 property by name on an actor's effects; false if the actor has no effect holder
 KC_API bool kc_effect_prop(void *actor, const char *name, int32_t value);
 // before each effect emit, the emits with link byte 0x19 & 0x8 set (see kc_emit_fn)

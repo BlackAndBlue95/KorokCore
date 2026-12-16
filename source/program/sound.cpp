@@ -83,9 +83,27 @@ using kc::Field;
 namespace game = kc::game;
 
 bool kc_sound_play(void* actor, const char* key, kc_fx_handle* handle) {
-    if (!actor) return false;
-    void* holder = At<void* (*)(void*)>(game::EffectHolder)(actor);
-    return holder && kc_sound_play_link(Field<void*>(holder, kc::SoundLink), key, handle);
+    void* holder = actor && key && handle ? At<void* (*)(void*)>(game::EffectHolder)(actor) : nullptr;
+    if (!holder || !Field<void*>(holder, kc::SoundLink)) return false;
+    // the game's call takes an effect handle and a sound handle, eight bytes each; mode 1 plays only the sound
+    kc_fx_handle pair;
+    kc::Clear(&pair);
+    memcpy(pair.b + 8, pair.b, 8);
+    At<void (*)(void*, const char* const*, void*, uint32_t)>(game::HolderPlay)(holder, &key, pair.b, 1);
+    kc::Clear(handle);
+    memcpy(handle->b, pair.b + 8, 8);
+    return kc::Playable(handle);
+}
+
+bool kc_sound_hold(void* actor, const char* key, kc_fx_handle* handle) {
+    void* holder = actor && key && handle ? At<void* (*)(void*)>(game::EffectHolder)(actor) : nullptr;
+    void* link = holder ? Field<void*>(holder, kc::SoundLink) : nullptr;
+    if (!link) return false;
+    // the sound half of the game's hold call (sub_a3a8a0, mode 1)
+    void* kind = *At<void* const*>(game::HoldKind);
+    At<void (*)(void*, const char*, kc_fx_handle*, void*, uint64_t)>(game::HoldFind)(link, key, handle, kind, 0);
+    At<void (*)(kc_fx_handle*)>(game::HoldMark)(handle);
+    return kc::Playable(handle);
 }
 
 bool kc_sound_play_link(void* link, const char* key, kc_fx_handle* handle) {

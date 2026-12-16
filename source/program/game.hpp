@@ -219,6 +219,7 @@ namespace kc::game {
     constexpr uintptr_t EffectFadeByKey = 0xaf78bc;    // (handle*, int frames)
     constexpr uintptr_t EffectKill = 0xbbccac;         // (handle*)
     constexpr uintptr_t EffectProperty = 0x698a0c;     // (holder, u32 property hash, s32 value)
+    constexpr uintptr_t FxPools = 0x462f290, FxSizes = 0x462f298;   // GOT: per handle type, the instance array and the instance size
 
     // sound
     constexpr uintptr_t AudioObject = 0x463a000;       // GOT: holds the address of the audio object variable (0x47198c8)
@@ -231,6 +232,10 @@ namespace kc::game {
     constexpr uintptr_t BgmTableOwner = 0x1017a44;     // () -> owner of the BGM table at +0x38
     constexpr uintptr_t BgmFind = 0x101765c;           // (table, void** entry, u32 hash) -> bool
     constexpr uintptr_t BgmSetS32 = 0x1138d48;         // (void** entry, u32 property hash, s32 value)
+    constexpr uintptr_t HolderPlay = 0xbbc7c0;         // (holder, const char** key, handle pair*, mode): 0 effect, 1 sound, 2 both; queues the link's calc
+    constexpr uintptr_t HoldFind = 0xa3aa78;           // (XLink user, const char* key, handle*, hold kind, 0): starts key unless the handle still plays it
+    constexpr uintptr_t HoldMark = 0xa3a970;           // (handle*): queues the instance's calc for this frame
+    constexpr uintptr_t HoldKind = 0x46356e8;          // GOT: the kind the game's hold call passes
     constexpr uintptr_t ScreenSoundVt = 0x278;         // screen vtable slot: (screen, const char* sound key)
     constexpr uintptr_t VoiceManager = 0xfa853c;       // () -> the first live entry of the manager list at 0x46a4100 (0 if none)
     constexpr uintptr_t VoiceStart = 0x1a1b2d0;        // (voices, evtm name, cue, u32 0, const char* "", u32 0); the return value is not used

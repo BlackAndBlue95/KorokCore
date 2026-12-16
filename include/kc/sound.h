@@ -15,6 +15,10 @@ typedef struct {
 // Sounds run on the game thread, like effects.
 // play a sound by key on an actor's sound holder; false if the actor has none
 KC_API bool kc_sound_play(void *actor, const char *key, kc_fx_handle *handle);
+// Hold a sound by key on an actor's sound holder: call it each frame the sound should play. A call starts it unless
+// handle still plays it, so a sound that ended on its own starts again on the next call; it stops after the first
+// frame without a call. handle starts as KC_FX_NONE. False if the actor has no sound holder.
+KC_API bool kc_sound_hold(void *actor, const char *key, kc_fx_handle *handle);
 // play a sound by key on a sound link (an XLink user with its sound flag, such as the game's global sound user)
 KC_API bool kc_sound_play_link(void *link, const char *key, kc_fx_handle *handle);
 // play a UI sound by key through a screen's own sound method
