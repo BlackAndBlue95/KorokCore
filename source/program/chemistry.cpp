@@ -22,10 +22,13 @@ namespace {
     };
     constinit Spawn spawns[MaxSpawns];
 
-    // lets go of the actor once the game has created it, or after SpawnFrames frames; runs as a frame task
+    // ends the request once the game has made the actor, as the game's own spawners do, or after SpawnFrames frames;
+    // runs as a frame task
     void Release(void* user) {
         Spawn& s = *static_cast<Spawn*>(user);
-        if (kc_spawned(&s.handle) || --s.frames <= 0) {
+        const int32_t state = kc_spawn_state(&s.handle);
+        if (state != KC_SPAWN_PENDING || --s.frames <= 0) {
+            if (state == KC_SPAWN_READY) kc_spawn_take(&s.handle);
             kc_release(&s.handle);
             s.used = false;
             return;
