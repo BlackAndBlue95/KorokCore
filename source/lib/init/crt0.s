@@ -16,8 +16,10 @@
 
 .global __module_start
 __module_start:
-    b entrypoint
+    // SDK 20 rtld reads any first word other than "b +8" as a newer header.
+    b 1f
     .word __nx_mod0 - __module_start
+1:  b entrypoint
 
     .align 4
     .ascii "~~exlaunch uwu~~"
