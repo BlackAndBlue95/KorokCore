@@ -8,7 +8,7 @@ folder loads the next time the game starts. Your settings fill the page in the o
 the game's own:
 
 - [`kc_settings_toggle`](../reference/settings#kc_settings_toggle) is an Enabled/Disabled row.
-- [`kc_settings_choice`](../reference/settings#kc_settings_choice) is a row with arrows over up to 32 named options.
+- [`kc_settings_choice`](../reference/settings#kc_settings_choice) is a row with arrows over up to 100 named options.
 - [`kc_settings_slider`](../reference/settings#kc_settings_slider) is a row with arrows from `min` to `max`, at most 100 steps.
 - [`kc_settings_int`](../reference/settings#kc_settings_int) is the same row over whole numbers.
 - [`kc_settings_action`](../reference/settings#kc_settings_action) is a row that runs your function when A is pressed.
@@ -99,7 +99,8 @@ times.
 
 ## Limits
 
-A page holds 30 settings. KorokCore holds 256 settings in all, on up to 16 pages, and
-their labels, help and option names share 32 KB. Registering past any of these returns `KC_EFULL`. A page longer than the screen scrolls. Keep it to the
-settings a player will change, and leave the rest to the config file, which
-[`kc_config_int`](../reference/files#kc_config_int) and its siblings read.
+There is no set number of settings or pages. They are kept with KorokCore's other registrations, and `KC_EFULL`
+means the game's heap had no room left for one. A page longer than the screen scrolls. Past 30 toggles or 30 other
+settings, a page splits into parts, and a Settings row at its top switches between them; past 16 plugins, the list
+does the same with a Plugins row. Keep a page to the settings a player will change, and leave the rest to the config
+file, which [`kc_config_int`](../reference/files#kc_config_int) and its siblings read.

@@ -18,11 +18,11 @@ extern "C" {
 // page or closes the menu, one write a plugin.
 // Thread: registration during load; the page and its callbacks on the game thread; getters and kc_settings_set from any
 // thread.
-// Text is UTF-8. Register returns KC_OK, KC_EARGS, KC_EFULL (30 settings on one page, 256 in all, 16 pages, or no room
-// left for their text), KC_ECONFLICT (the plugin already has key) or KC_ECLOSED.
+// Text is UTF-8. Register returns KC_OK, KC_EARGS, KC_EFULL (the game's heap had no room for it), KC_ECONFLICT (the
+// plugin already has key) or KC_ECLOSED.
 // a toggle: def is 0 or 1; stored as "0" or "1"
 KC_API int kc_settings_toggle(kc_plugin *p, const char *key, const char *label, bool def);
-// a choice of count options (1 to 32, names of at most 23 bytes); stored as the option's index, def is an index
+// a choice of count options (1 to 100, names of at most 23 bytes); stored as the option's index, def is an index
 KC_API int kc_settings_choice(kc_plugin *p, const char *key, const char *label, const char *const *options, uint32_t count, uint32_t def);
 // a slider from min to max (min < max) in steps of step (step > 0, at most 100 steps); stored as a float, def is in range
 KC_API int kc_settings_slider(kc_plugin *p, const char *key, const char *label, float min, float max, float step, float def);
