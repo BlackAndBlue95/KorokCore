@@ -6,19 +6,17 @@ namespace kc {
 const kc_plugin core = {"KorokCore"};
 
 namespace {
-    constexpr size_t MaxCallbacks = 32;
-
     constinit kc_plugin plugins[MaxPlugins];
     constinit size_t pluginCount;
     constinit bool closed;
     constinit const char* starting;
 
-    constinit Callbacks<kc_fn, MaxCallbacks> init;
-    constinit Callbacks<kc_module_fn, MaxCallbacks> moduleReady;
-    constinit Callbacks<kc_fn, MaxCallbacks> frame;
-    constinit Callbacks<kc_player_fn, MaxCallbacks> player;
-    constinit Callbacks<kc_camera_fn, MaxCallbacks> camera;
-    constinit Callbacks<kc_step_fn, MaxCallbacks> actorStep;
+    constinit Callbacks<kc_fn> init;
+    constinit Callbacks<kc_module_fn> moduleReady;
+    constinit Callbacks<kc_fn> frame;
+    constinit Callbacks<kc_player_fn> player;
+    constinit Callbacks<kc_camera_fn> camera;
+    constinit Callbacks<kc_step_fn> actorStep;
 
     constinit std::atomic<uint64_t> frames, steps;
     constinit std::atomic<double> seconds;
@@ -59,6 +57,9 @@ void Close() {
     size_t n[3], of[3];
     CountSites(n, of);
     kc_log("korokcore: hooked sites %zu/%zu function, %zu/%zu inline, %zu/%zu branch", n[0], of[0], n[1], of[1], n[2], of[2]);
+    size_t bytes, blocks;
+    CountKept(bytes, blocks);
+    kc_log("korokcore: %zu bytes of registrations in %zu block%s", bytes, blocks, blocks == 1 ? "" : "s");
 }
 
 void StartSites() {

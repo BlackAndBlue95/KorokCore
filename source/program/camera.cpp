@@ -7,8 +7,6 @@
 
 namespace kc {
 namespace {
-    constexpr size_t MaxCallbacks = 32;
-
     // the camera manager component's view, which its calc writes and then copies to the render camera
     constexpr uintptr_t ManagerEye = 0x820, ManagerAt = 0x82c, ManagerUp = 0x838, ManagerFovy = 0x844;
     constexpr uintptr_t ManagerRender = 0x38;
@@ -114,7 +112,7 @@ namespace {
         r->x[9] = static_cast<uint32_t>(mode);
     }
 
-    constinit Callbacks<kc_camera_param_fn, MaxCallbacks> moveParam;
+    constinit Callbacks<kc_camera_param_fn> moveParam;
     static_assert(offsetof(kc_camera_move, status) == 0x18 && offsetof(kc_camera_move, cache_a) == 0x24 && offsetof(kc_camera_move, cache_c) == 0x40);
     static_assert(offsetof(kc_camera_move, pos_vector_set_type) == 0x4c && offsetof(kc_camera_move, at_vector_set_type) == 0x50);
     static_assert(offsetof(kc_camera_move, at) == 0xf4 && offsetof(kc_camera_move, pos) == 0x100 && offsetof(kc_camera_move, cached_ref) == 0x10c);

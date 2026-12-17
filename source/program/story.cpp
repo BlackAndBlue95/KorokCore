@@ -6,7 +6,6 @@
 
 namespace kc {
 namespace {
-    constexpr size_t MaxCallbacks = 32;
     constexpr size_t PendingEvents = 8;
     constexpr size_t NameBytes = 0x80;
     constexpr size_t MapNameBytes = 0x40;
@@ -71,12 +70,12 @@ namespace {
         ~Lock() { busy.clear(std::memory_order_release); }
     };
 
-    constinit Callbacks<kc_event_fn, MaxCallbacks> starts;
-    constinit Callbacks<kc_event_end_fn, MaxCallbacks> ends;
-    constinit Callbacks<kc_quest_fn, MaxCallbacks> quests;
-    constinit Callbacks<kc_loading_fn, MaxCallbacks> loadingStart, loadingEnd;
-    constinit Callbacks<kc_actor_fn, MaxCallbacks> deathGate;
-    constinit Callbacks<kc_banc_fn, MaxCallbacks> bancs;
+    constinit Callbacks<kc_event_fn> starts;
+    constinit Callbacks<kc_event_end_fn> ends;
+    constinit Callbacks<kc_quest_fn> quests;
+    constinit Callbacks<kc_loading_fn> loadingStart, loadingEnd;
+    constinit Callbacks<kc_actor_fn> deathGate;
+    constinit Callbacks<kc_banc_fn> bancs;
 
     struct Name {
         char text[NameBytes];

@@ -5,7 +5,6 @@
 
 namespace kc {
 namespace {
-    constexpr size_t MaxCallbacks = 32;
     constexpr uint8_t NoType = 0xff;
     constexpr int16_t NoIndex = -1;
     // the link's kind byte: 0x8 set = effect (the game's Effect manager), clear = sound (the Sound manager)
@@ -32,7 +31,7 @@ namespace {
         return h->b[0] != NoType && index != NoIndex;
     }
 
-    constinit Callbacks<kc_emit_fn, MaxCallbacks> effects, sounds;
+    constinit Callbacks<kc_emit_fn> effects, sounds;
     constinit bool emitArmed;
 
     using EmitFn = void (*)(void* user, const char* key, void* handle, uint64_t extra);

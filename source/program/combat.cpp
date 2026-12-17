@@ -6,8 +6,6 @@ namespace game = kc::game;
 
 namespace kc {
 namespace {
-    constexpr size_t MaxCallbacks = 32;
-
     constexpr uint32_t ConditionRef = 30;
     constexpr uint32_t LifeRef = 72;
     constexpr uint32_t SensorHitRef = 110;
@@ -97,10 +95,10 @@ namespace {
         ForEachCondition(actor, [&](char* entry) { Field<uint32_t>(entry, offset) |= bits; });
     }
 
-    constinit Callbacks<kc_shot_fn, MaxCallbacks> shots;
-    constinit Callbacks<kc_attack_fn, MaxCallbacks> attacks;
-    constinit Callbacks<kc_just_avoid_fn, MaxCallbacks> avoids;
-    constinit Callbacks<kc_frozen_fn, MaxCallbacks> frozenChanges;
+    constinit Callbacks<kc_shot_fn> shots;
+    constinit Callbacks<kc_attack_fn> attacks;
+    constinit Callbacks<kc_just_avoid_fn> avoids;
+    constinit Callbacks<kc_frozen_fn> frozenChanges;
 
     uint64_t (*LaunchNext)(void*, void*, void*, void*, uint32_t, void*);
     uint64_t Launch(void* shooter, void* launch, void* req, void* pos, uint32_t flag, void* dir) {

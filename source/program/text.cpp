@@ -5,7 +5,6 @@
 
 namespace kc {
 namespace {
-    constexpr size_t MaxCallbacks = 32;
     // the lookup's result: the message's UTF-16 text, its length in units, then its index in the file
     constexpr size_t TextResultBytes = 0x20;
     constexpr uintptr_t TextResultValue = 0x0, TextResultLength = 0x8;
@@ -26,7 +25,7 @@ namespace {
         int32_t capacity;
     };
 
-    constinit Callbacks<kc_window_fn, MaxCallbacks> windows;
+    constinit Callbacks<kc_window_fn> windows;
     alignas(8) constinit uint8_t balloons[BalloonSlots][BalloonBytes];
 
     void* (*GetWindowNext)(void*, int32_t);

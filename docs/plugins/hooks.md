@@ -90,16 +90,17 @@ Every hook site comes out of a fixed pool, shared by all plugins and by KorokCor
 
 | Kind | Sites | Handlers per site |
 |---|---|---|
-| Function | 128 | 8 |
-| Inline | 96 | 8 |
+| Function | 128 | any number |
+| Inline | 96 | any number |
 | Branch | 96 | 1 |
 
 The end of every start logs how much is used, for example `hooked sites 70/128 function, 21/96 inline, 1/96 branch`.
+Handlers are kept with KorokCore's other registrations, which the same log reports in bytes.
 
 The hook calls return [`KC_OK`](../reference/kc#KC_OK) or one of these:
 
-- `KC_EFULL`: the pool for that kind is used up, or the site already has eight handlers. A full pool also writes a log
-  line naming your plugin and the offset.
+- `KC_EFULL`: the pool for that kind is used up, or the game's heap had no room for the handler. A full pool also
+  writes a log line naming your plugin and the offset.
 - `KC_ECONFLICT`: the address already has a hook of another kind, or it's a branch site someone already owns.
 - `KC_ECLOSED`: registration has closed. Set hooks from `kc_plugin_main`.
 - `KC_EARGS`: a missing plugin, offset or function, or no `orig` for a function hook.

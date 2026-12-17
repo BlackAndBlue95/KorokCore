@@ -4,7 +4,6 @@
 
 namespace kc {
 namespace {
-    constexpr size_t MaxCallbacks = 32;
     constexpr uint32_t Senses = 6;
     constexpr uint32_t TargetSlots = 0x12;
     constexpr uint32_t DoActionUsers = 8;
@@ -14,7 +13,7 @@ namespace {
     constexpr uint16_t TargetOptTag = 0x100;
     constexpr uint32_t Invalid = 1;
 
-    constinit Callbacks<kc_prompt_fn, MaxCallbacks> prompts;
+    constinit Callbacks<kc_prompt_fn> prompts;
 
     void* Receiver(void* actor) { return actor ? At<void* (*)(void*)>(game::ReceiverOf)(actor) : nullptr; }
     void* Emitter(void* actor) { return actor ? At<void* (*)(void*)>(game::EmitterOf)(actor) : nullptr; }

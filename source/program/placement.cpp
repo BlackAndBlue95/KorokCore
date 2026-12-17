@@ -6,7 +6,6 @@
 
 namespace kc {
 namespace {
-    constexpr size_t MaxFilters = 32;
     // a name given to an entry is kept once and for good, since the game holds the pointer as long as the entry lives
     constexpr size_t NameBytes = 0x2000, NameSlots = 1024, LongestName = 127;
 
@@ -15,7 +14,7 @@ namespace {
     // an actor's instance record, whose instance id (the placement's Hash) QueryGenericGetInstanceId reads
     constexpr uintptr_t ActorRecord = 0x370, RecordId = 0x88;
 
-    constinit Callbacks<kc_placement_fn, MaxFilters> placements;
+    constinit Callbacks<kc_placement_fn> placements;
     constinit char names[NameBytes];
     // offsets into names; 0 is an empty slot, so the first name starts at 1
     constinit std::atomic<uint32_t> nameSlots[NameSlots];

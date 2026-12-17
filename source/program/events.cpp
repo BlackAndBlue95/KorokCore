@@ -4,18 +4,16 @@
 
 namespace kc {
 namespace {
-    constexpr size_t MaxCallbacks = 32;
+    constinit Callbacks<kc_fn> newGame, loaded;
+    constinit Callbacks<kc_slot_fn> save;
 
-    constinit Callbacks<kc_fn, MaxCallbacks> newGame, loaded;
-    constinit Callbacks<kc_slot_fn, MaxCallbacks> save;
-
-    constinit Callbacks<kc_actor_fn, MaxCallbacks> created;
-    constinit Callbacks<kc_actor_reason_fn, MaxCallbacks> deleting, death;
-    constinit Callbacks<kc_damage_fn, MaxCallbacks> damage;
-    constinit Callbacks<kc_scene_fn, MaxCallbacks> scene;
-    constinit Callbacks<kc_screen_fn, MaxCallbacks> screenOpen, screenClose;
-    constinit Callbacks<kc_screen_update_fn, MaxCallbacks> screenUpdate;
-    constinit Callbacks<kc_item_fn, MaxCallbacks> pouchAdd;
+    constinit Callbacks<kc_actor_fn> created;
+    constinit Callbacks<kc_actor_reason_fn> deleting, death;
+    constinit Callbacks<kc_damage_fn> damage;
+    constinit Callbacks<kc_scene_fn> scene;
+    constinit Callbacks<kc_screen_fn> screenOpen, screenClose;
+    constinit Callbacks<kc_screen_update_fn> screenUpdate;
+    constinit Callbacks<kc_item_fn> pouchAdd;
 
     uint64_t (*CreatedNext)(void*, void*, void*);
     uint64_t Created(void* actor, void* heap, void* arg) {

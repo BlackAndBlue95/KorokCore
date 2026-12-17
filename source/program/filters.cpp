@@ -17,13 +17,12 @@ extern "C" {
 
 namespace kc {
 namespace {
-    constexpr size_t MaxFilters = 32;
     constexpr uint32_t NameBuffer = 256;
 
-    constinit Callbacks<kc_spawn_fn, MaxFilters> spawns;
-    constinit Callbacks<kc_damage_filter_fn, MaxFilters> damages;
-    constinit Callbacks<kc_anim_filter_fn, MaxFilters> anims;
-    constinit Callbacks<kc_cook_fn, MaxFilters> cooks;
+    constinit Callbacks<kc_spawn_fn> spawns;
+    constinit Callbacks<kc_damage_filter_fn> damages;
+    constinit Callbacks<kc_anim_filter_fn> anims;
+    constinit Callbacks<kc_cook_fn> cooks;
 
     // the source tag of the innermost tagged entry on each thread, keyed by the thread handle; each entry keeps the
     // return address it replaced and the tag it hid
@@ -67,11 +66,10 @@ namespace {
         char buf[NameBuffer];
         std::memcpy(buf, *name, n + 1);
         const kc_spawn_source source = CurrentSource();
-        for (size_t i = 0; i < spawns.count; i++)
-            if (!spawns.at[i].fn(buf, NameBuffer, ctx, source, spawns.at[i].user)) {
-                if (out) *out = uint32_t(-1);
-                return 0;
-            }
+        if (!spawns.RunWhile(buf, NameBuffer, ctx, source)) {
+            if (out) *out = uint32_t(-1);
+            return 0;
+        }
 
         const char* rewritten = buf;
         return CreateNext(mgr, kind, &rewritten, ctx, out, flag);
@@ -126,8 +124,7 @@ namespace {
         const float rate = Field<float>(req, RequestRate);
         const char* rewritten = command;
         float value = rate;
-        for (size_t i = 0; i < anims.count; i++)
-            if (!anims.at[i].fn(actor, &rewritten, &value, anims.at[i].user)) return 0;
+        if (!anims.RunWhile(actor, &rewritten, &value)) return 0;
         Field<const char*>(req, RequestCommand) = rewritten;
         Field<float>(req, RequestRate) = value;
         const uint64_t r = AsNext(req, flag);

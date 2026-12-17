@@ -18,7 +18,6 @@ namespace {
 
     constexpr size_t Slots[Kinds] = {128, 96, 96};
     constexpr size_t MostSlots = std::max({Slots[Func], Slots[Inline], Slots[Branch]});
-    constexpr size_t MaxHandlers = 8;
     constexpr size_t StubSize = 16;
 
     static_assert(sizeof(korok_func_heads) / sizeof(*korok_func_heads) == Slots[Func]);
@@ -40,8 +39,7 @@ namespace {
         Kind kind;
         bool armed;
         uint16_t slot;
-        uint16_t count;
-        Handler handlers[MaxHandlers];
+        List<Handler> handlers;
     };
 
     constinit Site sites[Slots[Func] + Slots[Inline] + Slots[Branch]];
@@ -54,7 +52,9 @@ namespace {
         auto* r = reinterpret_cast<kc_regs*>(ctx);
         r->sp = reinterpret_cast<uintptr_t>(ctx) + sizeof(kc_regs);
         const Site& s = *bySlot[Inline][I];
-        for (size_t i = 0; i < s.count; i++) reinterpret_cast<kc_regs_fn>(s.handlers[i].fn)(r, s.handlers[i].user);
+        const uint32_t n = s.handlers.Size();
+        const Handler* h = s.handlers.Items();
+        for (uint32_t i = 0; i < n; i++) reinterpret_cast<kc_regs_fn>(h[i].fn)(r, h[i].user);
     }
 
     template <size_t... I> constexpr std::array<exl::hook::InlineFloatCallback, sizeof...(I)> InlineEntries(std::index_sequence<I...>) {
@@ -79,20 +79,23 @@ namespace {
         return std::max(PatchSize(s.at, reinterpret_cast<uintptr_t>(__code_start__)), PatchSize(s.at, reinterpret_cast<uintptr_t>(__code_end__)));
     }
 
+    const char* Owner(const Site& s) { return s.handlers.Items()[0].owner->name; }
+
     [[noreturn]] void Refuse(const Site& s, const char* why, const Site* other = nullptr) {
         if (other)
-            kc_log("korokcore: %s's hook at main+%#lx %s %s's at main+%#lx", s.handlers[0].owner->name, s.offset, why, other->handlers[0].owner->name, other->offset);
+            kc_log("korokcore: %s's hook at main+%#lx %s %s's at main+%#lx", Owner(s), s.offset, why, Owner(*other), other->offset);
         else
-            kc_log("korokcore: %s's hook at main+%#lx %s", s.handlers[0].owner->name, s.offset, why);
+            kc_log("korokcore: %s's hook at main+%#lx %s", Owner(s), s.offset, why);
         EXL_ABORT("korokcore hook");
     }
 
     // each function handler's orig is the next handler, the last one's the game's moved code
     void Chain(Site& s) {
         if (s.kind != Func || !s.armed) return;
-        for (size_t i = 0; i < s.count; i++)
-            *s.handlers[i].orig = i + 1 < s.count ? s.handlers[i + 1].fn : reinterpret_cast<void*>(s.next);
-        korok_func_heads[s.slot] = reinterpret_cast<uintptr_t>(s.handlers[0].fn);
+        const uint32_t n = s.handlers.Size();
+        const Handler* h = s.handlers.Items();
+        for (uint32_t i = 0; i < n; i++) *h[i].orig = i + 1 < n ? h[i + 1].fn : reinterpret_cast<void*>(s.next);
+        korok_func_heads[s.slot] = reinterpret_cast<uintptr_t>(h[0].fn);
     }
 
     void Arm(Site& s) {
@@ -131,21 +134,25 @@ namespace {
         if (Closed()) return KC_ECLOSED;
         Site* s = Find(offset);
         if (s && (s->kind != kind || kind == Branch)) return KC_ECONFLICT;
-        if (s && s->count == MaxHandlers) return KC_EFULL;
-        if (!s) {
+        const bool fresh = !s;
+        if (fresh) {
             if (used[kind] == Slots[kind]) {
                 kc_log("korokcore: %s's hook at main+%#lx: all %zu sites of its kind are taken", p->name, offset, Slots[kind]);
                 return KC_EFULL;
             }
-            s = &sites[siteCount++];
+            s = &sites[siteCount];
             s->offset = offset;
             s->kind = kind;
-            s->slot = used[kind]++;
+            s->slot = uint16_t(used[kind]);
+        }
+        const int r = s->handlers.Add({p, order, fn, user, orig});
+        if (r != KC_OK) return r;
+        // a new site counts once it has its handler
+        if (fresh) {
+            siteCount++;
+            used[kind]++;
             bySlot[kind][s->slot] = s;
         }
-        size_t i = s->count++;
-        for (; i > 0 && s->handlers[i - 1].order > order; i--) s->handlers[i] = s->handlers[i - 1];
-        s->handlers[i] = {p, order, fn, user, orig};
         if (s->armed) Chain(*s);
         else if (live) Arm(*s);
         return KC_OK;
@@ -179,15 +186,18 @@ void CountSites(size_t (&n)[3], size_t (&of)[3]) {
 
 void CountHooks(const kc_plugin* p, size_t (&n)[3]) {
     n[0] = n[1] = n[2] = 0;
-    for (size_t i = 0; i < siteCount; i++)
-        for (size_t j = 0; j < sites[i].count; j++)
-            if (sites[i].handlers[j].owner == p) n[sites[i].kind]++;
+    for (size_t i = 0; i < siteCount; i++) {
+        const uint32_t m = sites[i].handlers.Size();
+        const Handler* h = sites[i].handlers.Items();
+        for (uint32_t j = 0; j < m; j++)
+            if (h[j].owner == p) n[sites[i].kind]++;
+    }
 }
 }
 
 extern "C" uintptr_t korok_branch_run(kc_regs* r, uint32_t slot) {
     const kc::Site& s = *kc::bySlot[kc::Branch][slot];
-    const kc::Handler& h = s.handlers[0];
+    const kc::Handler& h = s.handlers.Items()[0];
     return reinterpret_cast<kc_branch_fn>(h.fn)(r, s.at, h.user);
 }
 

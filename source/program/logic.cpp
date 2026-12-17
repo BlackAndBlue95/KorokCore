@@ -3,8 +3,7 @@
 
 namespace kc {
 namespace {
-    constexpr size_t MaxCallbacks = 32;
-    constinit Callbacks<kc_logic_fn, MaxCallbacks> logicRun;
+    constinit Callbacks<kc_logic_fn> logicRun;
 
     // the logic board is the pointer at actor+0x30; its byte at +0x980 bit 2 says whether writes go through
     constexpr uintptr_t ActorComponents = 0x228, LogicRoot = 0x180, LogicBoard = 0x30;

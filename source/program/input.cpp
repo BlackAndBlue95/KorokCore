@@ -104,8 +104,7 @@ namespace {
         {game::MapHeld, Held, KC_BUTTONS_HELD, 9},
         {game::MapReleased, Released, KC_BUTTONS_RELEASED, 8},
     };
-    constexpr size_t MaxFilters = 32;
-    constinit Callbacks<kc_buttons_fn, MaxFilters> filters;
+    constinit Callbacks<kc_buttons_fn> filters;
 
     uintptr_t MapRead(kc_regs* r, uintptr_t site, void* user) {
         const ButtonRead& read = *static_cast<const ButtonRead*>(user);
@@ -113,8 +112,7 @@ namespace {
         uint32_t word = Field<uint32_t>(c, read.field);
         kc_pad pad;
         Read(c, &pad);
-        for (size_t i = 0; i < filters.count; i++)
-            if (!filters.at[i].fn(&word, read.kind, &pad, filters.at[i].user)) break;
+        filters.RunWhile(&word, read.kind, &pad);
         r->x[read.reg] = word;
         return site + 4;
     }

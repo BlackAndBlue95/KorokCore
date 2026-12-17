@@ -4,7 +4,6 @@
 
 namespace kc {
 namespace {
-    constexpr size_t MaxCallbacks = 32;
     constexpr size_t WatchActors = 64;
     constexpr size_t WatchSlots = 16;
     constexpr size_t HoldWords = 4;
@@ -61,7 +60,7 @@ namespace {
     };
     static_assert(sizeof(LookRequest) == 0x28);
 
-    constinit Callbacks<kc_anim_event_fn, MaxCallbacks> animEvent;
+    constinit Callbacks<kc_anim_event_fn> animEvent;
 
     // the last hold and trigger state of each slot of one actor; actor null is a free entry
     struct Watch {

@@ -84,7 +84,7 @@ namespace {
         if (kc_component(actor, KindComponent)) static_cast<KindQuery*>(user)->kind = KindValue;
     }
 
-    constinit Callbacks<kc_durability_fn, 32> durability;
+    constinit Callbacks<kc_durability_fn> durability;
 
     uint64_t (*DurabilityNext)(void*);
     uint64_t DurabilityHook(void* life) {

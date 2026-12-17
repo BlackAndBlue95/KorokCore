@@ -45,6 +45,7 @@ namespace {
     constinit nn::ro::RegistrationInfo registration;
     constinit bool tried;
     void* (*alignedAlloc)(size_t, size_t);
+    void (*gameFree)(void*);
     int (*MountContentNext)(void*, void*);
 
     kc_plugin* Self() { return const_cast<kc_plugin*>(&core); }
@@ -320,6 +321,12 @@ namespace {
     }
 
     void LoadPlugins() {
+        nn::ro::Initialize();
+        uintptr_t alloc = 0;
+        const char* failed = nn::ro::LookupSymbol(&alloc, "aligned_alloc") != 0 || !alloc ? "the game exports no aligned_alloc" : nullptr;
+        alignedAlloc = reinterpret_cast<void* (*)(size_t, size_t)>(alloc);
+        uintptr_t release = 0;
+        if (nn::ro::LookupSymbol(&release, "free") == 0) gameFree = reinterpret_cast<void (*)(void*)>(release);
         Find();
         if (!nroCount) return;
         char last[NameSize] = {};
@@ -332,10 +339,6 @@ namespace {
             AddPage(nros[i]);
             nros[i].stopped = !strcmp(nros[i].file, last);
         }
-        nn::ro::Initialize();
-        uintptr_t alloc = 0;
-        const char* failed = nn::ro::LookupSymbol(&alloc, "aligned_alloc") != 0 || !alloc ? "the game exports no aligned_alloc" : nullptr;
-        alignedAlloc = reinterpret_cast<void* (*)(size_t, size_t)>(alloc);
         for (size_t i = 0; i < nroCount; i++) {
             Nro& n = nros[i];
             if (Off(n.file)) n.refused = TurnedOff;
@@ -372,6 +375,16 @@ namespace {
         }
         return r;
     }
+}
+
+// the size rounded up to a multiple of align, which C11's aligned_alloc asks for
+void* GameAlloc(size_t align, size_t size) {
+    if (!alignedAlloc || !gameFree || size > SIZE_MAX - align) return nullptr;
+    return alignedAlloc(align, (size + align - 1) & ~(align - 1));
+}
+
+void GameFree(void* p) {
+    if (p && gameFree) gameFree(p);
 }
 
 void StartPlugins() {

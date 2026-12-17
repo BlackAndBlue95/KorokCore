@@ -10,7 +10,6 @@ namespace game = kc::game;
 
 namespace kc {
 namespace {
-    constexpr size_t MaxCallbacks = 32;
     constexpr size_t KindCount = 9;
     // link positions in the special power selector, by kc_ability; 0 is no child (None, Map)
     constexpr uint32_t AbilityChild[KindCount] = {0, 1, 4, 3, 2, 6, 5, 0, 7};
@@ -73,9 +72,9 @@ namespace {
         return false;
     }
 
-    Callbacks<kc_ability_fn, MaxCallbacks> abilities;
-    Callbacks<kc_ascend_fn, MaxCallbacks> ascend;
-    Callbacks<kc_attach_fn, MaxCallbacks> attachments;
+    Callbacks<kc_ability_fn> abilities;
+    Callbacks<kc_ascend_fn> ascend;
+    Callbacks<kc_attach_fn> attachments;
 
     // runs before the switch, so the node still holds the old child
     void SwitchedAbility(kc_regs* r, void*) {

@@ -10,7 +10,6 @@ namespace game = kc::game;
 
 namespace kc {
 namespace {
-    constexpr size_t MaxCallbacks = 32;
     constexpr uintptr_t ChildIndex = 0x1e;          // selector node: the current child (byte)
     constexpr uintptr_t ChildCount = 0x94;          // selector node: the child link count (byte)
     constexpr uintptr_t PlayerHolder = 0x228;
@@ -72,7 +71,7 @@ namespace {
             mainNode.store(node, std::memory_order_relaxed);
     }
 
-    Callbacks<kc_state_fn, MaxCallbacks> states;
+    Callbacks<kc_state_fn> states;
 
     // runs before the switch, so the node still holds the old child
     void Switched(kc_regs* r, void*) {
@@ -83,7 +82,7 @@ namespace {
         if (from != to) states.Run(ChildName(node, from), ChildName(node, to));
     }
 
-    Callbacks<kc_flurry_fn, MaxCallbacks> flurry;
+    Callbacks<kc_flurry_fn> flurry;
 
     void FlurryStart(kc_regs* r, void*) { flurry.Run(OwnerOf(reinterpret_cast<void*>(r->x[0])), true); }
     void FlurryEnd(kc_regs* r, void*) { flurry.Run(OwnerOf(reinterpret_cast<void*>(r->x[0])), false); }

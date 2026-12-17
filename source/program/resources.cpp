@@ -5,7 +5,6 @@
 
 namespace kc {
 namespace {
-    constexpr size_t MaxFilters = 32;
     constexpr size_t MaxRedirects = 64;
     constexpr size_t MaxServed = 64;
     constexpr size_t NameSize = 128;
@@ -33,7 +32,7 @@ namespace {
         bool used;
     };
 
-    constinit Callbacks<kc_resource_fn, MaxFilters> filters;
+    constinit Callbacks<kc_resource_fn> filters;
     constinit Redirect redirects[MaxRedirects];
     constinit size_t redirectCount;
     constinit Served served[MaxServed];

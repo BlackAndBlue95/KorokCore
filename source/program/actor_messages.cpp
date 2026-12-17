@@ -4,12 +4,10 @@
 
 namespace kc {
 namespace {
-    constexpr size_t MaxCallbacks = 32;
-
     // the actor's Transceiver component is inline here; the game's sender id is its id at +8
     constexpr uintptr_t TransceiverOffset = 0x378;
 
-    constinit Callbacks<kc_game_message_fn, MaxCallbacks> messages;
+    constinit Callbacks<kc_game_message_fn> messages;
 
     // the delivery sites have the receiver in x0 and the game's message block in x1
     void Deliver(kc_regs* r, bool reply) {

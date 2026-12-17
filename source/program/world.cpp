@@ -6,7 +6,6 @@
 
 namespace kc {
 namespace {
-    constexpr size_t MaxCallbacks = 32;
     constexpr float DayLength = 86400.0f;
     constexpr float MaxTimeSpeed = 10.0f;
     constexpr float SceneRadius = 300.0f;
@@ -52,7 +51,7 @@ namespace {
         Field<uint64_t>(Block(wm), BlockFlags) |= bits;
     }
 
-    constinit Callbacks<kc_location_fn, MaxCallbacks> banner;
+    constinit Callbacks<kc_location_fn> banner;
 
     uint64_t (*BannerNext)(void*, const char*, bool, bool, float);
     uint64_t Banner(void* ui, const char* name, bool needOpen, bool overrideCave, float distSq) {

@@ -1,7 +1,9 @@
 #pragma once
 
+#include <atomic>
 #include <climits>
 #include <cstddef>
+#include <new>
 
 #define KC_API __attribute__((visibility("protected")))
 #include <kc.h>
@@ -63,26 +65,80 @@ namespace kc {
         return r;
     }
 
-    template <typename Fn, size_t N> struct Callbacks {
-        struct Entry {
-            Fn fn;
-            void* user;
-            int order;
-        };
-        Entry at[N];
-        size_t count;
+    // registration records, handed out on the registering thread and never given back: a block of our own, then the
+    // game's heap. Null once the heap says no
+    void* Keep(size_t size, size_t align);
+    void CountKept(size_t& bytes, size_t& blocks);
+    // the game's own heap, once plugins start loading; null before, or when it has no room
+    void* GameAlloc(size_t align, size_t size);
+    void GameFree(void* p);
 
-        int Add(int order, Fn fn, void* user) {
-            if (!fn) return KC_EARGS;
-            if (count == N) return KC_EFULL;
-            size_t i = count++;
-            for (; i > 0 && at[i - 1].order > order; i--) at[i] = at[i - 1];
-            at[i] = {fn, user, order};
+    // a T of its own in the store, value-initialised; null once the store is full
+    template <typename T> T* Make() {
+        static_assert(alignof(T) <= 16);
+        void* at = Keep(sizeof(T), alignof(T));
+        return at ? new (at) T() : nullptr;
+    }
+
+    // sorted by order when entries have one (equal orders in the order they came), else in the order added. One thread
+    // adds, before registration closes; a reader on another thread meanwhile sees the old list or the new, never half
+    // an entry
+    template <typename T> struct List {
+        std::atomic<T*> at{nullptr};
+        std::atomic<uint32_t> count{0};
+        uint32_t room = 0;
+
+        int Add(const T& e) {
+            const uint32_t n = count.load(std::memory_order_relaxed);
+            T* old = at.load(std::memory_order_relaxed);
+            uint32_t i = n;
+            if constexpr (requires { e.order; })
+                while (i > 0 && old[i - 1].order > e.order) i--;
+            if (i == n && n < room) {
+                old[n] = e;
+                count.store(n + 1, std::memory_order_release);
+                return KC_OK;
+            }
+            // anywhere but the end goes into a new copy, so a reader never meets an entry being moved
+            const uint32_t grown = n < room ? room : room ? room * 2 : 1;
+            T* fresh = static_cast<T*>(Keep(grown * sizeof(T), alignof(T)));
+            if (!fresh) return KC_EFULL;
+            for (uint32_t k = 0; k < i; k++) fresh[k] = old[k];
+            fresh[i] = e;
+            for (uint32_t k = i; k < n; k++) fresh[k + 1] = old[k];
+            at.store(fresh, std::memory_order_release);
+            room = grown;
+            count.store(n + 1, std::memory_order_release);
             return KC_OK;
         }
 
+        // Size() first: its acquire makes the entries it counts visible
+        uint32_t Size() const { return count.load(std::memory_order_acquire); }
+        const T* Items() const { return at.load(std::memory_order_acquire); }
+    };
+
+    template <typename Fn> struct Callback {
+        Fn fn;
+        void* user;
+        int order;
+    };
+
+    template <typename Fn> struct Callbacks : List<Callback<Fn>> {
+        int Add(int order, Fn fn, void* user) { return fn ? List<Callback<Fn>>::Add({fn, user, order}) : KC_EARGS; }
+
         template <typename... A> void Run(A... a) const {
-            for (size_t i = 0; i < count; i++) at[i].fn(a..., at[i].user);
+            const uint32_t n = this->Size();
+            const Callback<Fn>* e = this->Items();
+            for (uint32_t i = 0; i < n; i++) e[i].fn(a..., e[i].user);
+        }
+
+        // stops at the first that returns false, and says whether one did
+        template <typename... A> bool RunWhile(A... a) const {
+            const uint32_t n = this->Size();
+            const Callback<Fn>* e = this->Items();
+            for (uint32_t i = 0; i < n; i++)
+                if (!e[i].fn(a..., e[i].user)) return false;
+            return true;
         }
     };
 
