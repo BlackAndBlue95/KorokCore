@@ -47,8 +47,9 @@ typedef void (*kc_placement_fn)(void *entry, void *user);
 KC_API int kc_filter_placement(kc_plugin *p, int order, kc_placement_fn fn, void *user);
 KC_API const char *kc_placement_name(void *entry);
 KC_API uint64_t kc_placement_hash(void *entry);
-// the name is copied into a pool of 1024 names, each kept until the pool wraps
-KC_API void kc_placement_set_name(void *entry, const char *name);
+// the name (up to 127 characters) is kept once and for good, shared by every entry given it; KC_EFULL once the
+// 8 KB for names is used up (the entry keeps its name), KC_EARGS for a missing entry or name or a longer one
+KC_API int kc_placement_set_name(void *entry, const char *name);
 KC_API void kc_placement_set_hash(void *entry, uint64_t hash);
 
 // the live actor whose instance id is a placement's Banc hash, NULL if none; game thread, and it walks the live actors,
