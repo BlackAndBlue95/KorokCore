@@ -5,8 +5,6 @@
 
 namespace kc {
 namespace {
-    constexpr size_t MaxRedirects = 64;
-    constexpr size_t MaxServed = 64;
     constexpr size_t NameSize = 128;
     constexpr uint32_t RequestNameSize = 256;
 
@@ -21,21 +19,20 @@ namespace {
     constexpr size_t LayerCount = 26;
 
     struct Redirect {
-        char from[NameSize];
-        char to[NameSize];
+        const char* from;
+        const char* to;
     };
 
+    // an open served file's handle is its entry
     struct Served {
-        char name[NameSize];
+        const char* name;
         const uint8_t* data;
         uint32_t size;
-        bool used;
     };
 
     constinit Callbacks<kc_resource_fn> filters;
-    constinit Redirect redirects[MaxRedirects];
-    constinit size_t redirectCount;
-    constinit Served served[MaxServed];
+    constinit List<Redirect> redirects;
+    constinit List<Served*> served;
     constinit uint32_t aliasCount;
 
     // LayerEntityCollection of Phive/Config/PhiveConfig.byml (Bootup pack), in index order; checked against that file
@@ -52,30 +49,40 @@ namespace {
     bool ContentDevice(void* dev) { return dev && std::strcmp(Field<const char*>(dev, MountName), "content") == 0; }
 
     Served* Find(const char* name) {
-        for (Served& s : served)
-            if (s.used && std::strcmp(s.name, name) == 0) return &s;
+        const uint32_t n = served.Size();
+        Served* const* all = served.Items();
+        for (uint32_t i = 0; i < n; i++)
+            if (std::strcmp(all[i]->name, name) == 0) return all[i];
         return nullptr;
     }
 
-    Served* Claim(const char* name) {
-        for (Served& s : served)
-            if (!s.used) {
-                std::strcpy(s.name, name);
-                s.used = true;
-                return &s;
-            }
-        return nullptr;
+    const char* KeepName(const char* name) {
+        const size_t n = std::strlen(name) + 1;
+        char* at = static_cast<char*>(Keep(n, 1));
+        if (at) std::memcpy(at, name, n);
+        return at;
+    }
+
+    // not yet on the list: a name and its alias go on together
+    Served* NewServed(const char* name) {
+        Served* s = Make<Served>();
+        if (s && !(s->name = KeepName(name))) s = nullptr;
+        return s;
     }
 
     const char* RedirectTarget(const char* from) {
-        for (size_t i = 0; i < redirectCount; i++)
-            if (std::strcmp(redirects[i].from, from) == 0) return redirects[i].to;
+        const uint32_t n = redirects.Size();
+        const Redirect* all = redirects.Items();
+        for (uint32_t i = 0; i < n; i++)
+            if (std::strcmp(all[i].from, from) == 0) return all[i].to;
         return nullptr;
     }
 
     bool Redirected(const char* name) {
-        for (size_t i = 0; i < redirectCount; i++)
-            if (std::strcmp(redirects[i].from, name) == 0 || std::strcmp(redirects[i].to, name) == 0) return true;
+        const uint32_t n = redirects.Size();
+        const Redirect* all = redirects.Items();
+        for (uint32_t i = 0; i < n; i++)
+            if (std::strcmp(all[i].from, name) == 0 || std::strcmp(all[i].to, name) == 0) return true;
         return false;
     }
 
@@ -92,13 +99,12 @@ namespace {
         return armed;
     }
 
-    // a served file's handle is the address of its table entry
     Served* FromHandle(void* handle) {
-        const auto h = reinterpret_cast<uintptr_t>(handle);
-        const auto base = reinterpret_cast<uintptr_t>(served);
-        if (h < base || h >= base + sizeof(served) || (h - base) % sizeof(Served)) return nullptr;
-        Served* s = reinterpret_cast<Served*>(h);
-        return s->used ? s : nullptr;
+        const uint32_t n = served.Size();
+        Served* const* all = served.Items();
+        for (uint32_t i = 0; i < n; i++)
+            if (all[i] == handle) return all[i];
+        return nullptr;
     }
 
     uint32_t (*ResourceNext)(void*, void*, const char**, void*);
@@ -110,12 +116,10 @@ namespace {
         // loader threads request at once, so each call rewrites its own copy; the game copies it (main+0x7b7354)
         char buf[RequestNameSize];
         std::memcpy(buf, *name, n + 1);
-        for (size_t i = 0; i < redirectCount; i++)
-            if (std::strcmp(buf, redirects[i].from) == 0) {
-                std::strncpy(buf, redirects[i].to, RequestNameSize - 1);
-                buf[RequestNameSize - 1] = 0;
-                break;
-            }
+        if (const char* to = RedirectTarget(buf)) {
+            std::strncpy(buf, to, RequestNameSize - 1);
+            buf[RequestNameSize - 1] = 0;
+        }
         filters.Run(buf, RequestNameSize);
 
         const char* rewritten = buf;
@@ -219,13 +223,9 @@ int kc_redirect_resource(kc_plugin* p, const char* from, const char* to) {
     int r = kc::ArmResource();
     if (r == KC_OK) r = kc::ArmNames();
     if (r != KC_OK) return r;
-    for (size_t i = 0; i < kc::redirectCount; i++)
-        if (std::strcmp(kc::redirects[i].from, from) == 0) return KC_ECONFLICT;
-    if (kc::redirectCount == kc::MaxRedirects) return KC_EFULL;
-    kc::Redirect& e = kc::redirects[kc::redirectCount++];
-    std::strcpy(e.from, from);
-    std::strcpy(e.to, to);
-    return KC_OK;
+    if (kc::RedirectTarget(from)) return KC_ECONFLICT;
+    const kc::Redirect e = {kc::KeepName(from), kc::KeepName(to)};
+    return e.from && e.to ? kc::redirects.Add(e) : KC_EFULL;
 }
 
 int kc_serve_bytes(kc_plugin* p, const char* name, const void* data, uint32_t size) {
@@ -252,24 +252,16 @@ int kc_serve_bytes(kc_plugin* p, const char* name, const void* data, uint32_t si
     const char* base = std::strrchr(name, '/');
     const char* ext = std::strchr(base ? base + 1 : name, '.');
     char alias[kc::NameSize];
-    const int n = std::snprintf(alias, sizeof(alias), "KC/served/%u%s", kc::aliasCount, ext ? ext : "");
+    const int n = std::snprintf(alias, sizeof(alias), "KC/served/%u%s", kc::aliasCount++, ext ? ext : "");
     if (n < 0 || size_t(n) >= sizeof(alias)) return KC_EARGS;
-    kc::Served* s = kc::Claim(name);
-    kc::Served* a = s ? kc::Claim(alias) : nullptr;
-    if (!a) {
-        if (s) s->used = false;
-        return KC_EFULL;
-    }
-    const int rr = kc_redirect_resource(p, name, alias);
-    if (rr != KC_OK) {
-        s->used = false;
-        a->used = false;
-        return rr;
-    }
-    kc::aliasCount++;
+    kc::Served* s = kc::NewServed(name);
+    kc::Served* a = s ? kc::NewServed(alias) : nullptr;
+    if (!a) return KC_EFULL;
     s->data = a->data = bytes;
     s->size = a->size = size;
-    return KC_OK;
+    const int rr = kc_redirect_resource(p, name, alias);
+    if (rr != KC_OK) return rr;
+    return kc::served.Add(s) == KC_OK && kc::served.Add(a) == KC_OK ? KC_OK : KC_EFULL;
 }
 
 int kc_ai_root_set(kc_plugin* p, const char* actor, const char* file) {

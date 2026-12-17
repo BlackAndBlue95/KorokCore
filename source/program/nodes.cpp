@@ -57,7 +57,8 @@ namespace {
         void* vtable[2 + VtableSlots];
     };
 
-    constinit NodeClass classes[MaxClasses];
+    // kept with the other registrations; the game's vtable pointer for a class points into it
+    constinit NodeClass* classes[MaxClasses];
     constinit size_t classCount;
 
     uintptr_t& Slot(void* node, int i) { return Field<uintptr_t>(node, Slots + 8 * i); }
@@ -83,18 +84,25 @@ namespace {
         return reinterpret_cast<void* (*)(void*, size_t, size_t)>(vt[HeapAlloc / 8])(heap, size, 8);
     }
 
-    // the class a node was made from, by its vtable
+    // the class a node was made from, by its vtable, or null for any other node
     const NodeClass* ClassOf(void* node) {
         void* const* vt = *static_cast<void* const**>(node);
         for (size_t i = 0; i < classCount; i++)
-            if (vt == &classes[i].vtable[2]) return &classes[i];
+            if (vt == &classes[i]->vtable[2]) return classes[i];
         return nullptr;
+    }
+
+    // a node of one of our classes: its vtable is two entries into the class
+    const NodeClass& Of(void* node) {
+        const auto vt = reinterpret_cast<uintptr_t>(*static_cast<void* const**>(node));
+        return *reinterpret_cast<const NodeClass*>(vt - 2 * sizeof(void*) - offsetof(NodeClass, vtable));
     }
 
     uintptr_t StateOffset(uint32_t links) { return Links + LinkSize * links; }
 
+    // the game hands a factory only the heap, so each class has a factory of its own
     template <size_t I> void* Create(void* heap) {
-        const NodeClass& c = classes[I];
+        const NodeClass& c = *classes[I];
         const size_t size = StateOffset(c.def.links) + ((c.size + 7) & ~size_t(7));
         void* node = Alloc(heap, size);
         if (!node) return nullptr;
@@ -109,39 +117,39 @@ namespace {
         return node;
     }
 
-    template <size_t I> const char* Name(void*) { return classes[I].name; }
-    template <size_t I> const char* Category(void*) { return classes[I].category; }
+    const char* Name(void* node) { return Of(node).name; }
+    const char* Category(void* node) { return Of(node).category; }
 
-    template <size_t I> void Bind(void* node) {
-        const NodeClass& c = classes[I];
+    void Bind(void* node) {
+        const NodeClass& c = Of(node);
         if (c.chainBind) reinterpret_cast<void (*)(void*)>(c.donorBind)(node);
         if (c.def.bind) c.def.bind(node, c.user);
     }
 
     // an action or query: the result is the return value
-    template <size_t I> void Execute(void* node, void*) {
-        const NodeClass& c = classes[I];
+    void Execute(void* node, void*) {
+        const NodeClass& c = Of(node);
         const bool ok = c.def.execute(node, c.user);
         if (c.kind != KC_NODE_ACTION) return;
         uint32_t& state = Field<uint32_t>(node, NodeState);
         state = ok ? Succeeded | (state & ~ResultMask) : state | Failed;
     }
 
-    template <size_t I> void Enter(void* node, void*) {
-        const NodeClass& c = classes[I];
+    void Enter(void* node, void*) {
+        const NodeClass& c = Of(node);
         Field<uint32_t>(node, NodeState) &= ~ResultMask;
         if (c.def.enter) c.def.enter(node, c.user);
     }
 
-    template <size_t I> void Update(void* node, void*) {
-        const NodeClass& c = classes[I];
+    void Update(void* node, void*) {
+        const NodeClass& c = Of(node);
         const uint32_t r = uint32_t(c.def.update(node, c.user)) & 3;
         uint32_t& state = Field<uint32_t>(node, NodeState);
         state = (state & ~ResultMask) | r << ResultShift;
     }
 
-    template <size_t I> void Leave(void* node, void*) {
-        const NodeClass& c = classes[I];
+    void Leave(void* node, void*) {
+        const NodeClass& c = Of(node);
         if (c.def.leave) c.def.leave(node, c.user);
     }
 
@@ -151,70 +159,52 @@ namespace {
         return def ? Field<uint8_t>(def, DefChildCount) : 0;
     }
 
-    template <size_t I> void Pick(void* node, void*) {
-        const NodeClass& c = classes[I];
+    void Pick(void* node, void*) {
+        const NodeClass& c = Of(node);
         const int child = c.def.select(node, c.user);
         if (child >= 0 && uint32_t(child) < ChildCount(node))
             At<void (*)(void*, uint32_t)>(game::NodeSwitch)(node, uint32_t(child));
     }
 
-    template <size_t I> bool Reselect(void* node, void*) {
-        const NodeClass& c = classes[I];
+    bool Reselect(void* node, void*) {
+        const NodeClass& c = Of(node);
         return c.def.reselect && c.def.reselect(node, c.user);
     }
 
-    template <size_t I> void LogicEnter(void* node, void*) {
-        const NodeClass& c = classes[I];
+    void LogicEnter(void* node, void*) {
+        const NodeClass& c = Of(node);
         if (c.def.execute) c.def.execute(node, c.user);
     }
 
-    template <size_t I> void LogicUpdate(void* node, void*) {
-        const NodeClass& c = classes[I];
+    void LogicUpdate(void* node, void*) {
+        const NodeClass& c = Of(node);
         if (c.def.update) c.def.update(node, c.user);
     }
 
     // a node's links are released before the game's own destructor runs
-    void ReleaseLinks(void* node) {
-        const NodeClass* c = ClassOf(node);
-        if (!c) return;
-        for (uint32_t i = 0; i < c->def.links; i++) At<void (*)(void*)>(game::LinkClear)(Link(node, i));
+    void ReleaseLinks(const NodeClass& c, void* node) {
+        for (uint32_t i = 0; i < c.def.links; i++) At<void (*)(void*)>(game::LinkClear)(Link(node, i));
     }
 
-    template <size_t I> void Destroy(void* node) {
-        ReleaseLinks(node);
-        reinterpret_cast<void (*)(void*)>(classes[I].donorDestroy)(node);
+    void Destroy(void* node) {
+        const NodeClass& c = Of(node);
+        ReleaseLinks(c, node);
+        reinterpret_cast<void (*)(void*)>(c.donorDestroy)(node);
     }
 
-    template <size_t I> void DestroyDelete(void* node) {
-        ReleaseLinks(node);
-        reinterpret_cast<void (*)(void*)>(classes[I].donorDelete)(node);
+    void DestroyDelete(void* node) {
+        const NodeClass& c = Of(node);
+        ReleaseLinks(c, node);
+        reinterpret_cast<void (*)(void*)>(c.donorDelete)(node);
     }
 
-    struct Fns {
-        void* (*create)(void*);
-        const char* (*name)(void*);
-        const char* (*category)(void*);
-        void (*bind)(void*);
-        void (*execute)(void*, void*);
-        void (*enter)(void*, void*);
-        void (*update)(void*, void*);
-        void (*leave)(void*, void*);
-        void (*pick)(void*, void*);
-        bool (*reselect)(void*, void*);
-        void (*logicEnter)(void*, void*);
-        void (*logicUpdate)(void*, void*);
-        void (*destroy)(void*);
-        void (*destroyDelete)(void*);
-    };
-
-    template <size_t... I> constexpr std::array<Fns, sizeof...(I)> MakeFns(std::index_sequence<I...>) {
-        return {{{&Create<I>, &Name<I>, &Category<I>, &Bind<I>, &Execute<I>, &Enter<I>, &Update<I>, &Leave<I>,
-                  &Pick<I>, &Reselect<I>, &LogicEnter<I>, &LogicUpdate<I>, &Destroy<I>, &DestroyDelete<I>}...}};
+    template <size_t... I> constexpr std::array<void* (*)(void*), sizeof...(I)> MakeFactories(std::index_sequence<I...>) {
+        return {{&Create<I>...}};
     }
-    constexpr auto fns = MakeFns(std::make_index_sequence<MaxClasses>());
+    constexpr auto factories = MakeFactories(std::make_index_sequence<MaxClasses>());
 
     void Build(size_t i) {
-        NodeClass& c = classes[i];
+        NodeClass& c = *classes[i];
         const kc_node_kind kind = c.kind;
         memcpy(c.vtable, At<void* const*>(Donors[kind] - 0x10), sizeof(c.vtable));
         void** v = &c.vtable[2];
@@ -222,38 +212,38 @@ namespace {
         c.donorDestroy = v[DestroyBase / 8];
         c.donorDelete = v[DestroyDeleting / 8];
         c.chainBind = kind != KC_NODE_ACTION && kind != KC_NODE_QUERY && kind != KC_NODE_SELECTOR;
-        v[NameSlot / 8] = reinterpret_cast<void*>(fns[i].name);
-        v[CategorySlot / 8] = reinterpret_cast<void*>(fns[i].category);
-        v[BindSlot / 8] = reinterpret_cast<void*>(fns[i].bind);
-        v[DestroyBase / 8] = reinterpret_cast<void*>(fns[i].destroy);
-        v[DestroyDeleting / 8] = reinterpret_cast<void*>(fns[i].destroyDelete);
+        v[NameSlot / 8] = reinterpret_cast<void*>(Name);
+        v[CategorySlot / 8] = reinterpret_cast<void*>(Category);
+        v[BindSlot / 8] = reinterpret_cast<void*>(Bind);
+        v[DestroyBase / 8] = reinterpret_cast<void*>(Destroy);
+        v[DestroyDeleting / 8] = reinterpret_cast<void*>(DestroyDelete);
         switch (kind) {
         case KC_NODE_ACTION:
         case KC_NODE_QUERY:
-            v[ExecuteSlot / 8] = reinterpret_cast<void*>(fns[i].execute);
+            v[ExecuteSlot / 8] = reinterpret_cast<void*>(Execute);
             break;
         case KC_NODE_EXECUTE:
-            v[EnterSlot / 8] = reinterpret_cast<void*>(fns[i].enter);
-            v[UpdateSlot / 8] = reinterpret_cast<void*>(fns[i].update);
-            v[LeaveSlot / 8] = reinterpret_cast<void*>(fns[i].leave);
+            v[EnterSlot / 8] = reinterpret_cast<void*>(Enter);
+            v[UpdateSlot / 8] = reinterpret_cast<void*>(Update);
+            v[LeaveSlot / 8] = reinterpret_cast<void*>(Leave);
             v[ResultSlot / 8] = reinterpret_cast<void*>(game::NodeResult);
             v[SetupSlot / 8] = reinterpret_cast<void*>(game::NodeSetup);
             break;
         case KC_NODE_SELECTOR:
-            v[ExecuteSlot / 8] = reinterpret_cast<void*>(fns[i].pick);
-            v[ReselectSlot / 8] = reinterpret_cast<void*>(fns[i].reselect);
+            v[ExecuteSlot / 8] = reinterpret_cast<void*>(Pick);
+            v[ReselectSlot / 8] = reinterpret_cast<void*>(Reselect);
             break;
         case KC_NODE_HOLD:
         case KC_NODE_TRIGGER:
         case KC_NODE_OPERATE:
-            if (c.def.execute) v[ExecuteSlot / 8] = reinterpret_cast<void*>(fns[i].logicEnter);
-            if (c.def.update) v[ReselectSlot / 8] = reinterpret_cast<void*>(fns[i].logicUpdate);
+            if (c.def.execute) v[ExecuteSlot / 8] = reinterpret_cast<void*>(LogicEnter);
+            if (c.def.update) v[ReselectSlot / 8] = reinterpret_cast<void*>(LogicUpdate);
             break;
         case KC_NODE_PULSE_AND:
         case KC_NODE_PULSE_OR:
             break;
         }
-        c.entry = {Hash(c.name) + Hash(c.category), fns[i].create, {}};
+        c.entry = {Hash(c.name) + Hash(c.category), factories[i], {}};
     }
 
     // a class whose key the game already uses loses to it; say so rather than fail quietly
@@ -273,14 +263,14 @@ namespace {
         void* list = At<void* (*)()>(game::NodeRegistry)();
         for (size_t i = 0; !pushed && i < classCount; i++) {
             Build(i);
-            void* link = reinterpret_cast<char*>(&classes[i].entry) + Field<int32_t>(list, ListLinkOffset);
+            void* link = reinterpret_cast<char*>(&classes[i]->entry) + Field<int32_t>(list, ListLinkOffset);
             At<void (*)(void*, void*)>(game::NodeListPush)(list, link);
             Field<uint32_t>(list, ListCount)++;
         }
         pushed = true;
         const uint64_t r = BuildTableNext(a, b, c, d);
         kc_log("korokcore: %zu node classes in a table of %u", classCount, *At<uint32_t*>(game::NodeCapacity));
-        for (size_t i = 0; i < classCount; i++) Check(classes[i]);
+        for (size_t i = 0; i < classCount; i++) Check(*classes[i]);
         return r;
     }
 
@@ -311,19 +301,21 @@ namespace {
         if (def->links > KC_NODE_SLOTS) return KC_EARGS;
         if (Closed()) return KC_ECLOSED;
         for (size_t i = 0; i < classCount; i++)
-            if (!strcmp(classes[i].name, name) && !strcmp(classes[i].category, category)) return KC_ECONFLICT;
+            if (!strcmp(classes[i]->name, name) && !strcmp(classes[i]->category, category)) return KC_ECONFLICT;
         if (classCount == MaxClasses) return KC_EFULL;
         if (!classCount) {
             const int r = AddFunc(&core, game::BuildNodeTable, CoreOrder, reinterpret_cast<void*>(BuildTable), reinterpret_cast<void**>(&BuildTableNext));
             if (r != KC_OK) return r;
         }
-        NodeClass& c = classes[classCount++];
-        c.name = name;
-        c.category = category;
-        c.kind = kind;
-        c.size = state_size;
-        c.def = *def;
-        c.user = user;
+        NodeClass* c = Make<NodeClass>();
+        if (!c) return KC_EFULL;
+        c->name = name;
+        c->category = category;
+        c->kind = kind;
+        c->size = state_size;
+        c->def = *def;
+        c->user = user;
+        classes[classCount++] = c;
         return KC_OK;
     }
 }

@@ -7,7 +7,7 @@
 
 namespace kc {
 namespace {
-    constexpr size_t MaxInterfaces = 32, MaxListeners = 64, QueueSize = 256;
+    constexpr size_t QueueSize = 256;
 
     struct Interface {
         const char* name;
@@ -20,10 +20,8 @@ namespace {
         void* user;
     };
 
-    constinit Interface interfaces[MaxInterfaces];
-    constinit size_t interfaceCount;
-    constinit Listener listeners[MaxListeners];
-    constinit size_t listenerCount;
+    constinit List<Interface> interfaces;
+    constinit List<Listener> listeners;
 
     // a bounded queue with many producers and one consumer, the frame job: each cell's seq says whose turn it is
     struct Cell {
@@ -61,30 +59,30 @@ int kc_publish(kc_plugin* p, const char* name, void* iface) {
     if (!p || !name || !iface) return KC_EARGS;
     if (kc::Closed()) return KC_ECLOSED;
     if (kc_find(name)) return KC_ECONFLICT;
-    if (kc::interfaceCount == kc::MaxInterfaces) return KC_EFULL;
-    kc::interfaces[kc::interfaceCount++] = {name, iface};
-    return KC_OK;
+    return kc::interfaces.Add({name, iface});
 }
 
 void* kc_find(const char* name) {
-    for (size_t i = 0; name && i < kc::interfaceCount; i++)
-        if (!strcmp(kc::interfaces[i].name, name)) return kc::interfaces[i].iface;
+    const uint32_t n = kc::interfaces.Size();
+    const kc::Interface* all = kc::interfaces.Items();
+    for (uint32_t i = 0; name && i < n; i++)
+        if (!strcmp(all[i].name, name)) return all[i].iface;
     return nullptr;
 }
 
 int kc_listen(kc_plugin* p, const char* name, kc_message_fn fn, void* user) {
     if (!p || !name || !fn) return KC_EARGS;
     if (kc::Closed()) return KC_ECLOSED;
-    if (kc::listenerCount == kc::MaxListeners) return KC_EFULL;
-    kc::listeners[kc::listenerCount++] = {name, fn, user};
-    return KC_OK;
+    return kc::listeners.Add({name, fn, user});
 }
 
 int kc_send(kc_plugin* p, const char* name, const void* data, uint32_t size) {
     if (!p || !name) return KC_EARGS;
     int n = 0;
-    for (size_t i = 0; i < kc::listenerCount; i++) {
-        const kc::Listener& l = kc::listeners[i];
+    const uint32_t count = kc::listeners.Size();
+    const kc::Listener* all = kc::listeners.Items();
+    for (uint32_t i = 0; i < count; i++) {
+        const kc::Listener& l = all[i];
         if (strcmp(l.name, name)) continue;
         l.fn(p->name, data, size, l.user);
         n++;

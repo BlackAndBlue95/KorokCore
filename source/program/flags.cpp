@@ -16,7 +16,6 @@ namespace {
         return out && Call(fn, out, hash, index);
     }
 
-    constexpr size_t MaxWatches = 64;
 
     union Value {
         bool b;
@@ -37,8 +36,8 @@ namespace {
         Value last;
     };
 
-    constinit Watch watches[MaxWatches];
-    constinit size_t watchCount;
+    // the calc updates each one's last value in place
+    constinit List<Watch*> watches;
 
     bool Read(const Watch& w, Value& v) {
         switch (w.type) {
@@ -62,8 +61,10 @@ namespace {
     void (*CalcNext)(void*, void*);
     void Calc(void* module, void* arg) {
         CalcNext(module, arg);
-        for (size_t i = 0; i < watchCount; i++) {
-            Watch& w = watches[i];
+        const uint32_t n = watches.Size();
+        Watch* const* all = watches.Items();
+        for (uint32_t i = 0; i < n; i++) {
+            Watch& w = *all[i];
             Value now = {};
             if (!Read(w, now)) continue;
             const bool changed = w.primed && memcmp(&now, &w.last, sizeof(now));
@@ -112,13 +113,14 @@ bool kc_flag_set_string(uint32_t hash, int index, const char* value) {
 int kc_flag_watch(kc_plugin* p, kc_flag_type type, uint32_t hash, int index, kc_flag_fn fn, void* user) {
     if (!p || !fn || type > KC_FLAG_VEC3) return KC_EARGS;
     if (kc::Closed()) return KC_ECLOSED;
-    if (kc::watchCount == kc::MaxWatches) return KC_EFULL;
-    if (!kc::watchCount) {
+    if (!kc::watches.Size()) {
         const int r = kc::AddFunc(&kc::core, game::GameDataCalc, kc::CoreOrder, reinterpret_cast<void*>(kc::Calc), reinterpret_cast<void**>(&kc::CalcNext));
         if (r != KC_OK) return r;
     }
-    kc::watches[kc::watchCount++] = {type, hash, index, fn, user, false, {}};
-    return KC_OK;
+    kc::Watch* w = kc::Make<kc::Watch>();
+    if (!w) return KC_EFULL;
+    *w = {type, hash, index, fn, user, false, {}};
+    return kc::watches.Add(w);
 }
 
 namespace kc {
