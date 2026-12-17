@@ -30,6 +30,7 @@ namespace {
         char file[NameSize];
         uint8_t* image;
         uint64_t size;
+        uint64_t bss;             // the buffer nn::ro maps after the image
         uint8_t hash[HashSize];
         const char* refused;
         char missing[ImportSize];
@@ -265,7 +266,8 @@ namespace {
             n.refused = "no memory for its bss";
             return;
         }
-        if ((r = nn::ro::LoadModule(&n.module, n.image, buffer, AlignUp(bss, Page), nn::ro::BindFlag_Now)) != 0) {
+        n.bss = AlignUp(bss, Page);
+        if ((r = nn::ro::LoadModule(&n.module, n.image, buffer, n.bss, nn::ro::BindFlag_Now)) != 0) {
             n.refused = "nn::ro could not load it";
             kc_log("korokcore: %s: nn::ro::LoadModule failed (%#x)", n.file, r);
             return;
@@ -367,7 +369,7 @@ namespace {
         kc_file_write(Self(), Starting, "", 0);
         for (size_t i = 0; i < nroCount; i++) {
             const Nro& n = nros[i];
-            if (!n.refused) kc_log("korokcore: %s loaded", n.file);
+            if (!n.refused) kc_log("korokcore: %s loaded (%llu KB)", n.file, (unsigned long long)((n.size + n.bss) >> 10));
             else if (n.missing[0]) kc_log("korokcore: %s not loaded: %s (%s)", n.file, n.refused, n.missing);
             else kc_log("korokcore: %s %s: %s", n.file, n.loaded ? "loaded, not started" : "not loaded", n.refused);
             Report(n);

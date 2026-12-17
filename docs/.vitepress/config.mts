@@ -57,6 +57,7 @@ export default defineConfig({
           { text: 'Save data', link: '/plugins/saves' },
           { text: 'Game time', link: '/plugins/time' },
           { text: 'How KorokCore starts', link: '/plugins/startup' },
+          { text: 'Limits', link: '/plugins/limits' },
         ],
       },
       {

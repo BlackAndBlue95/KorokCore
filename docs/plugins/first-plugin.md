@@ -69,7 +69,7 @@ romfs/korokcore/plugins/hello.nro
 Start the game and load a save. `sd:/korokcore/korokcore.log` should have:
 
 ```
-korokcore: hello.nro loaded
+korokcore: hello.nro loaded (24 KB)
 korokcore: hello, 0 function, 0 inline and 0 branch hooks
 hello: slot 0 loaded, 2210 frames in
 ```

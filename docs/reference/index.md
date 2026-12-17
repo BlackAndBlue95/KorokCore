@@ -12,7 +12,7 @@ Calls that register something, or can fail for a reason worth knowing, return an
 |---|---|---|
 | `KC_OK` | 0 | Done. |
 | `KC_EARGS` | -1 | An argument is missing or out of range. |
-| `KC_EFULL` | -2 | A fixed table is full: hook sites, callbacks, settings, and so on. |
+| `KC_EFULL` | -2 | A fixed pool is full, such as hook sites, or the game's heap had no room. See [Limits](../plugins/limits). |
 | `KC_ECLOSED` | -3 | Registration has closed. Register from `kc_plugin_main`. |
 | `KC_ECONFLICT` | -4 | Something else already holds what you asked for. |
 

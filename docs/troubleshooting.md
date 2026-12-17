@@ -5,10 +5,11 @@ file. The log is only ever appended to, so the latest start is at the bottom. A 
 
 ```
 korokcore: game build 9b4e43650501a4d4
-korokcore: kc-test.nro loaded
+korokcore: kc-test.nro loaded (1608 KB)
 korokcore 4: 1 plugin
 korokcore: kc-test, 6 function, 2 inline and 1 branch hooks
 korokcore: hooked sites 70/128 function, 21/96 inline, 1/96 branch
+korokcore: 664 KB of code and data, 21504 bytes of registrations in 2 blocks
 ```
 
 The first line is the game's build id. `9b4e43650501a4d4` is 1.2.1; any other id ends with
@@ -20,7 +21,7 @@ Each plugin gets one line after the loader has tried it.
 
 | Line | What happened |
 |---|---|
-| `x.nro loaded` | It started. |
+| `x.nro loaded (24 KB)` | It started, and its code and data take that much of the game's heap. |
 | `x.nro not loaded: turned off` | Its load toggle on the KorokCore list is set to Disabled. |
 | `x.nro not loaded: its name is too long` | File names can be 31 characters at most, `.nro` included. |
 | `x.nro not loaded: too many plugins` | KorokCore loads 64 plugins. The 65th and later are skipped. |

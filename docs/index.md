@@ -43,6 +43,8 @@ functions for the game's actors, saves, controls, camera, Options screen and mor
   Frames, player steps and deltas, counted the way the game counts them.
 - [How KorokCore starts](./plugins/startup)
   From the moment the system loads KorokCore up to your `kc_plugin_main`.
+- [Limits](./plugins/limits)
+  The few things with a fixed size, and what happens when one fills up.
 
 </div>
 

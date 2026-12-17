@@ -1,6 +1,7 @@
 #include <atomic>
 
 #include "core.hpp"
+#include "lib/util/sys/modules.hpp"
 
 namespace kc {
 const kc_plugin core = {"KorokCore"};
@@ -60,7 +61,8 @@ void Close() {
     kc_log("korokcore: hooked sites %zu/%zu function, %zu/%zu inline, %zu/%zu branch", n[0], of[0], n[1], of[1], n[2], of[2]);
     size_t bytes, blocks;
     CountKept(bytes, blocks);
-    kc_log("korokcore: %zu bytes of registrations in %zu block%s", bytes, blocks, blocks == 1 ? "" : "s");
+    kc_log("korokcore: %zu KB of code and data, %zu bytes of registrations in %zu block%s", exl::util::GetSelfModuleInfo().m_Total.m_Size >> 10,
+           bytes, blocks, blocks == 1 ? "" : "s");
 }
 
 void StartSites() {
