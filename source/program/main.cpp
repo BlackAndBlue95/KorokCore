@@ -4,6 +4,7 @@ extern "C" void exl_main(void*, void*) {
     exl::hook::Initialize();
     kc::StartFiles();
     kc::StartVersion();
+    if (!kc::BuildOk()) return;
     kc::StartModule();
     kc::StartSites();
     kc::StartInput();
@@ -12,7 +13,7 @@ extern "C" void exl_main(void*, void*) {
     kc::StartPlayer();
     kc::StartSaves();
     kc::StartPlugins();
-    if (kc::BuildOk()) kc::ArmHooks();
+    kc::ArmHooks();
 }
 
 extern "C" NORETURN void exl_exception_entry() {
