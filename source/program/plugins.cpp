@@ -48,6 +48,7 @@ bool Closed() { return closed; }
 void Close() {
     if (closed) return;
     closed = true;
+    CloseSettings();
     kc_log("korokcore %d: %zu plugin%s", KC_VERSION, pluginCount, pluginCount == 1 ? "" : "s");
     for (size_t i = 0; i < pluginCount; i++) {
         size_t n[3];

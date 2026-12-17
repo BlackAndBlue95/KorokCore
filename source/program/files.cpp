@@ -68,6 +68,27 @@ namespace {
         return result;
     }
 
+    // a whole file and a NUL after it, in the game's heap; missing when it cannot be opened
+    char* ReadText(const char* path, bool& missing) {
+        missing = false;
+        nn::fs::FileHandle h;
+        if (nn::fs::OpenFile(&h, path, nn::fs::OpenMode_Read) != 0) {
+            missing = true;
+            return nullptr;
+        }
+        long length = 0;
+        char* text = nullptr;
+        if (nn::fs::GetFileSize(&length, h) == 0 && length >= 0 && length < INT32_MAX)
+            text = static_cast<char*>(GameAlloc(8, size_t(length) + 1));
+        if (text && length && nn::fs::ReadFile(h, 0, text, length) != 0) {
+            GameFree(text);
+            text = nullptr;
+        }
+        if (text) text[length] = 0;
+        nn::fs::CloseFile(h);
+        return text;
+    }
+
     bool WriteBytes(const char* path, const void* buf, uint32_t size) {
         nn::fs::DeleteFile(path);
         if (nn::fs::CreateFile(path, size) != 0) return false;
@@ -149,11 +170,40 @@ namespace {
         return false;
     }
 
-    bool Append(char* out, size_t cap, size_t& n, const char* s, size_t len) {
-        if (cap - n < len) return false;
-        memcpy(out + n, s, len);
-        n += len;
-        return true;
+    // the config with keys set to values, every line of the key replaced and a new key added at the end: its size,
+    // and the text itself when there is somewhere to put it
+    size_t Rewrite(const char* text, const char* const* keys, const char* const* values, size_t count, char* out) {
+        size_t n = 0;
+        auto put = [&](const char* s, size_t len) {
+            if (out) memcpy(out + n, s, len);
+            n += len;
+        };
+        auto line = [&](size_t i) {
+            put(keys[i], strlen(keys[i]));
+            put(" = ", 3);
+            put(values[i], strlen(values[i]));
+            put("\n", 1);
+        };
+        bool done[MaxConfigKeys] = {};
+        for (const char* b = text; *b;) {
+            const char* e = strchr(b, '\n');
+            if (!e) e = b + strlen(b);
+            Span k, v;
+            size_t i = count;
+            if (Split(b, e, &k, &v))
+                for (i = 0; i < count && !Same(k, keys[i]); i++) {}
+            if (i < count) {
+                line(i);
+                done[i] = true;
+            } else {
+                put(b, size_t(e - b));
+                put("\n", 1);
+            }
+            b = *e ? e + 1 : e;
+        }
+        for (size_t i = 0; i < count; i++)
+            if (!done[i]) line(i);
+        return n;
     }
 
     bool Number(const Span& v, char (&tmp)[0x40]) {
@@ -170,14 +220,28 @@ bool FilesReady() { return Mount(); }
 
 uint32_t ConfigWrites() { return configWrites.load(std::memory_order_relaxed); }
 
-// the config file's text, NUL-terminated; false if the plugin has none
-bool ReadConfig(const kc_plugin* p, char (&text)[ConfigSize]) {
+char* ReadConfig(const kc_plugin* p, bool* failed) {
     char path[PathSize];
-    if (!p || !Mount() || !FilePath(p, ConfigName, path)) return false;
-    const int32_t n = ReadBytes(path, text, ConfigSize - 1);
-    if (n < 0) return false;
-    text[n < int32_t(ConfigSize - 1) ? n : ConfigSize - 1] = 0;
-    return true;
+    bool missing = true;
+    char* text = p && Mount() && FilePath(p, ConfigName, path) ? ReadText(path, missing) : nullptr;
+    if (failed) *failed = !text && !missing;
+    return text;
+}
+
+namespace {
+    // key's value as text, cut to fit out; false if the plugin's config has no such key
+    bool ConfigValue(const kc_plugin* p, const char* key, char* out, size_t size) {
+        char* text = ReadConfig(p);
+        Span v;
+        const bool found = text && Lookup(text, key, &v);
+        if (found) {
+            const size_t n = size_t(v.e - v.b) < size - 1 ? size_t(v.e - v.b) : size - 1;
+            memcpy(out, v.b, n);
+            out[n] = 0;
+        }
+        GameFree(text);
+        return found;
+    }
 }
 
 bool ConfigFloat(const char* text, const char* key, float* out) {
@@ -211,33 +275,20 @@ bool SetConfig(kc_plugin* p, const char* const* keys, const char* const* values,
     for (size_t i = 0; i < count; i++)
         if (!keys[i] || !*keys[i] || !values[i]) return false;
     while (configBusy.test_and_set(std::memory_order_acquire)) {}
-    static char text[ConfigSize], out[ConfigSize];
-    bool done[MaxConfigKeys] = {};
-    if (!ReadConfig(p, text)) text[0] = 0;
-    size_t n = 0;
-    bool ok = true;
-    auto line = [&](const char* key, const char* value) {
-        return Append(out, sizeof(out), n, key, strlen(key)) && Append(out, sizeof(out), n, " = ", 3) &&
-               Append(out, sizeof(out), n, value, strlen(value)) && Append(out, sizeof(out), n, "\n", 1);
-    };
-    for (const char* b = text; *b && ok;) {
-        const char* e = strchr(b, '\n');
-        if (!e) e = b + strlen(b);
-        Span k, v;
-        size_t i = count;
-        if (Split(b, e, &k, &v))
-            for (i = 0; i < count && !Same(k, keys[i]); i++) {}
-        if (i < count) {
-            ok = line(keys[i], values[i]);
-            done[i] = true;
-        } else {
-            ok = Append(out, sizeof(out), n, b, size_t(e - b)) && Append(out, sizeof(out), n, "\n", 1);
+    // a file that is there but can't be read whole stays as it is, rather than lose the lines that weren't read
+    bool failed = false;
+    char* text = ReadConfig(p, &failed);
+    bool ok = false;
+    if (!failed) {
+        const char* from = text ? text : "";
+        const size_t n = Rewrite(from, keys, values, count, nullptr);
+        if (char* out = n < INT32_MAX ? static_cast<char*>(GameAlloc(8, n)) : nullptr) {
+            Rewrite(from, keys, values, count, out);
+            ok = kc_file_write(p, ConfigName, out, uint32_t(n));
+            GameFree(out);
         }
-        b = *e ? e + 1 : e;
     }
-    for (size_t i = 0; i < count && ok; i++)
-        if (!done[i]) ok = line(keys[i], values[i]);
-    ok = ok && kc_file_write(p, ConfigName, out, uint32_t(n));
+    GameFree(text);
     configBusy.clear(std::memory_order_release);
     return ok;
 }
@@ -269,19 +320,12 @@ bool kc_file_exists(kc_plugin* p, const char* name) {
 }
 
 bool kc_config_string(kc_plugin* p, const char* key, char* out, uint32_t size) {
-    char text[kc::ConfigSize];
-    Span v;
-    if (!key || !out || !size || !kc::ReadConfig(p, text) || !kc::Lookup(text, key, &v)) return false;
-    const size_t n = size_t(v.e - v.b) < size_t(size - 1) ? size_t(v.e - v.b) : size_t(size - 1);
-    memcpy(out, v.b, n);
-    out[n] = 0;
-    return true;
+    return key && out && size && kc::ConfigValue(p, key, out, size);
 }
 
 bool kc_config_int(kc_plugin* p, const char* key, int32_t* out) {
-    char text[kc::ConfigSize], tmp[0x40];
-    Span v;
-    if (!out || !key || !kc::ReadConfig(p, text) || !kc::Lookup(text, key, &v) || !kc::Number(v, tmp)) return false;
+    char tmp[0x40];
+    if (!out || !key || !kc::ConfigValue(p, key, tmp, sizeof(tmp)) || !tmp[0]) return false;
     char* end;
     const long x = strtol(tmp, &end, 0);
     if (*end) return false;
@@ -290,8 +334,13 @@ bool kc_config_int(kc_plugin* p, const char* key, int32_t* out) {
 }
 
 bool kc_config_float(kc_plugin* p, const char* key, float* out) {
-    char text[kc::ConfigSize];
-    return out && key && kc::ReadConfig(p, text) && kc::ConfigFloat(text, key, out);
+    char tmp[0x40];
+    if (!out || !key || !kc::ConfigValue(p, key, tmp, sizeof(tmp)) || !tmp[0]) return false;
+    char* end;
+    const float x = strtof(tmp, &end);
+    if (*end) return false;
+    *out = x;
+    return true;
 }
 
 bool kc_config_set(kc_plugin* p, const char* key, const char* value) { return kc::SetConfig(p, &key, &value, 1); }

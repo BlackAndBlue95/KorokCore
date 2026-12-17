@@ -242,12 +242,21 @@ namespace {
     constinit List<PluginPage*> pages;
     constinit List<Watcher> watchers;
 
+    // a plugin's config, read once for a run of its settings
+    struct Config {
+        const kc_plugin* owner;
+        uint32_t seen;
+        char* text;
+        bool failed;
 
-    // the config of the plugin registering settings, read once for all of them
-    constinit char configText[ConfigSize];
-    constinit const kc_plugin* configOwner;
-    constinit uint32_t configSeen;
-    constinit bool configFound;
+        void Drop() {
+            GameFree(text);
+            *this = {};
+        }
+    };
+    // registration has its own, as pending settings load on the game's threads meanwhile
+    constinit Config registering;
+    constinit std::atomic_flag loading;
 
     constinit bool armed;
     constinit int armResult;
@@ -373,7 +382,7 @@ namespace {
     }
 
     // the stored value; a missing one keeps the default and is written, so the file lists every setting
-    void Load(size_t i) {
+    void Load(size_t i, Config& c) {
         const Setting& s = SettingAt(i);
         if (s.kind == Action) return;
         if (!FilesReady()) {
@@ -382,25 +391,31 @@ namespace {
             return;
         }
         SettingAt(i).pending = false;
-        if (configOwner != s.owner || configSeen != ConfigWrites()) {
-            configOwner = s.owner;
-            configSeen = ConfigWrites();
-            configFound = ReadConfig(s.owner, configText);
+        if (c.owner != s.owner || c.seen != ConfigWrites()) {
+            c.Drop();
+            c.owner = s.owner;
+            c.seen = ConfigWrites();
+            c.text = ReadConfig(s.owner, &c.failed);
+            if (c.failed) kc_log("korokcore: %s's config.txt could not be read; its settings start at their defaults", s.owner->name);
         }
         float v;
-        if (configFound && ConfigFloat(configText, s.key, &v)) {
+        if (c.text && ConfigFloat(c.text, s.key, &v)) {
             SettingAt(i).value.store(Sanitize(s, v), std::memory_order_relaxed);
-        } else {
+        } else if (!c.failed) {
+            // a default is written only where the file has no value, never over one it couldn't read
             SettingAt(i).dirty.store(true);
             unsaved.store(true);
         }
     }
 
     void LoadPending() {
-        if (!pendingAny || !FilesReady()) return;
+        if (!pendingAny || !FilesReady() || loading.test_and_set(std::memory_order_acquire)) return;
         pendingAny = false;
+        Config c = {};
         for (size_t i = 0; i < SettingCount(); i++)
-            if (SettingAt(i).pending) Load(i);
+            if (SettingAt(i).pending) Load(i, c);
+        c.Drop();
+        loading.clear(std::memory_order_release);
     }
 
     void Stored(size_t i, char (&text)[OptionSize]) {
@@ -1359,7 +1374,7 @@ namespace {
         if (!s->key || !s->label || !s->options) return KC_EFULL;
         s->value.store(spec.def, std::memory_order_relaxed);
         if (settings.Add(s) != KC_OK) return KC_EFULL;
-        Load(SettingCount() - 1);
+        Load(SettingCount() - 1, registering);
         return KC_OK;
     }
 
@@ -1398,6 +1413,9 @@ void PluginReport(const char* file, PluginState state, const char* text) {
         return;
     }
 }
+
+// the config read for the last plugin to register stays only until registration closes
+void CloseSettings() { registering.Drop(); }
 }
 
 int kc_settings_toggle(kc_plugin* p, const char* key, const char* label, bool def) {

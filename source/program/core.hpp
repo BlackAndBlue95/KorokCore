@@ -150,6 +150,7 @@ namespace kc {
     bool AddPluginPage(const char* file, const char* title);
     enum class PluginState : uint8_t { Running, Off, Failed };
     void PluginReport(const char* file, PluginState state, const char* text);
+    void CloseSettings();
     void** Modules(uint32_t* count);
 
     void RunInit();
@@ -175,11 +176,13 @@ namespace kc {
     bool BuildOk();
     void StartFiles();
     void AppendLog(const char* text, size_t size);
-    constexpr size_t ConfigSize = 0x2000, MaxConfigKeys = 64;
+    constexpr size_t MaxConfigKeys = 64;
     bool FilesReady();
     // a count that goes up with every config write
     uint32_t ConfigWrites();
-    bool ReadConfig(const kc_plugin* p, char (&text)[ConfigSize]);
+    // the plugin's config text, NUL-terminated, in the game's heap for GameFree; null when it has none, or when the
+    // file is there but could not be read, which failed says
+    char* ReadConfig(const kc_plugin* p, bool* failed = nullptr);
     bool ConfigFloat(const char* text, const char* key, float* out);
     // keys set in one write of the file
     bool SetConfig(kc_plugin* p, const char* const* keys, const char* const* values, size_t count);
