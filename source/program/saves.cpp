@@ -59,10 +59,9 @@ namespace {
 
     constinit List<Section> sections;
 
-    // out belongs to the save thread; in passes from it to the load
+    // the file read passes from the save thread to the load, in the game's memory until the load takes it
     enum { Empty, Reading, Ready, Taking };
-    alignas(8) constinit uint8_t out[KC_SAVE_MAX];
-    alignas(8) constinit uint8_t in[KC_SAVE_MAX];
+    constinit uint8_t* in;
     constinit uint32_t inSize;
     constinit std::atomic<int> inState{Empty};
 
@@ -106,15 +105,15 @@ namespace {
         return true;
     }
 
-    uint32_t Pack() {
+    uint32_t Pack(uint8_t* out, uint32_t capacity) {
         uint32_t at = Header, count = 0;
         const uint32_t n = sections.Size();
         for (uint32_t i = 0; i < n; i++) {
             const Section& s = sections.Items()[i];
             const uint32_t length = strlen(s.plugin->name);
             const uint32_t head = 8 + Pad(length);
-            if (at + head > KC_SAVE_MAX) break;
-            const uint32_t room = KC_SAVE_MAX - at - head;
+            if (at + head > capacity) break;
+            const uint32_t room = capacity - at - head;
             uint32_t used = s.write(out + at + head, room & ~3u, s.user);
             if (used > (room & ~3u)) {
                 kc_log("korokcore: %s wrote more than it had room for; its section is left out", s.plugin->name);
@@ -135,7 +134,7 @@ namespace {
     }
 
     bool Find(const char* name, const uint8_t** data, uint32_t* size) {
-        if (inSize < Header || Get(in) != Magic || Get(in + 4) != Version) return false;
+        if (!in || inSize < Header || Get(in) != Magic || Get(in + 4) != Version) return false;
         const uint32_t length = strlen(name);
         uint32_t at = Header;
         for (uint32_t n = Get(in + 8); n > 0 && at + 8 <= inSize; n--) {
@@ -163,12 +162,18 @@ namespace {
         if (!OwnPath(Field<const char*>(mgr, Path), path, sizeof(path))) return;
         int state = inState.load(std::memory_order_acquire);
         if (state == Taking || !inState.compare_exchange_strong(state, Reading, std::memory_order_acquire)) return;
+        GameFree(in);
+        in = nullptr;
         void* device = DeviceOf(mgr);
         uint32_t size = 0;
         const FilePath file = {path, static_cast<int32_t>(strlen(path) + 1)};
         bool ok = Field<uint8_t>(device, Mounted) && !(Field<uint32_t>(mgr, Busy) & ShuttingDown) &&
                   Virtual<bool (*)(void*, uint32_t*, const FilePath*)>(device, SizeSlot)(device, &size, &file) &&
                   size >= Header && size <= KC_SAVE_MAX;
+        if (ok && !(in = static_cast<uint8_t*>(GameAlloc(8, size)))) {
+            kc_log("korokcore: no memory to read %s; its sections load empty", path);
+            ok = false;
+        }
         if (ok) {
             LoadArg arg = {};
             arg.path = path;
@@ -177,6 +182,10 @@ namespace {
             arg.flags = 0x101;
             arg.size = size;
             ok = Virtual<void* (*)(void*, LoadArg*)>(device, LoadSlot)(device, &arg) != nullptr;
+        }
+        if (!ok) {
+            GameFree(in);
+            in = nullptr;
         }
         inSize = ok ? size : 0;
         inState.store(ok ? Ready : Empty, std::memory_order_release);
@@ -194,8 +203,13 @@ namespace {
         const uint64_t r = WriteNext(device, arg);
         char path[0x100];
         if ((r & 1) && OwnPath(arg->path, path, sizeof(path))) {
-            const SaveArg own = {path, out, Pack(), 0};
+            // without memory for the sections, a file of none still replaces the last one beside this save
+            alignas(8) uint8_t none[Header];
+            uint8_t* out = sections.Size() ? static_cast<uint8_t*>(GameAlloc(8, KC_SAVE_MAX)) : nullptr;
+            if (sections.Size() && !out) kc_log("korokcore: no memory to save the plugins' sections in %s", path);
+            const SaveArg own = {path, out ? out : none, out ? Pack(out, KC_SAVE_MAX) : Pack(none, Header), 0};
             if (!(WriteNext(device, &own) & 1)) kc_log("korokcore: could not write %s", path);
+            GameFree(out);
         }
         return r;
     }
@@ -217,7 +231,11 @@ void RestoreSaved(bool fresh) {
         if (!fresh && have) Find(s.plugin->name, &data, &size);
         s.read(data, size, s.user);
     }
-    if (have) inState.store(Empty, std::memory_order_release);
+    if (!have) return;
+    GameFree(in);
+    in = nullptr;
+    inSize = 0;
+    inState.store(Empty, std::memory_order_release);
 }
 }
 
