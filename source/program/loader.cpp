@@ -16,8 +16,8 @@ namespace kc {
 namespace {
     constexpr char Folder[] = "content:/korokcore/plugins";
     constexpr char Starting[] = "starting.txt";
-    // a file name is a settings key, so it has at most 31 characters
-    constexpr size_t MaxNros = 16, NameSize = 32, ImportSize = 64, HashSize = 32, HelpSize = 160, NeedsSize = 128;
+    // a file name is a settings key, so it has at most 31 characters; nn::ro loads at most 64 modules into a process
+    constexpr size_t MaxNros = 64, NameSize = 32, ImportSize = 64, HashSize = 32, HelpSize = 160, NeedsSize = 128;
     constexpr size_t Page = 0x1000, MaxImage = 64 << 20;
     // rtld's module object, which nn::ro writes where the NRO's MOD0 header points
     constexpr uint64_t ModuleObjectSize = 0xd0;
@@ -40,7 +40,8 @@ namespace {
         nn::ro::Module module;
     };
 
-    constinit Nro nros[MaxNros];
+    // one for each NRO in the folder, kept for the run: nn::ro writes to each one's module
+    constinit Nro* nros;
     constinit size_t nroCount;
     constinit nn::ro::RegistrationInfo registration;
     constinit bool tried;
@@ -202,16 +203,22 @@ namespace {
     void Find() {
         nn::fs::DirectoryHandle dir;
         if (nn::fs::OpenDirectory(&dir, Folder, nn::fs::OpenDirectoryMode_File) != 0) return;
-        nn::fs::DirectoryEntry entry;
-        long count;
-        while (nn::fs::ReadDirectory(&count, &entry, dir, 1) == 0 && count == 1) {
-            const size_t length = strlen(entry.m_Name);
-            if (length < 5 || strcmp(entry.m_Name + length - 4, ".nro")) continue;
-            if (length >= NameSize || nroCount == MaxNros) {
-                kc_log("korokcore: %s not loaded: %s", entry.m_Name, length >= NameSize ? "its name is too long" : "too many plugins");
-                continue;
+        long files = 0;
+        if (nn::fs::GetDirectoryEntryCount(&files, dir) == 0 && files > 0) {
+            const size_t room = std::min(size_t(files), MaxNros);
+            if ((nros = static_cast<Nro*>(Keep(room * sizeof(Nro), alignof(Nro))))) memset(nros, 0, room * sizeof(Nro));
+            else kc_log("korokcore: no plugins will load: no memory to list them");
+            nn::fs::DirectoryEntry entry;
+            long count;
+            while (nros && nn::fs::ReadDirectory(&count, &entry, dir, 1) == 0 && count == 1) {
+                const size_t length = strlen(entry.m_Name);
+                if (length < 5 || strcmp(entry.m_Name + length - 4, ".nro")) continue;
+                if (length >= NameSize || nroCount == room) {
+                    kc_log("korokcore: %s not loaded: %s", entry.m_Name, length >= NameSize ? "its name is too long" : "too many plugins");
+                    continue;
+                }
+                memcpy(nros[nroCount++].file, entry.m_Name, length + 1);
             }
-            memcpy(nros[nroCount++].file, entry.m_Name, length + 1);
         }
         nn::fs::CloseDirectory(dir);
         std::sort(nros, nros + nroCount, [](const Nro& a, const Nro& b) { return strcmp(a.file, b.file) < 0; });
@@ -221,17 +228,19 @@ namespace {
     const char* Register() {
         struct Hash {
             uint8_t b[HashSize];
-        } hashes[MaxNros];
+        };
         size_t count = 0;
-        for (size_t i = 0; i < nroCount; i++)
-            if (!nros[i].refused) memcpy(hashes[count++].b, nros[i].hash, HashSize);
+        for (size_t i = 0; i < nroCount; i++) count += !nros[i].refused;
         if (!count) return nullptr;
-        // nn::ro wants the hashes sorted
-        std::sort(hashes, hashes + count, [](const Hash& a, const Hash& b) { return memcmp(a.b, b.b, HashSize) < 0; });
         const size_t size = AlignUp(NrrHeaderSize + count * HashSize, Page);
         auto* nrr = static_cast<uint8_t*>(alignedAlloc(Page, size));
         if (!nrr) return "no memory for the plugin list";
         memset(nrr, 0, size);
+        Hash* hashes = reinterpret_cast<Hash*>(nrr + NrrHeaderSize);
+        for (size_t i = 0, k = 0; i < nroCount; i++)
+            if (!nros[i].refused) memcpy(hashes[k++].b, nros[i].hash, HashSize);
+        // nn::ro wants the hashes sorted
+        std::sort(hashes, hashes + count, [](const Hash& a, const Hash& b) { return memcmp(a.b, b.b, HashSize) < 0; });
         uint64_t program = 0;
         svcGetInfo(&program, InfoType_ProgramId, CUR_PROCESS_HANDLE, 0);
         const uint32_t magic = Magic("NRR0"), total = uint32_t(size), offset = NrrHeaderSize, n = uint32_t(count);
@@ -240,7 +249,6 @@ namespace {
         memcpy(nrr + NrrSize, &total, 4);
         memcpy(nrr + NrrHashes, &offset, 4);
         memcpy(nrr + NrrCount, &n, 4);
-        memcpy(nrr + NrrHeaderSize, hashes, count * HashSize);
         const Result r = nn::ro::RegisterModuleInfo(&registration, nrr);
         if (r == 0) return nullptr;
         kc_log("korokcore: nn::ro refused the plugin list (%#x)", r);

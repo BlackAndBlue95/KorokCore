@@ -38,7 +38,7 @@ namespace kc {
         Field<uint8_t>(link, 0x14) = 1;
     }
 
-    constexpr size_t MaxPlugins = 16;
+    constexpr size_t MaxPlugins = 64;
     constexpr int CoreOrder = INT_MIN;
     extern const kc_plugin core;
 

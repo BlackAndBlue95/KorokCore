@@ -43,7 +43,7 @@ typedef uintptr_t (*kc_branch_fn)(kc_regs *r, uintptr_t site, void *user);
 // Register from exl_main, or from kc_plugin_main in a plugin. Registration closes when the game sets up its modules.
 // order: lower runs first; equal orders run in registration order.
 
-// NULL when this KorokCore is older than version, already has 16 plugins, or registration has closed
+// NULL when this KorokCore is older than version, already has 64 plugins, or registration has closed
 KC_API kc_plugin *kc_register(const char *name, uint32_t version);
 // A plugin is an NRO in a mod's files, korokcore/plugins/<name>.nro, built with plugin/plugin.mk. KorokCore loads the plugins
 // once the game has mounted its files and calls each one's kc_plugin_main, where it registers and sets its hooks. Each

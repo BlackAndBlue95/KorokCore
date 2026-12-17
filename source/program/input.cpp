@@ -12,9 +12,12 @@ namespace {
     // KC's own claims (the settings pages), apart from every plugin's
     constinit std::atomic<uint32_t> coreButtons;
 
-    // remap[plugin][bit]: the buttons a press of that bit also counts as, 0 for none
+    // remap[plugin][bit]: one more than the bit a press of that bit also counts as, 0 for none
     constexpr size_t MaxButtonBits = 32;
-    constinit std::atomic<uint32_t> remap[MaxPlugins][MaxButtonBits];
+    constinit std::atomic<uint8_t> remap[MaxPlugins][MaxButtonBits];
+    // the plugins that have remapped, one bit each
+    constinit std::atomic<uint64_t> remapping;
+    static_assert(MaxPlugins <= 64);
 
     struct Rumble {
         uint64_t a, b;
@@ -87,9 +90,11 @@ namespace {
         Field<uint32_t>(c, Held) &= ~mask;
         if (stick & KC_STICK_LEFT) Field<float>(c, Sticks) = Field<float>(c, Sticks + 4) = 0;
         if (stick & KC_STICK_RIGHT) Field<float>(c, Sticks + 8) = Field<float>(c, Sticks + 12) = 0;
-        for (size_t i = 0; i < MaxPlugins; i++)
+        for (uint64_t left = remapping.load(std::memory_order_relaxed); left; left &= left - 1) {
+            const size_t i = size_t(__builtin_ctzll(left));
             for (size_t b = 0; b < MaxButtonBits; b++)
-                if (const uint32_t to = remap[i][b].load(std::memory_order_relaxed)) MoveBits(c, 1u << b, to);
+                if (const uint32_t to = remap[i][b].load(std::memory_order_relaxed)) MoveBits(c, 1u << b, 1u << (to - 1));
+        }
         for (auto& slot : presses) Inject(c, slot);
         return r;
     }
@@ -184,7 +189,8 @@ int kc_on_buttons(kc_plugin* p, int order, kc_buttons_fn fn, void* user) {
 
 int kc_remap(kc_plugin* p, uint32_t from, uint32_t to) {
     if (!p || !from || (from & (from - 1)) || (to & (to - 1))) return KC_EARGS;
-    kc::remap[p->index][__builtin_ctz(from)].store(to, std::memory_order_relaxed);
+    kc::remap[p->index][__builtin_ctz(from)].store(to ? uint8_t(__builtin_ctz(to) + 1) : 0, std::memory_order_relaxed);
+    if (to) kc::remapping.fetch_or(uint64_t(1) << p->index, std::memory_order_relaxed);
     return KC_OK;
 }
 

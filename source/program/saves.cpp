@@ -57,8 +57,7 @@ namespace {
         void* user;
     };
 
-    constinit Section sections[MaxPlugins];
-    constinit size_t sectionCount;
+    constinit List<Section> sections;
 
     // out belongs to the save thread; in passes from it to the load
     enum { Empty, Reading, Ready, Taking };
@@ -109,8 +108,9 @@ namespace {
 
     uint32_t Pack() {
         uint32_t at = Header, count = 0;
-        for (size_t i = 0; i < sectionCount; i++) {
-            const Section& s = sections[i];
+        const uint32_t n = sections.Size();
+        for (uint32_t i = 0; i < n; i++) {
+            const Section& s = sections.Items()[i];
             const uint32_t length = strlen(s.plugin->name);
             const uint32_t head = 8 + Pad(length);
             if (at + head > KC_SAVE_MAX) break;
@@ -209,8 +209,9 @@ void StartSaves() {
 void RestoreSaved(bool fresh) {
     int ready = Ready;
     const bool have = inState.compare_exchange_strong(ready, Taking, std::memory_order_acquire);
-    for (size_t i = 0; i < sectionCount; i++) {
-        const Section& s = sections[i];
+    const uint32_t n = sections.Size();
+    for (uint32_t i = 0; i < n; i++) {
+        const Section& s = sections.Items()[i];
         const uint8_t* data = nullptr;
         uint32_t size = 0;
         if (!fresh && have) Find(s.plugin->name, &data, &size);
@@ -223,13 +224,11 @@ void RestoreSaved(bool fresh) {
 int kc_save_section(kc_plugin* p, kc_save_write_fn write, kc_save_read_fn read, void* user) {
     if (!p || !write || !read) return KC_EARGS;
     if (kc::Closed()) return KC_ECLOSED;
-    for (size_t i = 0; i < kc::sectionCount; i++)
-        if (kc::sections[i].plugin == p) return KC_ECONFLICT;
-    if (kc::sectionCount == kc::MaxPlugins) return KC_EFULL;
+    const uint32_t n = kc::sections.Size();
+    for (uint32_t i = 0; i < n; i++)
+        if (kc::sections.Items()[i].plugin == p) return KC_ECONFLICT;
     const int r = kc::HookLifecycle();
-    if (r != KC_OK) return r;
-    kc::sections[kc::sectionCount++] = {p, write, read, user};
-    return KC_OK;
+    return r != KC_OK ? r : kc::sections.Add({p, write, read, user});
 }
 
 bool kc_gamedata_reset(uint32_t n) {

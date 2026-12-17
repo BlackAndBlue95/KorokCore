@@ -23,7 +23,7 @@ Each plugin gets one line after the loader has tried it.
 | `x.nro loaded` | It started. |
 | `x.nro not loaded: turned off` | Its load toggle on the KorokCore list is set to Disabled. |
 | `x.nro not loaded: its name is too long` | File names can be 31 characters at most, `.nro` included. |
-| `x.nro not loaded: too many plugins` | KorokCore loads 16 plugins. The 17th and later are skipped. |
+| `x.nro not loaded: too many plugins` | KorokCore loads 64 plugins. The 65th and later are skipped. |
 | `x.nro not loaded: a copy of another plugin` | Two mods ship the same file under different names. The first one by name wins. |
 | `x.nro not loaded: an import nothing loaded defines (kc_...)` | The plugin calls a function this KorokCore doesn't have, named in the brackets. Update KorokCore. |
 | `x.nro loaded, not started: it exports no kc_plugin_main` | The file is an NRO but not a KorokCore plugin. |
