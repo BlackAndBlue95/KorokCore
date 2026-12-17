@@ -400,3 +400,10 @@ void StartPlugins() {
         kc_log("korokcore: no plugins will load: the mount hook was refused");
 }
 }
+
+void* kc_alloc(size_t size, size_t align) {
+    if (align & (align - 1) || align > 0x1000) return nullptr;
+    return kc::GameAlloc(std::max(align, size_t(16)), size ? size : 1);
+}
+
+void kc_free(void* p) { kc::GameFree(p); }

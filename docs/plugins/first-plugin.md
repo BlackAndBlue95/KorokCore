@@ -22,7 +22,8 @@ include ../KorokCore/plugin/plugin.mk
 ```
 
 `NAME` becomes the file name, `hello.nro`. Sources are found in `source/` unless you set `SOURCES` to other folders.
-`HEAP` sets the bytes of `malloc` heap the plugin gets (64 KiB if you leave it out) and `DEFINES` adds compiler flags.
+`DEFINES` adds compiler flags. `malloc` and `new` take memory from the game's heap as they need it, through
+[`kc_alloc`](../reference/kc#kc_alloc).
 
 `source/main.cpp`:
 

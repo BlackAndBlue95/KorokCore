@@ -1,11 +1,15 @@
-// What every plugin links: its module name and object, the init nn::ro calls, its heap, and newlib's system calls and
-// locks. plugin.mk sets KC_PLUGIN_NAME and KC_PLUGIN_HEAP.
+// What every plugin links: its module name and object, the init nn::ro calls, malloc on the game's heap, and newlib's
+// system calls and locks. plugin.mk sets KC_PLUGIN_NAME.
 #include <cerrno>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <cstring>
+#include <reent.h>
 #include <sys/lock.h>
 #include <sys/stat.h>
+
+#include <kc.h>
 
 namespace nn::os {
     struct MutexType {
@@ -38,8 +42,24 @@ namespace {
         char name[NameLength + 1];
     };
 
-    alignas(16) char heap[KC_PLUGIN_HEAP];
-    size_t heapUsed;
+    // what a block from kc_alloc starts with, in the 16 bytes before the pointer malloc hands out
+    struct Head {
+        void* base;
+        size_t size;
+    };
+    static_assert(sizeof(Head) == 16);
+
+    void* Take(size_t size, size_t align) {
+        if (align < sizeof(Head)) align = sizeof(Head);
+        if (align & (align - 1) || size > SIZE_MAX - align) return nullptr;
+        char* base = static_cast<char*>(kc_alloc(size + align, align));
+        if (!base) return nullptr;
+        char* p = base + align;
+        reinterpret_cast<Head*>(p)[-1] = {base, size};
+        return p;
+    }
+
+    const Head& HeadOf(void* p) { return static_cast<Head*>(p)[-1]; }
 
     // the SDK's static mutex initializer: marked initialized, nobody holding it
     constexpr __lock Lock(bool recursive) { return {{1, recursive, 0, 0, nullptr, 0}}; }
@@ -76,16 +96,49 @@ void __plugin_init() {
     for (auto* f = __init_array_start; f != __init_array_end; f++) (*f)();
 }
 
-// malloc's memory: the plugin's own heap in its bss, which malloc takes under its lock
-void* _sbrk(ptrdiff_t incr) {
-    if (incr < 0 ? size_t(-incr) > heapUsed : size_t(incr) > sizeof(heap) - heapUsed) {
-        errno = ENOMEM;
-        return reinterpret_cast<void*>(-1);
-    }
-    char* old = heap + heapUsed;
-    heapUsed += incr;
-    return old;
+// newlib's malloc family, on the game's heap: malloc, printf and the rest of the C library come through these
+void* _malloc_r(_reent* r, size_t size) {
+    void* p = Take(size, 0);
+    if (!p) r->_errno = ENOMEM;
+    return p;
 }
+
+void* _memalign_r(_reent* r, size_t align, size_t size) {
+    void* p = Take(size, align);
+    if (!p) r->_errno = ENOMEM;
+    return p;
+}
+
+void* _calloc_r(_reent* r, size_t count, size_t size) {
+    if (size && count > SIZE_MAX / size) {
+        r->_errno = ENOMEM;
+        return nullptr;
+    }
+    void* p = _malloc_r(r, count * size);
+    if (p) memset(p, 0, count * size);
+    return p;
+}
+
+void _free_r(_reent*, void* p) {
+    if (p) kc_free(HeadOf(p).base);
+}
+
+void* _realloc_r(_reent* r, void* p, size_t size) {
+    if (!p) return _malloc_r(r, size);
+    if (!size) {
+        _free_r(r, p);
+        return nullptr;
+    }
+    const size_t old = HeadOf(p).size;
+    if (size <= old) return p;
+    void* q = _malloc_r(r, size);
+    if (!q) return nullptr;
+    memcpy(q, p, old);
+    _free_r(r, p);
+    return q;
+}
+
+size_t _malloc_usable_size_r(_reent*, void* p) { return p ? HeadOf(p).size : 0; }
 
 // no files or processes: KorokCore's API reads and writes the plugin's files
 int _close(int) { errno = ENOSYS; return -1; }

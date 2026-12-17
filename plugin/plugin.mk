@@ -1,6 +1,5 @@
-# Builds a KorokCore plugin as an NRO. A plugin's Makefile sets NAME and, if it wants, SOURCES (folders, default source),
-# HEAP (bytes of malloc heap, default 0x10000) and DEFINES (more compiler flags), then includes this file. The NRO goes in a mod's romfs as
-# korokcore/plugins/$(NAME).nro.
+# Builds a KorokCore plugin as an NRO. A plugin's Makefile sets NAME and, if it wants, SOURCES (folders, default source)
+# and DEFINES (more compiler flags), then includes this file. The NRO goes in a mod's romfs as korokcore/plugins/$(NAME).nro.
 
 ifeq ($(strip $(DEVKITPRO)),)
 $(error set DEVKITPRO to the devkitPro folder)
@@ -11,12 +10,11 @@ TOOLS := $(DEVKITPRO)/devkitA64/bin/aarch64-none-elf-
 ELF2NRO := $(DEVKITPRO)/tools/bin/elf2nro
 
 SOURCES ?= source
-HEAP ?= 0x10000
 BUILD := build
 
 ARCH := -march=armv8-a+crc+crypto -mtune=cortex-a57 -fPIC -fvisibility=hidden
 FLAGS := -g -O2 -Wall -Werror -ffunction-sections -fdata-sections $(ARCH) -I$(KC)/include $(addprefix -I,$(SOURCES)) \
-	-DKC_PLUGIN_NAME='"$(NAME)"' -DKC_PLUGIN_HEAP=$(HEAP) $(DEFINES)
+	-DKC_PLUGIN_NAME='"$(NAME)"' $(DEFINES)
 CFLAGS := $(FLAGS) -std=gnu17
 CXXFLAGS := $(FLAGS) -std=gnu++23 -fno-rtti -fno-exceptions -fno-asynchronous-unwind-tables -fno-unwind-tables
 # data starts on a 16 KB page: hosts with 16 KB pages protect code a page at a time

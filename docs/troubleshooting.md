@@ -6,7 +6,7 @@ file. The log is only ever appended to, so the latest start is at the bottom. A 
 ```
 korokcore: game build 9b4e43650501a4d4
 korokcore: kc-test.nro loaded
-korokcore 1: 1 plugin
+korokcore 4: 1 plugin
 korokcore: kc-test, 6 function, 2 inline and 1 branch hooks
 korokcore: hooked sites 70/128 function, 21/96 inline, 1/96 branch
 ```

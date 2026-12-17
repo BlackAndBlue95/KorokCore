@@ -1,13 +1,14 @@
 #pragma once
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-#define KC_VERSION 3
+#define KC_VERSION 4
 #ifndef KC_API
 #define KC_API __attribute__((visibility("default")))
 #endif
@@ -64,6 +65,11 @@ KC_API int kc_hook_branch(kc_plugin *p, uintptr_t offset, kc_branch_fn fn, void 
 KC_API uintptr_t kc_main(void);
 
 KC_API void kc_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+
+// The game's heap, from any thread once plugins start loading; a plugin's malloc and free use it. align is a power of
+// two up to 4096, 0 for 16. NULL when the heap has no room, or before plugins load.
+KC_API void *kc_alloc(size_t size, size_t align);
+KC_API void kc_free(void *p);
 
 typedef void (*kc_fn)(void *user);
 typedef void (*kc_module_fn)(uint32_t index, void *user);
