@@ -171,6 +171,17 @@ int AddBranch(const kc_plugin* p, uintptr_t offset, kc_branch_fn fn, void* user)
     return Add(Branch, p, offset, 0, reinterpret_cast<void*>(fn), user, nullptr);
 }
 
+namespace {
+    uintptr_t SlotCall(kc_regs*, uintptr_t site, void* user) {
+        const uintptr_t* pair = static_cast<const uintptr_t*>(user);
+        return site + (pair[1] - pair[0]);
+    }
+}
+
+int ForceSlotCall(const uintptr_t (&pair)[2]) {
+    return AddBranch(&core, pair[0], SlotCall, const_cast<uintptr_t*>(pair));
+}
+
 void ArmHooks() {
     for (size_t i = 0; i < siteCount; i++)
         if (!sites[i].armed) Arm(sites[i]);

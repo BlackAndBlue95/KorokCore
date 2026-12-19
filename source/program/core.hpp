@@ -31,6 +31,16 @@ namespace kc {
     // the function at a vtable offset of object
     template <typename F> F Virtual(void* object, uintptr_t slot) { return reinterpret_cast<F>((*static_cast<void***>(object))[slot / 8]); }
 
+    // the game's typed lookup: slot 0 of the object, given the key its type's getter builds once. 1.2.1 calls getters
+    // that do this; 1.4.3 inlines them, so KC does it there
+    inline void* Typed(void* object, uintptr_t keyOf) {
+        return object ? Virtual<void* (*)(void*, void*)>(object, 0)(object, At<void* (*)()>(keyOf)()) : nullptr;
+    }
+    // a scene system by index, untyped (1.4.3)
+    inline void* SceneSystem(void* scene, uint32_t index) {
+        return scene ? At<void* (*)(void*, uint32_t)>(game::SceneSystemAt)(scene, index) : nullptr;
+    }
+
     // an empty ActorLink: filled from an actor by game::ActorLinkSet, ended by game::ActorLinkRelease
     constexpr size_t ActorLinkSize = 0x20;
     inline void InitActorLink(void* link) {
@@ -49,6 +59,9 @@ namespace kc {
     int AddFunc(const kc_plugin* p, uintptr_t offset, int order, void* fn, void** orig);
     int AddInline(const kc_plugin* p, uintptr_t offset, int order, kc_regs_fn fn, void* user);
     int AddBranch(const kc_plugin* p, uintptr_t offset, kc_branch_fn fn, void* user);
+    // 1.4.3 runs some hooked virtual functions inline behind a compare of the object's slot: pair is that compare's
+    // branch and where a mismatch goes, and the branch always goes there, through the hooked slot
+    int ForceSlotCall(const uintptr_t (&pair)[2]);
     void ArmHooks();
     void CountHooks(const kc_plugin* p, size_t (&n)[3]);
     void CountSites(size_t (&n)[3], size_t (&of)[3]);

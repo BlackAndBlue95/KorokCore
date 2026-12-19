@@ -245,6 +245,19 @@ namespace kc::game {
 
     // version
     constexpr uint8_t BuildId[8] = {0x9b, 0x4e, 0x43, 0x65, 0x05, 0x01, 0xa4, 0xd4};   // main's build id, TotK 1.2.1 (first 8 of 20 bytes)
+    // typed lookups 1.4.3 inlines (see kc::Typed): the untyped scene system getter and the types' key getters
+    constexpr Ver SceneSystemAt = {0, 0x89f9b0};       // (scene, index)
+    constexpr Ver WeakTarget = {0, 0x7ee644};          // (weak link) -> its object while the link holds
+    constexpr Ver SageMgrKey = {0, 0xc1e2e8};
+    constexpr Ver HorseKey = {0, 0xc1eb70};
+    constexpr Ver BsaKey = {0, 0xc345c4};
+    constexpr Ver EnergyKey = {0, 0xc1ee50};
+    constexpr Ver IntegratorKey = {0, 0x1918a40};
+    constexpr Ver SaveSystemKey = {0, 0xc1e348};
+    constexpr Ver LocationUiKey = {0, 0xc1e3a8};
+    constexpr Ver CameraParamKey = {0, 0xb281c4};
+    constexpr Ver EntryKey = {0, 0x89fe90};
+    constexpr Ver TextureKey = {0, 0x20da82c};
 
     // effects
     constexpr uintptr_t EffectHolder = 0x1066da0;      // (actor) -> [actor+0x228] + 0x68, 0 if none
