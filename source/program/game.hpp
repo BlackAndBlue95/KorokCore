@@ -14,29 +14,30 @@ namespace kc::game {
         constexpr Ver(uintptr_t a, uintptr_t b) : v121(a), v143(b) {}
         operator uintptr_t() const { return build == Build::V143 ? v143 : v121; }
     };
-    constexpr uintptr_t BuildModuleList = 0x11ca430;   // module config vt+0x20 (config, heap, list)
-    constexpr uintptr_t BuildFrameGraph = 0xf86358;    // module config vt+0x28 (config, heap, list, graph)
-    constexpr uintptr_t AddJob = 0xf86ec0;             // (graph, desc)
-    constexpr uintptr_t AddJobEdge = 0xf86dec;         // (graph, before, after) by job key
-    constexpr uintptr_t HeapAlloc = 0x931700;          // (heap, size, align, 0)
-    constexpr uintptr_t MountContent = 0xe7c8a4;       // (loader, heap): mounts the game's files as content:
-    constexpr uintptr_t SceneModuleSubVtable = 0x4638c80;   // GOT
+
+    constexpr Ver BuildModuleList = {0x11ca430, 0xd0009c};   // module config vt+0x20 (config, heap, list)
+    constexpr Ver BuildFrameGraph = {0xf86358, 0xb0ab0c};    // module config vt+0x28 (config, heap, list, graph)
+    constexpr Ver AddJob = {0xf86ec0, 0x92c37c};             // (graph, desc)
+    constexpr Ver AddJobEdge = {0xf86dec, 0xb0b5a0};         // (graph, before, after) by job key
+    constexpr Ver HeapAlloc = {0x931700, 0x64db0};          // (heap, size, align, 0)
+    constexpr Ver MountContent = {0xe7c8a4, 0xbdd6dc};       // (loader, heap): mounts the game's files as content:
+    constexpr Ver SceneModuleSubVtable = {0x4638c80, 0x3969cc0};   // GOT
 
     constexpr uint32_t ModuleCount = 77;
     constexpr uint8_t ActorModule = 9;
     constexpr uint8_t JobKey = 0x4f;   // graph A uses keys up to 0x4e
 
-    constexpr uintptr_t PlayerStep = 0x68a00c;     // x19 graph, x20 equipment, x21 player, x25 slots
-    constexpr uintptr_t CameraUpdate = 0xa6ebbc;   // entry, x0 the player camera component
-    constexpr uintptr_t ActorStep = 0x63c050;      // (comp, ctx), after the actor's animation
-    constexpr uintptr_t VfrStep = 0xec98cc;
-    constexpr uintptr_t PadManager = 0x462ff90;   // GOT
-    constexpr uintptr_t ControllerCalc = 0x2a2dda8;   // sead::Controller::calc (controller)
+    constexpr Ver PlayerStep = {0x68a00c, 0x4cf628};     // x19 graph, x20 equipment, x21 player, x25 slots
+    constexpr Ver CameraUpdate = {0xa6ebbc, 0x718974};   // entry, x0 the player camera component
+    constexpr Ver ActorStep = {0x63c050, 0x434fb0};      // (comp, ctx), after the actor's animation
+    constexpr Ver VfrStep = {0xec98cc, 0x1b0834};
+    constexpr Ver PadManager = {0x462ff90, 0x3960150};   // GOT
+    constexpr Ver ControllerCalc = {0x2a2dda8, 0x27d341c};   // sead::Controller::calc (controller)
     // the player's button mapper (0x1d30cbc) reads player 1's controller (x20): ldr w8,[x20,#8] / ldr w9,[x20,#0x114] / ldr w8,[x20,#0xc]
     constexpr uintptr_t MapPressed = 0x1d30d78, MapHeld = 0x1d30db4, MapReleased = 0x1d30dec;
-    constexpr uintptr_t HasTag = 0x1232db4;
-    constexpr uintptr_t LinkValid = 0x9ee828, LinkLock = 0xb583e0;
-    constexpr uintptr_t MutexLock = 0x2b17270, MutexUnlock = 0x2b17280;
+    constexpr Ver HasTag = {0x1232db4, 0x2af55c0};
+    constexpr Ver LinkValid = {0x9ee828, 0x1b2f20}, LinkLock = {0xb583e0, 0x45efd4};
+    constexpr Ver MutexLock = {0x2b17270, 0x2bb7a60}, MutexUnlock = {0x2b17280, 0x2bb7a70};
 
     // gmd::GameDataMgr; every accessor is (mgr, value or out, hash, index) unless noted
     constexpr uintptr_t GameDataMgr = 0x4721b98;
