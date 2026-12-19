@@ -105,7 +105,7 @@ Every hook site comes out of a fixed pool, shared by all plugins and by KorokCor
 | Inline | 96 | any number |
 | Branch | 96 | 1 |
 
-The end of every start logs how much is used, for example `hooked sites 70/128 function, 21/96 inline, 1/96 branch`.
+The end of every start logs how much is used, for example `hooked sites 69/128 function, 21/96 inline, 8/96 branch`.
 Handlers are kept with KorokCore's other registrations, which the same log reports in bytes.
 
 The hook calls return [`KC_OK`](../reference/kc#KC_OK) or one of these:

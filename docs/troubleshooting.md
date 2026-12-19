@@ -4,16 +4,20 @@ KorokCore writes everything it decides to `sd:/korokcore/korokcore.log`, and plu
 file. The log is only ever appended to, so the latest start is at the bottom. A normal start looks like this:
 
 ```
-korokcore: game build 9b4e43650501a4d4
-korokcore: kc-test.nro loaded (1608 KB)
-korokcore 4: 1 plugin
+korokcore: game build 9b4e43650501a4d4 (1.2.1)
+korokcore: kc-test-after.nro loaded (24 KB)
+korokcore: kc-test.nro loaded (1624 KB)
+korokcore 5: 2 plugins
 korokcore: kc-test, 6 function, 2 inline and 1 branch hooks
-korokcore: hooked sites 70/128 function, 21/96 inline, 1/96 branch
-korokcore: 664 KB of code and data, 21504 bytes of registrations in 2 blocks
+korokcore: kc-test-after, 0 function, 0 inline and 0 branch hooks
+korokcore: hooked sites 69/128 function, 21/96 inline, 8/96 branch
+korokcore: 712 KB of code and data, 33220 bytes of registrations in 3 blocks
+korokcore: 11 node classes in a table of 13880
 ```
 
-The first line is the game's build id. `9b4e43650501a4d4` is 1.2.1; any other id ends with
-`(not TotK 1.2.1; nothing is armed)`, and no plugin loads.
+The first line is the game's build id and the version it belongs to: `9b4e43650501a4d4` is 1.2.1 and
+`277178b7dba1b6d4` is 1.4.3. Any other id ends with `(not a supported TotK version; nothing is armed)`, and no plugin
+loads.
 
 ## The loader's messages
 
