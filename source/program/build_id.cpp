@@ -31,9 +31,17 @@ void StartVersion() {
         return;
     }
     memcpy(&found, id, sizeof(found));
-    armable = memcmp(id, game::BuildId, sizeof(game::BuildId)) == 0;
-    kc_log("korokcore: game build %02x%02x%02x%02x%02x%02x%02x%02x%s", id[0], id[1], id[2], id[3], id[4], id[5], id[6], id[7],
-           armable ? "" : " (not TotK 1.2.1; nothing is armed)");
+    const char* name = nullptr;
+    if (memcmp(id, game::BuildId121, sizeof(game::BuildId121)) == 0) {
+        game::build = game::Build::V121;
+        name = "1.2.1";
+    } else if (memcmp(id, game::BuildId143, sizeof(game::BuildId143)) == 0) {
+        game::build = game::Build::V143;
+        name = "1.4.3";
+    }
+    armable = name != nullptr;
+    kc_log("korokcore: game build %02x%02x%02x%02x%02x%02x%02x%02x (%s)", id[0], id[1], id[2], id[3], id[4], id[5], id[6], id[7],
+           armable ? name : "not a supported TotK version; nothing is armed");
 }
 
 bool BuildOk() { return armable; }

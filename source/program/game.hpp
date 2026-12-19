@@ -266,7 +266,6 @@ namespace kc::game {
     constexpr uint32_t CookKinds = 0x48;
 
     // version
-    constexpr uint8_t BuildId[8] = {0x9b, 0x4e, 0x43, 0x65, 0x05, 0x01, 0xa4, 0xd4};   // main's build id, TotK 1.2.1 (first 8 of 20 bytes)
     // typed lookups 1.4.3 inlines (see kc::Typed): the untyped scene system getter and the types' key getters
     constexpr Ver SceneSystemAt = {0, 0x89f9b0};       // (scene, index)
     constexpr Ver WeakTarget = {0, 0x7ee644};          // (weak link) -> its object while the link holds
@@ -280,6 +279,10 @@ namespace kc::game {
     constexpr Ver CameraParamKey = {0, 0xb281c4};
     constexpr Ver EntryKey = {0, 0x89fe90};
     constexpr Ver TextureKey = {0, 0x20da82c};
+
+    // main's build ids, first 8 of 20 bytes
+    constexpr uint8_t BuildId121[8] = {0x9b, 0x4e, 0x43, 0x65, 0x05, 0x01, 0xa4, 0xd4};
+    constexpr uint8_t BuildId143[8] = {0x27, 0x71, 0x78, 0xb7, 0xdb, 0xa1, 0xb6, 0xd4};
 
     // effects
     constexpr Ver EffectHolder = {0x1066da0, 0x2af5338};      // (actor) -> [actor+0x228] + 0x68, 0 if none
