@@ -39,6 +39,44 @@ namespace {
     // an enemy's Life keeps its life in its own counter; the message waits for the Life update, which an actor
     // that sleeps never runs, so the counters are set here too
     constexpr uintptr_t LifeValue = 0x1830, LifeMax = 0x1838, LifeDamage = 0x1848, CounterValue = 8;
+    constexpr uintptr_t LifeState = 0x196c, LifeWriter = 0x48;
+    constexpr size_t LifeCounters = 4;
+
+    // the pause table's named bits: a map of name hashes to bit indexes, then the bit words
+    constexpr uintptr_t PauseBits = 0x30, PauseBitMap = 0x40, MapKeys = 0, MapIndex = 8, MapCapacity = 0x14;
+    constexpr uint32_t LifeSaveOff = 0xce9622ba;
+
+    bool PauseBit(uint32_t hash) {
+        void* table = Global(game::PauseTable);
+        void* map = table ? Field<void*>(table, PauseBitMap) : nullptr;
+        const uint32_t n = map ? Field<uint32_t>(map, MapCapacity) : 0;
+        const uint32_t* keys = n ? Field<const uint32_t*>(map, MapKeys) : nullptr;
+        if (!keys) return false;
+        const uint32_t start = hash % n;
+        uint32_t i = start;
+        do {
+            if (keys[i] == hash) {
+                const uint8_t* index = Field<const uint8_t*>(map, MapIndex);
+                if (!index) return false;
+                const uint32_t bit = index[i];
+                return (&Field<uint32_t>(table, PauseBits))[bit >> 5] >> (bit & 31) & 1;
+            }
+            if (!keys[i]) return false;
+            i = i + 1 >= n ? 0 : i + 1;
+        } while (i != start);
+        return false;
+    }
+
+    // the life update's save of the counters tied to game data (1.4.3 inlines it, so KC does it on both)
+    void LifeSave(void* comp) {
+        if (static_cast<uint32_t>(Field<int32_t>(comp, LifeState) - 1) > 1 || PauseBit(LifeSaveOff)) return;
+        void* writer = static_cast<char*>(comp) + LifeWriter;
+        void** counters = &Field<void*>(comp, LifeValue);
+        if (Virtual<uint32_t (*)(void*)>(writer, 0x8)(writer) & 1)
+            Virtual<void (*)(void*, void*, void*, void*, void*)>(writer, 0)(writer, counters[0], counters[1], counters[2], counters[3]);
+        for (size_t i = 0; i < LifeCounters; i++)
+            if (void* c = counters[i]) Virtual<void (*)(void*)>(c, 0x10)(c);
+    }
 
     bool SetCounters(void* actor, int32_t life, const int32_t* max_life) {
         void* comp = Life(actor);
@@ -51,7 +89,7 @@ namespace {
         if (void* damage = Field<void*>(comp, LifeDamage)) Field<int32_t>(damage, CounterValue) = top - v;
         Field<int32_t>(value, CounterValue) = v;
         // counters tied to game data get the values now, not at the next life update
-        At<void (*)(void*)>(game::LifeSave)(comp);
+        LifeSave(comp);
         return true;
     }
 
@@ -115,7 +153,7 @@ void ForgetActor(void* actor) {
             for (void* b = static_cast<char*>(cur) - NodeBucket; b; b = Field<void*>(b, BucketNext)) {
                 void* entry = Field<void*>(b, BucketEntry);
                 if (!entry || !ValidEntry(entry)) continue;
-                void* actor = At<void* (*)(void*)>(game::EntryActor)(entry);
+                void* actor = game::build == game::Build::V143 ? Typed(entry, game::EntryKey) : At<void* (*)(void*)>(game::EntryActor)(entry);
                 if (!actor || (w.keep && !w.keep(actor, w.arg))) continue;
                 w.count++;
                 w.fn(actor, w.user);

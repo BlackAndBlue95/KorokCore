@@ -16,7 +16,12 @@ namespace {
         messages.Run(receiver, m, reply);
     }
 
-    void DeliverNormal(kc_regs* r, void*) { Deliver(r, false); }
+    // 1.4.3 sets up the normal call only where it does not inline it: the receiver is still in x22, the message on
+    // the stack
+    void DeliverNormal(kc_regs* r, void*) {
+        if (game::build != game::Build::V143) return Deliver(r, false);
+        messages.Run(reinterpret_cast<void*>(r->x[22]), reinterpret_cast<const kc_game_message*>(r->sp), false);
+    }
     void DeliverReply(kc_regs* r, void*) { Deliver(r, true); }
 
     // the game's send key: target transceiver id, message type, reply flag at +8

@@ -75,37 +75,38 @@ namespace kc::game {
     constexpr Ver WorldOnLoad = {0x110f210, 0xb6b9c0};         // (world mgr), the end of every save load
     constexpr Ver PackSaveSlot = {0x241469c, 0xd66e40};        // (game data mgr, slot), GameData thread
 
-    constexpr uintptr_t ActorInit = 0x7fd750;           // (actor, heap, create arg) -> 1 when the actor is ready
-    constexpr uintptr_t ActorRequestDelete = 0x83aa68;  // (actor, reason)
-    constexpr uintptr_t LifeUpdate = 0xf1187c;          // Life component vt+0x50 (life, ctx)
-    constexpr uintptr_t DeathRequest = 0x64cc14;        // (death component, reason hash, ptr, int)
-    constexpr uintptr_t PutAway = 0x842d3c;             // (actor, reason 0..5) -> bool; keeps the reason at bit 11 + reason of +0x28
-    constexpr uintptr_t Wake = 0xaedc50;                // (actor, mask of +0x28's low 11 bits, transform request) -> bool
-    constexpr uintptr_t SceneLoadStart = 0x124ce64;     // SeqOneShotNotifyLoadStart execute
-    constexpr uintptr_t SceneLoaded = 0x2816c34;        // SeqOneShotDoneLoadingWorldMgr execute
-    constexpr uintptr_t SceneOpened = 0x281af34;        // SeqOneShotOpenScenery execute
-    constexpr uintptr_t ScreenOpen = 0x2a69044;         // every screen's vt+0x28 (screen, mode)
-    constexpr uintptr_t ScreenClose = 0x2a6908c;        // every screen's vt+0x30 (screen, mode)
-    constexpr uintptr_t ScreenUpdate = 0x11e5d68;       // vt+0x2a8 of 81 screen classes; calls the screen's own vt+0x2b0
-    constexpr uintptr_t ScreenMgr = 0x471ae40;
-    constexpr uintptr_t PouchAdd = 0xce0eec;            // (pouch, const char** name, x2, category, count, ...) -> taken; stack arguments too
-    constexpr uintptr_t Pouch = 0x46cbc98;
-    constexpr uintptr_t EmptyName = 0x42d68e8;          // global: the empty name the game passes for no attachment or start point
-    constexpr uintptr_t ItemCategory = 0x1706d80;       // (int* category, const char** name) -> bool
-    constexpr uintptr_t PouchCanRemove = 0x12e39c8;     // (pouch, const char** name, count, false, true) -> bool
-    constexpr uintptr_t PouchRemove = 0xcdd8f8;         // (pouch, const char** name, count, true, reason, false)
-    constexpr uintptr_t PouchSell = 0x1a6b2e0;          // (pouch, const char** name, count)
-    constexpr uintptr_t PouchCount = 0xb51e38;          // (pouch, const char** name, 0) -> count
+    constexpr Ver ActorInit = {0x7fd750, 0x3d4210};           // (actor, heap, create arg) -> 1 when the actor is ready
+    constexpr Ver ActorRequestDelete = {0x83aa68, 0x63baa8};  // (actor, reason)
+    constexpr Ver LifeUpdate = {0xf1187c, 0xae4484};          // Life component vt+0x50 (life, ctx)
+    constexpr Ver DeathRequest = {0x64cc14, 0x1b4b738};        // (death component, reason hash, ptr, int)
+    constexpr Ver PutAway = {0x842d3c, 0x3313d4};             // (actor, reason 0..5) -> bool; keeps the reason at bit 11 + reason of +0x28
+    constexpr Ver Wake = {0xaedc50, 0x9d5414};                // (actor, mask of +0x28's low 11 bits, transform request) -> bool
+    constexpr Ver SceneLoadStart = {0x124ce64, 0x1ff0d28};     // SeqOneShotNotifyLoadStart execute
+    constexpr Ver SceneLoaded = {0x2816c34, 0x1febe8c};        // SeqOneShotDoneLoadingWorldMgr execute
+    constexpr Ver SceneOpened = {0x281af34, 0x1ff1ec0};        // SeqOneShotOpenScenery execute
+    constexpr Ver ScreenOpen = {0x2a69044, 0xb0cca8};         // every screen's vt+0x28 (screen, mode)
+    constexpr Ver ScreenClose = {0x2a6908c, 0xaab0};        // every screen's vt+0x30 (screen, mode)
+    constexpr Ver ScreenUpdate = {0x11e5d68, 0x217b838};       // vt+0x2a8 of 81 screen classes; calls the screen's own vt+0x2b0
+    constexpr Ver ScreenUpdateCall = {0x2b00bd4, 0x2b79930};   // vt+0x128 of the same classes, calls vt+0x2a8; 1.4.3 inlines ScreenUpdate there
+    constexpr Ver ScreenMgr = {0x471ae40, 0x3acf960};
+    constexpr Ver PouchAdd = {0xce0eec, 0x20986b0};            // (pouch, const char** name, x2, category, count, ...) -> taken; stack arguments too
+    constexpr Ver Pouch = {0x46cbc98, 0x3a81678};
+    constexpr Ver EmptyName = {0x42d68e8, 0x361e068};          // global: the empty name the game passes for no attachment or start point
+    constexpr Ver ItemCategory = {0x1706d80, 0x2195a40};       // (int* category, const char** name) -> bool
+    constexpr Ver PouchCanRemove = {0x12e39c8, 0xd62b58};     // (pouch, const char** name, count, false, true) -> bool
+    constexpr Ver PouchRemove = {0xcdd8f8, 0x209b754};         // (pouch, const char** name, count, true, reason, false)
+    constexpr Ver PouchSell = {0x1a6b2e0, 0x20aba44};          // (pouch, const char** name, count)
+    constexpr Ver PouchCount = {0xb51e38, 0x6e8368};          // (pouch, const char** name, 0) -> count
 
-    constexpr uintptr_t ActorCreator = 0x462e3f8;    // GOT, the creator is behind two pointers
-    constexpr uintptr_t CreateActor = 0xab92cc;      // (creator, const char** name, info[0xa0], handle, 0 x7)
+    constexpr Ver ActorCreator = {0x462e3f8, 0x395e008};    // GOT, the creator is behind two pointers
+    constexpr Ver CreateActor = {0xab92cc, 0x599670};      // (creator, const char** name, info[0xa0], handle, 0 x7)
     // a spawn handle's request: its u16 state is 1 or 2 while busy, 3 when made and waiting to be taken, 5 or 6 when
     // failed and 9 when done
-    constexpr uintptr_t HandleFinished = 0x11177e4, HandleFailed = 0x158b5b8, HandleRelease = 0xab91a8;
-    constexpr uintptr_t HandleBusy = 0x1240744, HandleReady = 0xfc128c;
-    constexpr uintptr_t SpawnLinkVt = 0x42e55e0;     // vtable of the actor link a spawn handle keeps at +8 (class data 0x42e55d0)
-    constexpr uintptr_t HandleTake = 0xec9c2c;       // (handle, ActorLink*, wake, link flags) -> bool; fills the link from a ready request and ends it
-    constexpr uintptr_t IdentityRotation = 0x462df00, UnitScale = 0x462e3f0;   // GOT
+    constexpr Ver HandleFinished = {0x11177e4, 0x2ae4cfc}, HandleFailed = {0x158b5b8, 0x2ae4cd4}, HandleRelease = {0xab91a8, 0x97df04};
+    constexpr Ver HandleBusy = {0x1240744, 0x2ae4c78}, HandleReady = {0xfc128c, 0x2ae4ca0};
+    constexpr Ver SpawnLinkVt = {0x42e55e0, 0x362cd08};     // vtable of the actor link a spawn handle keeps at +8 (class data 0x42e55d0)
+    constexpr Ver HandleTake = {0xec9c2c, 0x190b0c4};       // (handle, ActorLink*, wake, link flags) -> bool; fills the link from a ready request and ends it
+    constexpr Ver IdentityRotation = {0x462df00, 0x395d988}, UnitScale = {0x462e3f0, 0x395dfc8};   // GOT
 
     // Saves: gmd::SaveDataMgr runs file commands on its own thread. GameDataMgr+0xcc8 lists the save files,
     // 0x80 bytes each, the path format first; file 0 is slot_%02d/progress.sav (GameDataList MetaData.SaveDirectory).
@@ -433,24 +434,24 @@ namespace kc::game {
     constexpr uintptr_t EqsFleeBuild = 0x1fedc0c;        // (flee query node: holders +0x20 base, +0x30 target, +0x38 radius, +0x40 valid, +0x48 result; node+8 = AI context)
 
     // actors
-    constexpr uintptr_t ActorRegistry = 0x462ded8;     // GOT: **GOT is the registry, its tree root at +0x38
-    constexpr uintptr_t EntryValid = 0x14c40fc, EntryActor = 0x140d310;         // (registry entry) -> bool, actor
-    constexpr uintptr_t LinkToActor = 0x753530;        // (link) -> ActorRef, returned through x8
-    constexpr uintptr_t ActorRefRelease = 0xf85448;    // (ActorRef)
-    constexpr uintptr_t NameOf = 0xfc12b0;             // (&actor) -> actor+0x18, where the name pointer is kept
-    constexpr uintptr_t InstanceNameOf = 0xbaea48;     // (actor) -> instance name
-    constexpr uintptr_t SetTransform = 0x6ba86c;       // (actor, float m[12], 0 = warp, 1 = move)
-    constexpr uintptr_t SetScale = 0xe4d1f4;           // (actor, float s[3])
-    constexpr uintptr_t AttachmentOf = 0x67b6b0;       // (actor) -> the attachment component
-    constexpr uintptr_t DetachAttachment = 0x1582eec;  // (attachment), state +0x420 == 4 only
-    constexpr uintptr_t HolderOf = 0x13e4e78;          // (actor) -> the actor holder
-    constexpr uintptr_t HolderConnect = 0x1573280;     // (holder, const char** key, link) -> bool
-    constexpr uintptr_t LodOf = 0x842aa4;              // (actor) -> the LOD component
-    constexpr uintptr_t LodHoldSet = 0x6858a4;         // (LOD, k) sets bit k+3 of +0x90 atomically
-    constexpr uintptr_t InfoTable = 0x462e3c8;         // GOT: the ActorInfo table singleton
-    constexpr uintptr_t InfoFind = 0x14dc7bc;          // (table, u32 hash) -> record, name at +0x54
-    constexpr uintptr_t PauseMaskPush = 0x8aa77c;      // (actor, mask id, flags)
-    constexpr uintptr_t PauseMaskErase = 0x7fc9e0;     // (actor, mask id) -> bool
+    constexpr Ver ActorRegistry = {0x462ded8, 0x395da68};     // GOT: **GOT is the registry, its tree root at +0x38
+    constexpr Ver EntryValid = {0x14c40fc, 0x877728}, EntryActor = {0x140d310, 0};         // (registry entry) -> bool, actor
+    constexpr Ver LinkToActor = {0x753530, 0x1afbe4};        // (link) -> ActorRef, returned through x8
+    constexpr Ver ActorRefRelease = {0xf85448, 0xc7b9ec};    // (ActorRef)
+    constexpr Ver NameOf = {0xfc12b0, 0x2ae6b18};             // (&actor) -> actor+0x18, where the name pointer is kept
+    constexpr Ver InstanceNameOf = {0xbaea48, 0x2af54d4};     // (actor) -> instance name
+    constexpr Ver SetTransform = {0x6ba86c, 0x45ce70};       // (actor, float m[12], 0 = warp, 1 = move)
+    constexpr Ver SetScale = {0xe4d1f4, 0x2af599c};           // (actor, float s[3])
+    constexpr Ver AttachmentOf = {0x67b6b0, 0x9fb7e4};       // (actor) -> the attachment component
+    constexpr Ver DetachAttachment = {0x1582eec, 0x1b23a78};  // (attachment), state +0x420 == 4 only
+    constexpr Ver HolderOf = {0x13e4e78, 0xc3c7f8};          // (actor) -> the actor holder
+    constexpr Ver HolderConnect = {0x1573280, 0x1b11b0c};     // (holder, const char** key, link) -> bool
+    constexpr Ver LodOf = {0x842aa4, 0x9a89d4};              // (actor) -> the LOD component
+    constexpr Ver LodHoldSet = {0x6858a4, 0x4e6a4c};         // (LOD, k) sets bit k+3 of +0x90 atomically
+    constexpr Ver InfoTable = {0x462e3c8, 0x395dfe8};         // GOT: the ActorInfo table singleton
+    constexpr Ver InfoFind = {0x14dc7bc, 0xa2e240};          // (table, u32 hash) -> record, name at +0x54
+    constexpr Ver PauseMaskPush = {0x8aa77c, 0x2e90e0};      // (actor, mask id, flags)
+    constexpr Ver PauseMaskErase = {0x7fc9e0, 0x672540};     // (actor, mask id) -> bool
 
     // anim
     constexpr uintptr_t AnimStepEnd = 0x639f14;        // actor step, after the animation call returns (x19 = step)
@@ -474,11 +475,11 @@ namespace kc::game {
     constexpr uintptr_t LookIkTarget = 0x69d8b4;       // (look IK controller, const float target[3]), kept at +0x20
 
     // actor messages
-    constexpr uintptr_t DeliverNormal = 0x12c1454;     // Transceiver calc: receiver->vt+0x20 call, x0 receiver, x1 message
-    constexpr uintptr_t DeliverReply = 0x12c1510;      // Transceiver calc: receiver->vt+0x28 call, x0 receiver, x1 message
-    constexpr uintptr_t MessageSend = 0xba7464;        // (transceiver, key {to, type, reply}, payload) -> serial, -1 for to -1
-    constexpr uintptr_t TransceiverHeap = 0x13247f8;   // () -> the Transceiver module's frame heap (module+0x68); the argument is ignored
-    constexpr uintptr_t BlockAlloc = 0x9972b0;         // (size, heap, unused) -> block from heap->vt+0x30 with align 8
+    constexpr Ver DeliverNormal = {0x12c1454, 0x2b774a8};     // Transceiver calc: receiver->vt+0x20 call, x0 receiver, x1 message
+    constexpr Ver DeliverReply = {0x12c1510, 0x2b77950};      // Transceiver calc: receiver->vt+0x28 call, x0 receiver, x1 message
+    constexpr Ver MessageSend = {0xba7464, 0x2b76c34};        // (transceiver, key {to, type, reply}, payload) -> serial, -1 for to -1
+    constexpr Ver TransceiverHeap = {0x13247f8, 0x2b76da8};   // () -> the Transceiver module's frame heap (module+0x68); the argument is ignored
+    constexpr Ver BlockAlloc = {0x9972b0, 0x3e1f70};         // (size, heap, unused) -> block from heap->vt+0x30 with align 8
 
     // nodes
     constexpr uintptr_t NodeChild = 0x759d70;            // (node, const char** name, required) -> child index, 0xff if none
