@@ -19,12 +19,6 @@ namespace {
     constexpr uintptr_t BalloonOwner = 0x10;   // the list a record is queued on
     constexpr uintptr_t ScreenQueue = 0xb0;
 
-    // a sead string as the game passes it: buffer pointer and the buffer's capacity in bytes
-    struct Str {
-        char* ptr;
-        int32_t capacity;
-    };
-
     constinit Callbacks<kc_window_fn> windows;
     alignas(8) constinit uint8_t balloons[BalloonSlots][BalloonBytes];
 
@@ -72,10 +66,8 @@ bool kc_dialog_open(const char* file, const char* label, void* actor, const kc_d
     if (!dialog || !file || !label) return false;
     char fileBuf[kc::DialogStringBytes], labelBuf[kc::DialogStringBytes];
     kc::Str fileStr = {fileBuf, sizeof fileBuf}, labelStr = {labelBuf, sizeof labelBuf};
-    const char* fileText = file;
-    const char* labelText = label;
-    At<uint32_t (*)(void*, const char**, int)>(game::StringCopy)(&fileStr, &fileText, -1);
-    At<uint32_t (*)(void*, const char**, int)>(game::StringCopy)(&labelStr, &labelText, -1);
+    kc::CopyTo(fileStr, file);
+    kc::CopyTo(labelStr, label);
     const char* speakerText = speaker ? speaker : "";
     const int32_t end = At<int32_t (*)(uint32_t, int32_t)>(game::DialogEndOption)(0, 0);
     At<void (*)(void*, void*, void*, void*, int32_t, const kc_dialog_choices*, uint32_t, const char**, uint8_t, uint64_t)>(

@@ -612,7 +612,6 @@ namespace kc::game {
     constexpr uintptr_t CameraLinkTable = 0xd17aec;     // (camera owner, id) -> link of camera id 0..31
     constexpr uintptr_t CameraLinkOwner = 0x4722be0;    // global: the camera link owner
     constexpr uintptr_t CameraMgr = 0x4698b88;          // global: the camera manager
-    constexpr uintptr_t StringCopy = 0xb51c14;          // (sead string, const char**, -1)
     constexpr uintptr_t ScreenFind = 0x1277804;         // (screen mgr, hash) -> screen, NULL unless it is of the lookup's kind
     constexpr uintptr_t ListPush = 0xd40300;            // (screen + 0xb0 list, entry) queue a screen entry
     constexpr uintptr_t TitleWindow = 0x1e9662c;        // (screen mgr, title hash) -> the title logo window or NULL

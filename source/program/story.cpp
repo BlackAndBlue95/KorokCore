@@ -54,12 +54,6 @@ namespace {
     constexpr const char* EventResultFlag = "Sequence_EventResult";
     constexpr const char* TitleResult = "Title";
 
-    // sead string as the game passes it: buffer pointer, then the buffer's capacity in bytes
-    struct Str {
-        char* ptr;
-        int32_t capacity;
-    };
-
     // a small lock for the pending queue and the map target, which game and plugin threads both touch
     constinit std::atomic_flag busy;
     struct Lock {
@@ -197,8 +191,7 @@ namespace {
         if (!name || !mgr) return false;
         alignas(16) uint8_t request[RequestBytes];
         At<void (*)(void*)>(game::EventRequestInit)(request);
-        const char* text = name;
-        At<uint32_t (*)(void*, const char**, int)>(game::StringCopy)(request + RequestName, &text, -1);
+        CopyTo(*reinterpret_cast<Str*>(request + RequestName), name);
         if (linked) At<uint64_t (*)(void*, void*, uint32_t)>(game::EventLinkSet)(request + RequestLink, actor, 0);
         for (uint32_t i = 0; i < count; i++) {
             const char* key = args[i].key;

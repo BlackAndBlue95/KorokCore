@@ -3,6 +3,7 @@
 #include <atomic>
 #include <climits>
 #include <cstddef>
+#include <cstring>
 #include <new>
 
 #define KC_API __attribute__((visibility("protected")))
@@ -187,6 +188,20 @@ namespace kc {
     // keys set in one write of the file
     bool SetConfig(kc_plugin* p, const char* const* keys, const char* const* values, size_t count);
     int OnEmit(const kc_plugin* p, bool sound, kc_emit_fn fn, void* user);
+
+    // a sead string as the game passes it: buffer pointer, then the buffer's capacity in bytes
+    struct Str {
+        char* ptr;
+        int32_t capacity;
+    };
+
+    // text into a string's buffer, cut to fit, as the game's own copy does
+    inline void CopyTo(Str& s, const char* text) {
+        if (!s.ptr || s.capacity <= 0 || s.ptr == text) return;
+        const size_t n = text ? strnlen(text, size_t(s.capacity - 1)) : 0;
+        if (n) memcpy(s.ptr, text, n);
+        s.ptr[n] = 0;
+    }
 
     // the game's text object (0x18 bytes): UTF-16 data, its length in units, and aux (-1 when the game initialises it)
     struct Text {
