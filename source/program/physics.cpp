@@ -106,8 +106,27 @@ namespace {
         void* get() { return data; }
     };
 
+    // 1.4.3 inlines QueryBuild: a shapeless query, the distance query's vtable, then the distance shape in place
+    constexpr uintptr_t QueryDistance = 0xec0, QueryShape = 0x8;
+
     void Build(void* query, int32_t layer, int32_t sub, float distance) {
-        At<void (*)(void*, uintptr_t, uint32_t, uint32_t, uint32_t, uintptr_t, float)>(game::QueryBuild)(query, 0, layer, sub, 1, 0, distance);
+        if (game::build != game::Build::V143) {
+            At<void (*)(void*, uintptr_t, uint32_t, uint32_t, uint32_t, uintptr_t, float)>(game::QueryBuild)(query, 0, layer, sub, 1, 0, distance);
+            return;
+        }
+        At<void (*)(void*, const void*, uint32_t, int32_t, int32_t, uint32_t, uint32_t)>(game::ShapeInit)(query, nullptr, 0, layer, sub, 1, 0);
+        Field<void*>(query, 0) = At<char*>(game::DistanceQuery) + 0x10;
+        At<void (*)(void*, float)>(game::DistanceInit)(static_cast<char*>(query) + QueryDistance, distance);
+        Field<void*>(query, QueryShape) = Field<void*>(query, QueryDistance + QueryShape);
+    }
+
+    // the end of a ShapeInit query, as the game ends its own: QueryFree is for built queries and first releases the
+    // distance shape, which a shape query never had
+    constexpr uintptr_t QueryStore = 0x170;
+
+    void EndShapeQuery(void* query) {
+        if (void* store = Field<void*>(query, QueryStore)) Virtual<void (*)(void*)>(store, 0x10)(store);
+        Field<void*>(query, QueryStore) = nullptr;
     }
 
     // what a cast skips: an actor's collision group and its flag; the game returns it through x8
@@ -125,7 +144,8 @@ namespace {
         for (uintptr_t off : chain)
             p = p ? Field<void*>(p, off) : nullptr;
         if (!p) return false;
-        *out = At<Group (*)(void*)>(game::CollisionGroup)(actor);
+        // 1.4.3's getter starts at the end of the chain
+        *out = At<Group (*)(void*)>(game::CollisionGroup)(game::build == game::Build::V143 ? p : actor);
         return true;
     }
 
@@ -172,7 +192,8 @@ namespace {
         int32_t count;
         uint8_t pad1[0xc];
         char* node;
-        uint8_t pad2[8];
+        int32_t stride;   // from an entry to its list links
+        uint8_t pad2[4];
         char* end;
         uint8_t pad3[8];
         uint8_t linked;
@@ -182,6 +203,25 @@ namespace {
     static_assert(offsetof(ContactCursor, entries) == 0x08 && offsetof(ContactCursor, count) == 0x10, "array form");
     static_assert(offsetof(ContactCursor, node) == 0x20 && offsetof(ContactCursor, end) == 0x30, "list form");
     static_assert(offsetof(ContactCursor, linked) == 0x40, "form flag");
+    static_assert(offsetof(ContactCursor, stride) == 0x28, "list stride");
+
+    // the game's step to the next contact (1.4.3 inlines it): past bodies flagged 4 and entries flagged 2, and in
+    // the list form past bodies without 0x80
+    void Next(ContactCursor& c) {
+        if (!c.linked) {
+            while (++c.index != c.count) {
+                char* e = c.entries + size_t(c.index) * ContactEntryStride;
+                if (!(Field<uint8_t>(Field<void*>(e, 0), ContactBodyFlags) & 4) && !(Field<uint8_t>(e, ContactEntryFlags) & 2)) return;
+            }
+            return;
+        }
+        for (;;) {
+            c.node = Field<char*>(c.node, c.stride + 8) - c.stride;
+            if (c.node == c.end) return;
+            const uint8_t flags = Field<uint8_t>(Field<void*>(c.node, 0), ContactBodyFlags);
+            if (!(flags & 4) && !(Field<uint8_t>(c.node, ContactEntryFlags) & 2) && (flags & 0x80)) return;
+        }
+    }
 
     // the actor on the other end of a contact entry: the game's owner, then the owner's link, resolved under the
     // link holder's lock
@@ -216,7 +256,7 @@ namespace {
             contact.body_flags = contact.other_body ? Field<uint16_t>(contact.other_body, ContactBodyFlags) : 0;
             contact.entry_flags = Field<uint8_t>(entry, ContactEntryFlags);
             fn(&contact, user);
-            At<void (*)(ContactCursor*)>(game::ContactCursorNext)(&cursor);
+            Next(cursor);
         }
     }
 }
@@ -427,7 +467,7 @@ bool kc_shape_cast_custom(const float from[3], const float to[3], const void* sh
         query.get(), shape, bits, layer, sub_layer, 0, 0);
     const bool found = kc::Cast(query.get(), from, to, nullptr, kc::HitAll, radius);
     if (found) kc::HitPoint(query.get(), from, to, hit);
-    At<void (*)(void*)>(game::QueryFree)(query.get());
+    kc::EndShapeQuery(query.get());
     return found;
 }
 
@@ -496,7 +536,14 @@ bool kc_buoyancy(void* actor, bool enable, bool keep_calculating) {
 
 bool kc_rail_move(void* body, const float next[12]) {
     if (!body || !next) return false;
-    At<void (*)(void*, const float*)>(game::RailMove)(body, next);
+    if (game::build == game::Build::V143) {
+        // 1.4.3 splits the move: the velocities that reach next in one frame, then setting them
+        float velocity[3], angular[3];
+        At<void (*)(void*, float*, float*, const float*)>(game::RailMove)(body, velocity, angular, next);
+        At<void (*)(void*, const float*, const float*, uint32_t)>(game::RailMoveApply)(body, velocity, angular, 0);
+    } else {
+        At<void (*)(void*, const float*)>(game::RailMove)(body, next);
+    }
     return true;
 }
 
