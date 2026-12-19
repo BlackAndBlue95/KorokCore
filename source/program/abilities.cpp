@@ -24,6 +24,9 @@ namespace {
     constexpr uintptr_t ReceiverForbid = 0x20;
     constexpr uint64_t ForbidAll = 4;
     constexpr uintptr_t IntegratorSlot = 0x328;
+    // what 1.2.1's EnergyOf and IntegratorOf look up before their cast
+    constexpr uint32_t EnergySystem = 0x1f;
+    constexpr uintptr_t IntegratorObject = 0xb48;
     constexpr uintptr_t EquipmentSlot = 0x230;
     constexpr uintptr_t PlayerHolder = 0x228;
     constexpr uintptr_t EnergyFlags = 0xe8;
@@ -59,6 +62,7 @@ namespace {
 
     void* EnergyOf() {
         void* system = *At<void**>(game::SystemScene);
+        if (game::build == game::Build::V143) return Typed(SceneSystem(system, EnergySystem), game::EnergyKey);
         return system ? At<void* (*)(void*)>(game::EnergyOf)(system) : nullptr;
     }
 
@@ -98,7 +102,11 @@ namespace {
     bool Integrator(void* actor, void (*op)(void*)) {
         void* holder = HolderOf(actor);
         void* link = holder ? Field<void*>(holder, IntegratorSlot) : nullptr;
-        void* integrator = link ? At<void* (*)(void*)>(game::IntegratorOf)(link) : nullptr;
+        void* integrator = nullptr;
+        if (game::build == game::Build::V143)
+            integrator = link ? Typed(Field<void*>(link, IntegratorObject), game::IntegratorKey) : nullptr;
+        else
+            integrator = link ? At<void* (*)(void*)>(game::IntegratorOf)(link) : nullptr;
         if (!integrator) return false;
         op(integrator);
         return true;
@@ -119,8 +127,12 @@ namespace {
 
 int kc_on_ability(kc_plugin* p, kc_ability_fn fn, void* user) {
     int r = kc::On(p, kc::abilities, 0, fn, user);
-    if (r == KC_OK && kc::abilities.count == 1 && (r = kc::AddInline(&kc::core, kc::game::NodeSwitchTo, kc::CoreOrder, kc::SwitchedAbility, nullptr)) != KC_OK)
-        kc::abilities.count = 0;
+    if (r != KC_OK || kc::abilities.count != 1) return r;
+    r = kc::AddInline(&kc::core, kc::game::NodeSwitchTo, kc::CoreOrder, kc::SwitchedAbility, nullptr);
+    // 1.4.3 also inlines the switch into its selector's wrapper, past the wrapper's checks; x0 and x1 still hold node and child
+    if (r == KC_OK && kc::game::NodeSwitchInlined)
+        r = kc::AddInline(&kc::core, kc::game::NodeSwitchInlined, kc::CoreOrder, kc::SwitchedAbility, nullptr);
+    if (r != KC_OK) kc::abilities.count = 0;
     return r;
 }
 
@@ -210,9 +222,10 @@ bool kc_bond_create(void* actor, void* other, uint32_t self_id, uint32_t other_i
     void* self = actor ? At<void* (*)(void*)>(game::PhysicsComponent)(actor) : nullptr;
     void* slot = self ? At<void* (*)(void*, uint32_t)>(game::BondSelfSlot)(self, self_id) : nullptr;
     if (!receiver || !slot || !other || !pos) return false;
-    float check = NAN;
-    At<void (*)(void*, float*)>(game::BondCheck)(slot, &check);
-    if (std::isnan(check)) return false;
+    // the check fills a 3x4 matrix
+    alignas(16) float check[12] = {NAN};
+    At<void (*)(void*, float*)>(game::BondCheck)(slot, check);
+    if (std::isnan(check[0])) return false;
     void* owner = At<void* (*)(void*)>(game::BondOtherOwner)(other);
     void* other_comp = owner ? At<void* (*)(void*, uint32_t)>(game::BondOtherSlot)(owner, other_id) : nullptr;
     if (!other_comp) return false;

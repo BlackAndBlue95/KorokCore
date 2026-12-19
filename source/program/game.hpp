@@ -132,26 +132,28 @@ namespace kc::game {
     constexpr Ver OutBool = {0xdfeb08, 0xaecd98}, OutInt = {0xfd0ec4, 0xb5239c}, OutFloat = {0x110b6d0, 0xb9b818}, OutString = {0x116b6d4, 0xca9714}, OutVec3 = {0xea1284, 0xaece30};
 
     // combat
-    constexpr uintptr_t ShotInit = 0x133e520;           // (shot request, type, offset[3], key[12])
-    constexpr uintptr_t ShotSend = 0x133e5c4;           // (shooter comp, shot request) -> bool
-    constexpr uintptr_t AttackSensor = 0x6b6834;        // (sensor comp, attack request)
-    constexpr uintptr_t ShotLaunch = 0x16490d0;         // (shooter comp, launch record, shot request, pos, flag, dir)
-    constexpr uintptr_t BowRelease = 0x6abcfc;          // (equipment user, const float* speed)
-    constexpr uintptr_t HitAttack = 0x838418;           // (victim, attack info)
-    constexpr uintptr_t HitStop = 0x1621854;            // (stop mgr, reason) -> bool
-    constexpr uintptr_t HitStopMgr = 0x4725ba8;         // holds the stop manager pointer
-    constexpr uintptr_t JustAvoidActor = 0xbc7610;      // (node ctx) -> actor
-    constexpr uintptr_t JustAvoidRead = 0x1d67300;      // (node ctx), the perfect dodge read
-    constexpr uintptr_t JustAvoidRecord = 0x6a1bb0;     // (balance client) -> record or null
-    constexpr uintptr_t JustAvoidAttacker = 0x848f8c;   // (record) -> attacker link
-    constexpr uintptr_t JustAvoidDispatch = 0x6ab564;   // (balance module, message {client, type})
-    constexpr uintptr_t BalanceModule = 0x46af328;      // global: the game balance module; its view for the in-view test is at +0x42d8
-    constexpr uintptr_t TargetReset = 0xed8330;         // (target comp, slot)
-    constexpr uintptr_t TargetClear = 0x160eedc;        // (target comp), resets slots 0 to 17
-    constexpr uintptr_t LifeRead = 0x133b3bc;           // (&life comp slot) -> s32, the current life
-    constexpr uintptr_t LifeRest = 0x156c2e0;           // (&life comp slot) -> s32, life left after the record offset
-    constexpr uintptr_t AiRedirectArgA = 0xd3d9e0;      // () -> static object, the argument of the first battle redirect
-    constexpr uintptr_t AiRedirectArgB = 0xdd59c0;      // () -> static object, the argument of the second battle redirect
+    constexpr Ver ShotInit = {0x133e520, 0};           // (shot request, type, offset[3], key[12])
+    constexpr Ver ShotCtor = {0, 0x1b809ec}, ShotVtable = {0, 0x361e9a8};   // 1.4.3 inlines ShotInit: the default request, then the shot's vtable
+    constexpr Ver ShotSend = {0x133e5c4, 0x1bfbaa4};           // (shooter comp, shot request) -> bool
+    constexpr Ver AttackSensor = {0x6b6834, 0x1bf20cc};        // (sensor comp, attack request)
+    constexpr Ver ShotLaunch = {0x16490d0, 0x1bfbc44};         // (shooter comp, launch record, shot request, pos, flag, dir)
+    constexpr Ver BowRelease = {0x6abcfc, 0x1b6f068};          // (equipment user, const float* speed)
+    constexpr Ver HitAttack = {0x838418, 0x2fb9b0};           // (victim, attack info)
+    constexpr uintptr_t HitAttackInlined[2] = {0x2f1e2c, 0x2f3418};   // 1.4.3 runs HitAttack inline behind its slot compare here
+    constexpr Ver HitStop = {0x1621854, 0x2b3c730};            // (stop mgr, reason) -> bool
+    constexpr Ver HitStopMgr = {0x4725ba8, 0x3ada838};         // holds the stop manager pointer
+    constexpr Ver JustAvoidActor = {0xbc7610, 0x6bc918};      // (node ctx) -> actor
+    constexpr Ver JustAvoidRead = {0x1d67300, 0x23f29a0};      // (node ctx), the perfect dodge read; 1.4.3 past its early-out (+0x27 set)
+    constexpr Ver JustAvoidRecord = {0x6a1bb0, 0x1b86918};     // (balance client) -> record or null
+    constexpr Ver JustAvoidAttacker = {0x848f8c, 0x4640c4};   // (record) -> attacker link
+    constexpr Ver JustAvoidDispatch = {0x6ab564, 0x4f1a84};   // (balance module, message {client, type})
+    constexpr Ver BalanceModule = {0x46af328, 0x3a64670};      // global: the game balance module; its view for the in-view test is at +0x42d8
+    constexpr Ver TargetReset = {0xed8330, 0x83be9c};         // (target comp, slot)
+    constexpr Ver TargetClear = {0x160eedc, 0x1c1e818};        // (target comp), resets slots 0 to 17
+    constexpr Ver LifeRead = {0x133b3bc, 0x1b0b3e0};           // (&life comp slot) -> s32, the current life
+    constexpr Ver LifeRest = {0x156c2e0, 0x1b0b4d0};           // (&life comp slot) -> s32, life left after the record offset
+    constexpr Ver AiRedirectArgA = {0xd3d9e0, 0x18775d8};      // () -> static object, the argument of the first battle redirect
+    constexpr Ver AiRedirectArgB = {0xdd59c0, 0x1877638};      // () -> static object, the argument of the second battle redirect
 
     // equipment
     constexpr uintptr_t EquipSlot = 0x15d22e0;          // (slot value) -> internal slot, 0 when not a slot
@@ -603,35 +605,35 @@ namespace kc::game {
     constexpr uintptr_t Temperature = 0x6de6e4;       // (actor) -> world info, holder + 0x518
 
     // abilities
-    constexpr uintptr_t Receiver = 0x11e5534;         // (actor) -> special power receiver, holder + 0x480
-    constexpr uintptr_t ReceiverGrabbed = 0xda69c0;   // (&receiver slot) -> bool
-    constexpr uintptr_t ReceiverManipulated = 0x15e8a60;   // (&receiver slot) -> bool
-    constexpr uintptr_t ReceiverRewinding = 0x16f6210;     // (&receiver slot) -> bool
-    constexpr uintptr_t ReceiverRewound = 0x635460;   // (receiver) -> bool
-    constexpr uintptr_t BondCreate = 0x165175c;       // (receiver, self id, other comp, float[12] matrix, param)
-    constexpr uintptr_t BondRemoveAll = 0x6670d4;     // (receiver, 0, 0)
-    constexpr uintptr_t BondOtherOwner = 0x13c4628;   // (other actor) -> bond owner, same code as PhysicsComponent
-    constexpr uintptr_t BondSelfSlot = 0x656be0;      // (owner, id) -> slot
-    constexpr uintptr_t BondOtherSlot = 0x667454;     // (owner, id) -> slot
-    constexpr uintptr_t BondCheck = 0xccb4d4;         // (slot, float* out)
-    constexpr uintptr_t BondMatrix = 0x3812d1c;       // 3x4 float matrix copied for each bond
-    constexpr uintptr_t AttachOn = 0x15d093c;         // (equipment user, bool*, slot)
-    constexpr uintptr_t AttachOff = 0x6a9e30;         // (equipment user, slot)
-    constexpr uintptr_t AttachStored = 0x6dfb60;      // after the attach state 4 store (x19 attach comp, x20 actor)
-    constexpr uintptr_t CombinedSelf = 0x1411738;     // (&actor ref) -> actor != 0 && combined self (0x6a5230)
-    constexpr uintptr_t ManipulatedWithFlag = 0x11b462c;   // (receiver) -> manipulation test, query flag set
-    constexpr uintptr_t ManipulatedNoFlag = 0x140942c;     // (receiver) -> manipulation test, query flag clear
-    constexpr uintptr_t AscendEnter = 0x1c560f0;      // ExecuteEventPlayerCeilingClipper Calc enter (node)
-    constexpr uintptr_t AscendLeave = 0x1c56ecc;      // the same node's leave (node)
-    constexpr uintptr_t IntegratorOf = 0x1cb88ac;     // (holder + 0x328 of the linked actor) -> integrator
-    constexpr uintptr_t IntegratorFire = 0x1ecc29c;   // (integrator)
-    constexpr uintptr_t IntegratorIgnore = 0x1ecc76c; // (integrator)
-    constexpr uintptr_t SpecialPowerUser = 0x105495c; // (actor) -> holder + 0x280 component
-    constexpr uintptr_t SetSpecialPowerUser = 0x1f2460c;   // (component, bool)
+    constexpr Ver Receiver = {0x11e5534, 0x194f69c};         // (actor) -> special power receiver, holder + 0x480
+    constexpr Ver ReceiverGrabbed = {0xda69c0, 0xe19630};   // (&receiver slot) -> bool
+    constexpr Ver ReceiverManipulated = {0x15e8a60, 0xe196c4};   // (&receiver slot) -> bool
+    constexpr Ver ReceiverRewinding = {0x16f6210, 0x1b0ef0c};     // (&receiver slot) -> bool
+    constexpr Ver ReceiverRewound = {0x635460, 0x42c054};   // (receiver) -> bool
+    constexpr Ver BondCreate = {0x165175c, 0x1c05a98};       // (receiver, self id, other comp, float[12] matrix, param)
+    constexpr Ver BondRemoveAll = {0x6670d4, 0x455e10};     // (receiver, 0, 0)
+    constexpr Ver BondOtherOwner = {0x13c4628, 0x2af548c};   // (other actor) -> bond owner, same code as PhysicsComponent
+    constexpr Ver BondSelfSlot = {0x656be0, 0x44bba4};      // (owner, id) -> slot
+    constexpr Ver BondOtherSlot = {0x667454, 0x456d70};     // (owner, id) -> slot
+    constexpr Ver BondCheck = {0xccb4d4, 0xa14d78};         // (slot, float* out)
+    constexpr Ver BondMatrix = {0x3812d1c, 0x2d02858};       // 3x4 float matrix copied for each bond
+    constexpr Ver AttachOn = {0x15d093c, 0x1b6f608};         // (equipment user, bool*, slot)
+    constexpr Ver AttachOff = {0x6a9e30, 0x1b6f674};         // (equipment user, slot)
+    constexpr Ver AttachStored = {0x6dfb60, 0x4fd20c};      // after the attach state 4 store (x19 attach comp, x20 actor)
+    constexpr Ver CombinedSelf = {0x1411738, 0x1963454};     // (&actor ref) -> actor != 0 && combined self (0x6a5230)
+    constexpr Ver ManipulatedWithFlag = {0x11b462c, 0x1c02990};   // (receiver) -> manipulation test, query flag set
+    constexpr Ver ManipulatedNoFlag = {0x140942c, 0x1c02914};     // (receiver) -> manipulation test, query flag clear
+    constexpr Ver AscendEnter = {0x1c560f0, 0x22ddac4};      // ExecuteEventPlayerCeilingClipper Calc enter (node)
+    constexpr Ver AscendLeave = {0x1c56ecc, 0x22de728};      // the same node's leave (node)
+    constexpr Ver IntegratorOf = {0x1cb88ac, 0};     // (holder + 0x328 of the linked actor) -> integrator
+    constexpr Ver IntegratorFire = {0x1ecc29c, 0x1917724};   // (integrator)
+    constexpr Ver IntegratorIgnore = {0x1ecc76c, 0x19177e8}; // (integrator)
+    constexpr Ver SpecialPowerUser = {0x105495c, 0x1b9ce0}; // (actor) -> holder + 0x280 component
+    constexpr Ver SetSpecialPowerUser = {0x1f2460c, 0x1b87b98};   // (component, bool)
 
-    constexpr uintptr_t EnergyOf = 0x13c2ab0;         // (system manager) -> energy
-    constexpr uintptr_t EnergySet = 0x16fb454;        // (energy + 0x18, message)
-    constexpr uintptr_t EnergyFill = 0x10abc18;       // (energy, kind)
+    constexpr Ver EnergyOf = {0x13c2ab0, 0};         // (system manager) -> energy
+    constexpr Ver EnergySet = {0x16fb454, 0x1cce82c};        // (energy + 0x18, message)
+    constexpr Ver EnergyFill = {0x10abc18, 0x1fa4fec};       // (energy, kind)
     constexpr uintptr_t EnergyCapacity = 0xafd01d68;  // GameData float: battery capacity
 
     // story

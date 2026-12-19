@@ -1,3 +1,5 @@
+#include <cstring>
+
 #include "core.hpp"
 
 using kc::At;
@@ -14,7 +16,7 @@ namespace {
     constexpr uint32_t TargetRef = 127;
     constexpr uint32_t WeakPointUserRef = 137;
     constexpr size_t ShotSize = 0x1980;
-    constexpr uintptr_t ShotHeader = 0x1920, ShotFlags = 0x1939;
+    constexpr uintptr_t ShotHeader = 0x1920, ShotFlags = 0x1939, ShotType = 0x1928, ShotOffset = 0x193c, ShotKey = 0x1948;
     constexpr uint64_t ShotHeaderValue = 0x10000000a;
     constexpr uint8_t ShotFlagBits = 0x14;
     constexpr uintptr_t WeakPointCountOffset = 0x20, WeakPointListOffset = 0x28, WeakPointEntrySize = 0x20;
@@ -114,6 +116,14 @@ namespace {
         return r;
     }
 
+    int ArmAttack() {
+        static constinit int armed = -1;
+        if (armed >= 0) return armed;
+        armed = AddFunc(&core, game::HitAttack, CoreOrder, reinterpret_cast<void*>(Attack), reinterpret_cast<void**>(&AttackNext));
+        if (armed == KC_OK && game::build == game::Build::V143) armed = ForceSlotCall(game::HitAttackInlined);
+        return armed;
+    }
+
     void (*JustAvoidNext)(void*);
     void JustAvoid(void* ctx) {
         JustAvoidNext(ctx);
@@ -190,11 +200,24 @@ int kc_on_shot(kc_plugin* p, kc_shot_fn fn, void* user) {
     return kc::On(p, kc::shots, 0, fn, user, kc::game::ShotLaunch, reinterpret_cast<void*>(kc::Launch), reinterpret_cast<void**>(&kc::LaunchNext));
 }
 
+namespace kc {
+namespace {
+    void ShotInit(uint8_t* req, uint32_t type, const float offset[3], const kc_shot_key* key) {
+        if (game::ShotInit) return At<void (*)(void*, uint32_t, const float*, const kc_shot_key*)>(game::ShotInit)(req, type, offset, key);
+        At<void (*)(void*)>(game::ShotCtor)(req);
+        Field<void*>(req, 0) = At<void*>(game::ShotVtable);
+        Field<uint32_t>(req, ShotType) = type;
+        std::memcpy(req + ShotOffset, offset, 12);
+        std::memcpy(req + ShotKey, key, 12);
+    }
+}
+}
+
 bool kc_attack_shot(void* actor, uint32_t type, const float offset[3], const kc_shot_key* key) {
     void* shooter = actor ? kc_component(actor, kc::ShooterRef) : nullptr;
     if (!shooter || !offset || !key) return false;
     alignas(16) uint8_t req[kc::ShotSize];
-    At<void (*)(void*, uint32_t, const float*, const kc_shot_key*)>(kc::game::ShotInit)(req, type, offset, key);
+    kc::ShotInit(req, type, offset, key);
     *reinterpret_cast<uint64_t*>(req + kc::ShotHeader) = kc::ShotHeaderValue;
     req[kc::ShotFlags] = static_cast<uint8_t>(req[kc::ShotFlags] | kc::ShotFlagBits);
     return At<bool (*)(void*, const void*)>(kc::game::ShotSend)(shooter, req);
@@ -208,7 +231,10 @@ bool kc_bow_release(void* player, float speed) {
 }
 
 int kc_on_attack(kc_plugin* p, kc_attack_fn fn, void* user) {
-    return kc::On(p, kc::attacks, 0, fn, user, kc::game::HitAttack, reinterpret_cast<void*>(kc::Attack), reinterpret_cast<void**>(&kc::AttackNext));
+    if (!p || !fn) return KC_EARGS;
+    if (kc::Closed()) return KC_ECLOSED;
+    const int r = kc::ArmAttack();
+    return r == KC_OK ? kc::attacks.Add(0, fn, user) : r;
 }
 
 bool kc_hit_stop(uint32_t reason) {
