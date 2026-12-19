@@ -1,8 +1,10 @@
 # Hooks
 
 A hook changes the game's own code. KorokCore has three kinds, and all of them take an offset from the start of the
-game's main module, so `0xec98cc` means `main+0xec98cc`. The offsets are for 1.2.1 only. On any other build KorokCore
-arms nothing, so a stale offset can't patch the wrong code.
+game's main module, so `0xec98cc` means `main+0xec98cc`. An offset belongs to one build of the game: the frame step
+below is at `0xec98cc` on 1.2.1 and at `0x1b0834` on 1.4.3. [`kc_game_build`](../reference/version#kc_game_build) says
+which build is running, so a plugin carries an offset for each and picks one. KorokCore arms nothing on any other build,
+and no plugin runs there.
 
 The examples below are the hooks KorokCore's own test plugin sets, and they build as one plugin.
 
@@ -17,8 +19,17 @@ next: call it to let the game's function run, or don't, and the game's code is s
 
 kc_plugin* self;
 
-// float (float*) at main+0xec98cc: the game's frame step, called on every thread each frame
-constexpr uintptr_t FrameStep = 0xec98cc;
+// kc_game_build() on 1.4.3; plugins only run on 1.2.1 and 1.4.3, so anything else is 1.2.1
+constexpr uint64_t Build143 = 0xd4b6a1dbb7787127;
+
+// an offset on each build
+struct Ver {
+    uintptr_t v121, v143;
+    operator uintptr_t() const { return kc_game_build() == Build143 ? v143 : v121; }
+};
+
+// float (float*): the game's frame step, called on every thread each frame
+constexpr Ver FrameStep = {0xec98cc, 0x1b0834};
 float (*frameStepNext)(float*);
 std::atomic<uint32_t> steps;
 
@@ -47,8 +58,8 @@ every register in a [`kc_regs`](../reference/kc#kc_regs). Change a register and 
 there to read; writes to it are ignored.
 
 ```cpp
-// main+0x19d8d04 is inside the GameData float getter; x0 still holds its first argument there
-constexpr uintptr_t FloatGet = 0x19d8d04;
+// inside the GameData float getter; x0 still holds its first argument there
+constexpr Ver FloatGet = {0x19d8d04, 0x2aa0e0c};
 
 void FloatGetHook(kc_regs* r, void*) {
     const uint64_t first = r->x[0];
@@ -66,14 +77,14 @@ Inline hooks at one address share it the same way function hooks do, lowest `ord
 [`kc_hook_branch`](../reference/kc#kc_hook_branch) swaps one instruction for a jump into KorokCore. Your function gets
 the registers and the instruction's address, and returns the address the game carries on from. It's the hook for a
 `bl` you want to redirect or a branch you want to decide yourself. When you replace a `bl`, set the link register as the
-`bl` would have:
+`bl` would have. A plain `b` leaves it alone, and the same call can be either one depending on the build:
 
 ```cpp
-// main+0x19da8bc is a bl to main+0x1068318
-constexpr uintptr_t UIntGetCall = 0x19da8bc, UIntGetTarget = 0x1068318;
+// in the GameData uint getter: a bl on 1.2.1, a b on 1.4.3, where the getter ends in a tail call
+constexpr Ver UIntGetCall = {0x19da8bc, 0x2ab1fd4}, UIntGetTarget = {0x1068318, 0x2ab1f18};
 
 uintptr_t UIntGetBranch(kc_regs* r, uintptr_t site, void*) {
-    r->x[30] = site + 4;
+    if (kc_game_build() != Build143) r->x[30] = site + 4;
     return kc_main() + UIntGetTarget;
 }
 

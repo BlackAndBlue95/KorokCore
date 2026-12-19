@@ -26,7 +26,8 @@ own or from a callback that runs somewhere else.
 
 ## Offsets and pointers
 
-Offsets are from the start of the game's main module and are for 1.2.1; [`kc_main`](./kc#kc_main) gives the module's
+Offsets are from the start of the game's main module, and each build of the game has its own;
+[`kc_game_build`](./version#kc_game_build) says which build is running and [`kc_main`](./kc#kc_main) gives the module's
 address. Pointers to game objects (`void *actor` and the like) are the game's own objects. KorokCore doesn't copy or
 own them, and an actor pointer is only good while the actor exists. An actor you spawn is held through its
 [`kc_handle`](./actors#kc_handle) instead.
