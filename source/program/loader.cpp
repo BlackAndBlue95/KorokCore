@@ -15,6 +15,8 @@ namespace nn::crypto {
 namespace kc {
 namespace {
     constexpr char Folder[] = "content:/korokcore/plugins";
+    // nn::fs's "mount name already exists": another code mod mounted content: before the game did
+    constexpr int ContentTaken = 0x7802;
     constexpr char Starting[] = "starting.txt";
     // a file name is a settings key, so it has at most 31 characters; nn::ro loads at most 64 modules into a process
     constexpr size_t MaxNros = 64, NameSize = 32, ImportSize = 64, HashSize = 32, HelpSize = 160, NeedsSize = 128;
@@ -379,7 +381,7 @@ namespace {
     // after the game mounts its files; plugins load before the module list closes registration
     int MountContent(void* self, void* heap) {
         const int r = MountContentNext(self, heap);
-        if (r == 0 && !tried) {
+        if ((r == 0 || r == ContentTaken) && !tried) {
             tried = true;
             LoadPlugins();
         }
