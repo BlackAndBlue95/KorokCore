@@ -211,24 +211,32 @@ namespace kc::game {
     constexpr uintptr_t HorseGearSpeed = 0xd07944;      // (horse comp, gear) -> m/s from HorseGearSpeeds row +0x34; gear 0 gives 0
 
     // resources
-    constexpr uintptr_t ResourceRequest = 0x7b7070;     // (mgr, req, const char** name, info) -> u32 status; name is the built request
-    constexpr uintptr_t ResourceName = 0x8af58c;        // (req) name builder: name at req+0x2d8, flags at req+4 (bit 1 .szs, bit 2 .zs, bit 3 .mc)
-    constexpr uintptr_t ContentOpen = 0x2a26df4;        // content device vt+0x68 (device, FileObj*, const char** name, mode) -> device or 0
-    constexpr uintptr_t ContentClose = 0x2a26fa4;       // vt+0x70 (device, FileObj*) -> bool
-    constexpr uintptr_t ContentFlush = 0x2a27004;       // vt+0x78 (device, FileObj*) -> bool
-    constexpr uintptr_t ContentRead = 0x2a270d4;        // vt+0x90 (device, u64* count, FileObj*, buf, u32 size) -> bool
-    constexpr uintptr_t ContentSize = 0x2a2735c;        // vt+0xb8 (device, u32* size, FileObj*) -> bool
+    constexpr Ver ResourceRequest = {0x7b7070, 0x850b60};     // (mgr, req, const char** name, info) -> u32 status; name is the built request
+    constexpr Ver ResourceName = {0x8af58c, 0x159be0};        // (req) name builder: name at req+0x2d8, flags at req+4 (bit 1 .szs, bit 2 .zs, bit 3 .mc)
+    constexpr Ver ContentOpen = {0x2a26df4, 0x575760};        // content device vt+0x68 (device, FileObj*, const char** name, mode) -> device or 0
+    constexpr Ver ContentClose = {0x2a26fa4, 0x575aa0};       // vt+0x70 (device, FileObj*) -> bool
+    constexpr Ver ContentFlush = {0x2a27004, 0x27bb390};       // vt+0x78 (device, FileObj*) -> bool
+    constexpr Ver ContentRead = {0x2a270d4, 0x147664};        // vt+0x90 (device, u64* count, FileObj*, buf, u32 size) -> bool
+    constexpr Ver ContentSize = {0x2a2735c, 0x575a50};        // vt+0xb8 (device, u32* size, FileObj*) -> bool
+    // 1.4.3 runs the content device's open, close, read and size inline in sead's file calls when the device's slot
+    // holds them: each pair is the branch on that compare and where a mismatch goes, the call through the slot
+    constexpr uintptr_t ContentInlined[][2] = {
+        {0x1660b0, 0x166304}, {0x16b008, 0x16b00c}, {0x5f58c4, 0x5f58c8},     // open
+        {0x165d54, 0x165da0}, {0x16b0b8, 0x16b0bc}, {0x5f5afc, 0x5f5b00},     // close
+        {0x1656a8, 0x1656ac}, {0x165e70, 0x165f70}, {0x1046e44, 0x1046e48},   // read
+        {0x165730, 0x165c54},                                                 // size
+    };
     // a resource handle is 0x28 bytes its owner keeps, zeroed while empty. A file with no size table entry is sized
     // from the file itself
-    constexpr uintptr_t ResourceLoad = 0x7b6f38;        // (handle, const char** name, load args, u32* status or NULL) -> bool
-    constexpr uintptr_t LoadArgsVtable = 0x42dced0;     // load args start with it; with no args a .bntx is not a texture
-    constexpr uintptr_t ResourceUnload = 0x76fd90;      // (handle): lets go of the resource and empties the handle
-    constexpr uintptr_t ResourceFailed = 0xb1c1e8;      // (handle) -> bool
-    constexpr uintptr_t ResourceLoaded = 0x10a0668;     // (handle) -> bool
-    constexpr uintptr_t ResourceReady = 0x9905c0;       // (handle, 0) -> bool: set up for use; the UI asks once a frame until it is
-    constexpr uintptr_t ResourceOf = 0xb51804;          // (handle) -> the resource, or NULL
-    constexpr uintptr_t AsTexture = 0xb518a0;           // (resource) -> the resource if it is a texture, else NULL
-    constexpr uintptr_t TextureInfoOf = 0xb517e0;       // (texture resource) -> its nn::ui2d TextureInfo
+    constexpr Ver ResourceLoad = {0x7b6f38, 0x215360};        // (handle, const char** name, load args, u32* status or NULL) -> bool
+    constexpr Ver LoadArgsVtable = {0x42dced0, 0x3624630};     // load args start with it; with no args a .bntx is not a texture
+    constexpr Ver ResourceUnload = {0x76fd90, 0x52b904};      // (handle): lets go of the resource and empties the handle
+    constexpr Ver ResourceFailed = {0xb1c1e8, 0x1ecbc8};      // (handle) -> bool
+    constexpr Ver ResourceLoaded = {0x10a0668, 0x288efec};     // (handle) -> bool
+    constexpr Ver ResourceReady = {0x9905c0, 0x217134};       // (handle, 0) -> bool: set up for use; the UI asks once a frame until it is
+    constexpr Ver ResourceOf = {0xb51804, 0xa30e24};          // (handle) -> the resource, or NULL
+    constexpr Ver AsTexture = {0xb518a0, 0};           // (resource) -> the resource if it is a texture, else NULL
+    constexpr Ver TextureInfoOf = {0xb517e0, 0x71154c};       // (texture resource) -> its nn::ui2d TextureInfo
 
     // filters
     constexpr uintptr_t ActorSlotCreate = 0xabab98;     // (mgr, kind, const char** name, ctx, u32* out, flag) -> slot item or 0

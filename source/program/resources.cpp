@@ -43,7 +43,7 @@ namespace {
         "Smoke", "Gas", "Tar", "LowTree", "IK", "RiddenRaumiGolem",
     };
 
-    // the game's write modes are 1 to 3 (the raw mode table at 0x3829588); everything else opens for reading
+    // the game's write modes are 1 to 3 (the raw mode table, 1.2.1 0x3829588); everything else opens for reading
     bool ReadMode(int mode) { return mode < 1 || mode > 3; }
 
     bool ContentDevice(void* dev) { return dev && std::strcmp(Field<const char*>(dev, MountName), "content") == 0; }
@@ -107,28 +107,42 @@ namespace {
         return nullptr;
     }
 
-    uint32_t (*ResourceNext)(void*, void*, const char**, void*);
-    uint32_t ResourceRequest(void* mgr, void* req, const char** name, void* info) {
-        if (!name || !*name) return ResourceNext(mgr, req, name, info);
+    // loader threads request at once, so each call rewrites its own copy; the game copies it (main+0x7b7354)
+    const char* const* Rewrite(const char* const* name, char (&buf)[RequestNameSize], const char*& rewritten) {
+        if (!name || !*name) return name;
         const size_t n = std::strlen(*name);
-        if (n >= RequestNameSize) return ResourceNext(mgr, req, name, info);
-
-        // loader threads request at once, so each call rewrites its own copy; the game copies it (main+0x7b7354)
-        char buf[RequestNameSize];
+        if (n >= RequestNameSize) return name;
         std::memcpy(buf, *name, n + 1);
         if (const char* to = RedirectTarget(buf)) {
             std::strncpy(buf, to, RequestNameSize - 1);
             buf[RequestNameSize - 1] = 0;
         }
         filters.Run(buf, RequestNameSize);
+        rewritten = buf;
+        return &rewritten;
+    }
 
-        const char* rewritten = buf;
-        return ResourceNext(mgr, req, &rewritten, info);
+    uint32_t (*ResourceNext)(void*, void*, const char* const*, void*);
+    uint32_t ResourceRequest(void* mgr, void* req, const char* const* name, void* info) {
+        char buf[RequestNameSize];
+        const char* rewritten;
+        return ResourceNext(mgr, req, Rewrite(name, buf, rewritten), info);
+    }
+
+    // 1.4.3 builds the request inside the load call, keeping the old body for one caller only
+    bool (*LoadNext)(void*, const char* const*, void*, uint32_t*);
+    bool Load(void* handle, const char* const* name, void* info, uint32_t* status) {
+        char buf[RequestNameSize];
+        const char* rewritten;
+        return LoadNext(handle, Rewrite(name, buf, rewritten), info, status);
     }
 
     int ArmResource() {
         static constinit int armed = -1;
-        if (armed < 0) armed = AddFunc(&core, game::ResourceRequest, CoreOrder, reinterpret_cast<void*>(ResourceRequest), reinterpret_cast<void**>(&ResourceNext));
+        if (armed >= 0) return armed;
+        armed = AddFunc(&core, game::ResourceRequest, CoreOrder, reinterpret_cast<void*>(ResourceRequest), reinterpret_cast<void**>(&ResourceNext));
+        if (armed == KC_OK && game::build == game::Build::V143)
+            armed = AddFunc(&core, game::ResourceLoad, CoreOrder, reinterpret_cast<void*>(Load), reinterpret_cast<void**>(&LoadNext));
         return armed;
     }
 
@@ -186,6 +200,13 @@ namespace {
     int ArmServe() {
         static constinit int armed = -1;
         if (armed < 0) {
+            // served handles must only ever meet the hooked slots
+            if (game::build == game::Build::V143) {
+                armed = KC_OK;
+                for (const auto& pair : game::ContentInlined)
+                    if (armed == KC_OK) armed = ForceSlotCall(pair);
+                if (armed != KC_OK) return armed;
+            }
             armed = AddFunc(&core, game::ContentOpen, CoreOrder, reinterpret_cast<void*>(Open), reinterpret_cast<void**>(&OpenNext));
             if (armed == KC_OK) armed = AddFunc(&core, game::ContentClose, CoreOrder, reinterpret_cast<void*>(Close), reinterpret_cast<void**>(&CloseNext));
             if (armed == KC_OK) armed = AddFunc(&core, game::ContentFlush, CoreOrder, reinterpret_cast<void*>(Flush), reinterpret_cast<void**>(&FlushNext));
