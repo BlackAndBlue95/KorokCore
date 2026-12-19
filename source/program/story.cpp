@@ -307,9 +307,7 @@ bool kc_quest_set_step(const char* quest, const char* step) {
     void* entry = nullptr;
     if (!(At<uint32_t (*)(void*, void**, uint32_t)>(game::QuestFind)(mgr, &entry, kc::Hash(quest)) & 1) || !entry) return false;
     if (!At<void* (*)(void*, uint32_t)>(game::QuestStepFind)(static_cast<char*>(entry) + kc::QuestEntrySteps, kc::Hash(step))) return false;
-    const char* q = quest;
-    const char* s = step;
-    return At<uint64_t (*)(void*, const char**, const char**, uint32_t)>(game::QuestSetStep)(mgr, &q, &s, 0) & 1;
+    return At<uint64_t (*)(void*, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t)>(game::QuestSetStep)(mgr, kc::Hash(quest), kc::Hash(step), 0, 1, 0) & 1;
 }
 
 bool kc_pause(const char* name, bool on) {
