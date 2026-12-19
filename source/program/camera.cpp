@@ -8,17 +8,23 @@
 namespace kc {
 namespace {
     // the camera manager component's view, which its calc writes and then copies to the render camera
-    constexpr uintptr_t ManagerEye = 0x820, ManagerAt = 0x82c, ManagerUp = 0x838, ManagerFovy = 0x844;
+    constexpr game::Ver ManagerEye = {0x820, 0x868}, ManagerAt = {0x82c, 0x874}, ManagerUp = {0x838, 0x880}, ManagerFovy = {0x844, 0x88c};
     constexpr uintptr_t ManagerRender = 0x38;
     // the render camera: eye and at doubles, up floats, fovy float (radians)
     constexpr uintptr_t RenderEye = 0x70, RenderAt = 0x98, RenderUp = 0xb0, RenderFovy = 0xc4;
 
     constexpr uintptr_t ModeField = 0x24;          // switcher node -> mode
     constexpr uintptr_t PlayerCameraComponent = 0x270;
-    constexpr uintptr_t View = 0x42d8;             // the balance module's view, as the in-view test takes it
+    // the balance module's view, as the in-view test takes it; 1.4.3 tests inline: four planes, then the view matrix
+    // (column vectors) at ViewMatrix and near and far at ViewNear
+    constexpr game::Ver View = {0x42d8, 0x42e0};
+    constexpr uintptr_t ViewMatrix = 0x100, ViewNear = 0x1c0;
     // the camera component of the actor that owns the camera nodes, and its parameter object, as the nodes' init finds
     // them (sub_10b6b50)
-    constexpr uintptr_t NodeCameraComponent = 0x3b0, CameraParamObject = 0xc40;
+    constexpr uintptr_t NodeCameraComponent = 0x3b0;
+    constexpr game::Ver CameraParamObject = {0xc40, 0xc88};
+    // 1.4.3 inlines CameraParams: up the parents (weak link at ParamParent) to one that has its own map
+    constexpr uintptr_t ParamOwn = 0xb0, ParamParent = 0x10, ParamMap = 0x38;
 
     // a stand-in node: the updates read their inputs through pointers from +0x20 on and reach the actor through two
     // links
@@ -141,6 +147,30 @@ namespace {
         *fovy = Field<float>(render, RenderFovy);
         return true;
     }
+
+    void* ParamsOf(void* object) {
+        if (game::build != game::Build::V143) return At<void* (*)(void*)>(game::CameraParams)(object);
+        while (!(Field<uint8_t>(object, ParamOwn) & 1)) {
+            void* parent = Typed(At<void* (*)(void*)>(game::WeakTarget)(static_cast<char*>(object) + ParamParent), game::CameraParamKey);
+            if (!parent) break;
+            object = parent;
+        }
+        return static_cast<char*>(object) + ParamMap;
+    }
+
+    bool InView(const char* view, const float pos[3], float radius) {
+        if (game::build != game::Build::V143) return At<uint32_t (*)(const void*, const float*, float)>(game::InView)(view, pos, radius) & 1;
+        const float* m = reinterpret_cast<const float*>(view + ViewMatrix);
+        float p[3];
+        for (int i = 0; i < 3; i++) p[i] = fmaf(m[8 + i], pos[2], fmaf(m[4 + i], pos[1], m[i] * pos[0])) + m[12 + i];
+        const float depth = -p[2];
+        const float* range = reinterpret_cast<const float*>(view + ViewNear);
+        if (range[0] - radius > depth || range[1] < depth - radius) return false;
+        const float* plane = reinterpret_cast<const float*>(view);
+        for (int i = 0; i < 4; i++, plane += 4)
+            if (!(fmaf(plane[2], p[2], fmaf(plane[1], p[1], plane[0] * p[0])) - plane[3] < radius)) return false;
+        return true;
+    }
 }
 
 void StartCamera() {
@@ -157,7 +187,7 @@ void* kc_camera_param(void* owner, const char* name) {
     void* comps = owner && name ? Field<void*>(owner, game::ActorComponent) : nullptr;
     void* camera = comps ? Field<void*>(comps, kc::NodeCameraComponent) : nullptr;
     void* object = camera ? Field<void*>(camera, kc::CameraParamObject) : nullptr;
-    void* map = object ? At<void* (*)(void*)>(game::CameraParams)(object) : nullptr;
+    void* map = object ? kc::ParamsOf(object) : nullptr;
     return map ? At<void* (*)(void*, const char**)>(game::CameraParamFind)(map, &name) : nullptr;
 }
 
@@ -175,7 +205,7 @@ bool kc_camera(float eye[3], float target[3], float up[3], float* fovy) {
 
 bool kc_in_view(const float pos[3], float radius) {
     char* state = static_cast<char*>(kc::Global(game::BalanceModule));
-    return state && pos && (At<uint32_t (*)(void*, const float*, float)>(game::InView)(state + kc::View, pos, radius) & 1);
+    return state && pos && kc::InView(state + kc::View, pos, radius);
 }
 
 bool kc_world_to_ndc(const float pos[3], float aspect, float out[3]) {

@@ -580,11 +580,11 @@ namespace kc::game {
     constexpr Ver LocationName = {0x172f6b8, 0x1fb7758};      // (location UI) -> name record; the first word is the char*
 
     // render layers
-    constexpr uintptr_t Fog = 0x11e5cb0;                  // (wm, speed, density, y density, near, far)
-    constexpr uintptr_t LayerGlobal = 0x4726148;          // global (value); (value)+0x28 is the layer manager
-    constexpr uintptr_t LayerLookup = 0x7853a0;           // (manager, layer tag) -> layer object or null, takes manager+0x120
-    constexpr uintptr_t LayerTags = 0x4698f08;            // layer tag table: u32 count at +0, u32 array pointer at +8
-    constexpr uintptr_t LayerTagsReady = 0x4698f18;       // byte, acquire-loaded before the table is read
+    constexpr Ver Fog = {0x11e5cb0, 0x21cf028};                  // (wm, speed, density, y density, near, far)
+    constexpr Ver LayerGlobal = {0x4726148, 0x3adade8};          // global (value); (value)+0x28 is the layer manager
+    constexpr Ver LayerLookup = {0x7853a0, 0x2b3ede8};           // (manager, layer tag) -> layer object or null, takes manager+0x120
+    constexpr Ver LayerTags = {0x4698f08, 0x3a4e380};            // layer tag table: u32 count at +0, u32 array pointer at +8
+    constexpr Ver LayerTagsReady = {0x4698f18, 0x3a4e390};       // byte, acquire-loaded before the table is read
 
     // player
     constexpr Ver MainChooser = {0x217c41c, 0x32570};      // player AI chooser; x0 = the selector node it runs for
@@ -714,22 +714,22 @@ namespace kc::game {
     constexpr Ver AdventureRefresh = {0x1a3fe90, 0x2072f04};   // (adventure list screen, index, mode 0) refresh after an unlock
 
     // camera
-    constexpr uintptr_t CameraCopy = 0xa6ce94;          // camera manager calc, before its copy to the render camera (x19 = manager component)
-    constexpr uintptr_t CameraModeStore = 0x1237024;    // switcher, after its mode store (x19 = node, w9 = mode)
-    constexpr uintptr_t ShakeRequest = 0x12eca68;       // (camera mgr, request) -> handle or -1
-    constexpr uintptr_t ShakeStop = 0x1ccd8b4;          // (camera mgr, handle, fade)
-    constexpr uintptr_t InView = 0xa2cc0c;              // (view, pos, radius) -> bool
-    constexpr uintptr_t CameraSetTarget = 0x1bd5ab8;    // ExecuteCameraSetTarget body (node)
-    constexpr uintptr_t CameraNearFar = 0x289ef18;      // SetTargetNearFar update (node)
-    constexpr uintptr_t CameraDof = 0x1bd5214;          // SetDof update (node)
-    constexpr uintptr_t CameraCoCDof = 0x1bd4e44;       // SetCoCDof update (node)
-    constexpr uintptr_t CameraMoveToTarget = 0x1bd3e30; // MoveToTargetPos update (node)
-    constexpr uintptr_t CameraProjNode = 0x125281c;     // default projection update (GameCamera), reads the block
-    constexpr uintptr_t CameraProjGate = 0x4633830;     // GOT: the guard byte of the projection block's gate (0x46a6078)
-    constexpr uintptr_t CameraProjKey = 0x4633838;      // GOT: the gate key (0x46a6070)
-    constexpr uintptr_t DegreesToRadians = 0x3811e28;   // float pi / 180
-    constexpr uintptr_t CameraParams = 0x10b6c20;       // (camera parameter object) -> its Params map
-    constexpr uintptr_t CameraParamFind = 0x6d5c30;     // (Params map, const char** name) -> entry, NULL when missing
-    constexpr uintptr_t CameraParamBlock = 0xe718b8;    // (chase entry) -> its own block or the one it inherits; Fovy (degrees) first
-    constexpr uintptr_t UiWorldToScreen = 0xd3b0e0;     // lock-on marker projection (out[2], pos[3], out depth or NULL) -> bool, layout units
+    constexpr Ver CameraCopy = {0xa6ce94, 0x715d90};          // camera manager calc, before its copy to the render camera (x19 = manager component)
+    constexpr Ver CameraModeStore = {0x1237024, 0xd85e74};    // switcher, after its mode store (x19 = node, w9 = mode)
+    constexpr Ver ShakeRequest = {0x12eca68, 0x18b290c};       // (camera mgr, request) -> handle or -1
+    constexpr Ver ShakeStop = {0x1ccd8b4, 0x18b2c30};          // (camera mgr, handle, fade)
+    constexpr Ver InView = {0xa2cc0c, 0};              // (view, pos, radius) -> bool
+    constexpr Ver CameraSetTarget = {0x1bd5ab8, 0x224c91c};    // ExecuteCameraSetTarget body (node)
+    constexpr Ver CameraNearFar = {0x289ef18, 0x224d2c0};      // SetTargetNearFar update (node)
+    constexpr Ver CameraDof = {0x1bd5214, 0x224c4b0};          // SetDof update (node)
+    constexpr Ver CameraCoCDof = {0x1bd4e44, 0x224c2fc};       // SetCoCDof update (node)
+    constexpr Ver CameraMoveToTarget = {0x1bd3e30, 0x224b2c0}; // MoveToTargetPos update (node)
+    constexpr Ver CameraProjNode = {0x125281c, 0xb43f20};     // default projection update (GameCamera), reads the block
+    constexpr Ver CameraProjGate = {0x4633830, 0x3964028};     // GOT: the guard byte of the projection block's gate (0x46a6078)
+    constexpr Ver CameraProjKey = {0x4633838, 0x3964020};      // GOT: the gate key (0x46a6070)
+    constexpr Ver DegreesToRadians = {0x3811e28, 0x2d02604};   // float pi / 180
+    constexpr Ver CameraParams = {0x10b6c20, 0};       // (camera parameter object) -> its Params map
+    constexpr Ver CameraParamFind = {0x6d5c30, 0x51d250};     // (Params map, const char** name) -> entry, NULL when missing
+    constexpr Ver CameraParamBlock = {0xe718b8, 0x189b4e8};    // (chase entry) -> its own block or the one it inherits; Fovy (degrees) first
+    constexpr Ver UiWorldToScreen = {0xd3b0e0, 0x6dfbc0};     // lock-on marker projection (out[2], pos[3], out depth or NULL) -> bool, layout units
 }

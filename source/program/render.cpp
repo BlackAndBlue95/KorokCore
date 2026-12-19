@@ -4,7 +4,8 @@ namespace kc {
 namespace {
     constexpr uintptr_t TagIds = 8;
     constexpr uintptr_t RootLayers = 0x28;
-    constexpr uintptr_t LayerOwner = 0x20, LayerBits = 0x88, OwnerMutex = 0x488;
+    constexpr uintptr_t LayerOwner = 0x20, LayerBits = 0x88;
+    constexpr game::Ver OwnerMutex = {0x488, 0x460};
     constexpr uint16_t Visible = 1;
 
     bool KnownTag(uint32_t tag) {
@@ -26,7 +27,9 @@ namespace game = kc::game;
 bool kc_fog(int32_t change_speed, float density, float y_density, float near_min, float far_min) {
     void* wm = *At<void**>(game::WorldMgr);
     if (!wm) return false;
-    At<void (*)(void*, int32_t, float, float, float, float)>(game::Fog)(wm, change_speed, density, y_density, near_min, far_min);
+    // 1.4.3 tests the whole register, so the speed goes in zero-extended
+    const uint64_t speed = static_cast<uint32_t>(change_speed);
+    At<void (*)(void*, uint64_t, float, float, float, float)>(game::Fog)(wm, speed, density, y_density, near_min, far_min);
     return true;
 }
 
