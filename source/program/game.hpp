@@ -280,42 +280,42 @@ namespace kc::game {
     constexpr Ver TextureKey = {0, 0x20da82c};
 
     // effects
-    constexpr uintptr_t EffectHolder = 0x1066da0;      // (actor) -> [actor+0x228] + 0x68, 0 if none
-    constexpr uintptr_t EffectEmit = 0x9ffe64;         // (XLink user, const char* key, handle*, 0); user+0x19 & 0x8 picks the Effect manager
-    constexpr uintptr_t EffectMove = 0x1daf314;        // (handle*, vec3 pos, vec3 scale)
-    constexpr uintptr_t EffectMatrix = 0x13b1bd0;      // (handle*, mat34*, vec3 scale)
-    constexpr uintptr_t EffectFade = 0xb94c7c;         // (handle*, int frames)
-    constexpr uintptr_t EffectFadeByKey = 0xaf78bc;    // (handle*, int frames)
-    constexpr uintptr_t EffectKill = 0xbbccac;         // (handle*)
-    constexpr uintptr_t EffectProperty = 0x698a0c;     // (holder, u32 property hash, s32 value)
-    constexpr uintptr_t FxPools = 0x462f290, FxSizes = 0x462f298;   // GOT: per handle type, the instance array and the instance size
+    constexpr Ver EffectHolder = {0x1066da0, 0x2af5338};      // (actor) -> [actor+0x228] + 0x68, 0 if none
+    constexpr Ver EffectEmit = {0x9ffe64, 0x340980};         // (XLink user, const char* key, handle*, 0); user+0x19 & 0x8 picks the Effect manager
+    constexpr Ver EffectMove = {0x1daf314, 0x24382c4};        // (handle*, vec3 pos, vec3 scale)
+    constexpr Ver EffectMatrix = {0x13b1bd0, 0x18fd7bc};      // (handle*, mat34*, vec3 scale)
+    constexpr Ver EffectFade = {0xb94c7c, 0x6e34e8};         // (handle*, int frames)
+    constexpr Ver EffectFadeByKey = {0xaf78bc, 0xab5b6c};    // (handle*, int frames)
+    constexpr Ver EffectKill = {0xbbccac, 0xc89fb4};         // (handle*)
+    constexpr Ver EffectProperty = {0x698a0c, 0x2b7b1f0};     // (holder, u32 property hash, s32 value)
+    constexpr Ver FxPools = {0x462f290, 0x395f388}, FxSizes = {0x462f298, 0x395f390};   // GOT: per handle type, the instance array and the instance size
 
     // sound
-    constexpr uintptr_t AudioObject = 0x463a368;       // GOT: holds the address of the audio object variable (0x47198c8)
-    constexpr uintptr_t AudioVolume = 0xf300ec;        // (audio, float 0..128, int bus 0..2)
-    constexpr uintptr_t BgmOwnerFn = 0x1c950dc;        // () -> the BGM owner; its +0x38 is the BGM module
-    constexpr uintptr_t BgmStart = 0x1c95104;          // (BGM module, const char** name, sret handle)
-    constexpr uintptr_t BgmStop = 0x19fb958;           // (handle*): the object in handle+0 is stopped
-    constexpr uintptr_t BgmStopByName = 0x1a23d94;     // (BGM player, const char** name, int fade)
-    constexpr uintptr_t BgmPlayerFn = 0xd9ec98;         // () -> the BGM player module that stop-by-name takes
-    constexpr uintptr_t BgmSceneOff = 0x1ec2c2c;       // ()
-    constexpr uintptr_t BgmTableOwner = 0x1017a44;     // () -> owner of the BGM table at +0x38
-    constexpr uintptr_t BgmFind = 0x101765c;           // (table, void** entry, u32 hash) -> bool
-    constexpr uintptr_t BgmSetS32 = 0x1138d48;         // (void** entry, u32 property hash, s32 value)
-    constexpr uintptr_t HolderPlay = 0xbbc7c0;         // (holder, const char** key, handle pair*, mode): 0 effect, 1 sound, 2 both; queues the link's calc
-    constexpr uintptr_t HoldFind = 0xa3aa78;           // (XLink user, const char* key, handle*, hold kind, 0): starts key unless the handle still plays it
-    constexpr uintptr_t HoldMark = 0xa3a970;           // (handle*): queues the instance's calc for this frame
-    constexpr uintptr_t HoldKind = 0x46356e8;          // GOT: the kind the game's hold call passes
+    constexpr Ver AudioObject = {0x463a368, 0x396b508};       // GOT: holds the address of the audio object variable (0x47198c8)
+    constexpr Ver AudioVolume = {0xf300ec, 0x9be880};        // (audio, float 0..128, int bus 0..2)
+    constexpr Ver BgmOwnerFn = {0x1c950dc, 0x29121b8};        // () -> the BGM owner; its +0x38 is the BGM module
+    constexpr Ver BgmStart = {0x1c95104, 0x290c234};          // (BGM module, const char** name, sret handle)
+    constexpr Ver BgmStop = {0x19fb958, 0x2904864};           // (handle*): the object in handle+0 is stopped
+    constexpr Ver BgmStopByName = {0x1a23d94, 0x2053c98};     // (BGM player, const char** name, int fade)
+    constexpr Ver BgmPlayerFn = {0xd9ec98, 0xcfde2c};         // () -> the BGM player module that stop-by-name takes
+    constexpr Ver BgmSceneOff = {0x1ec2c2c, 0x28c6d9c};       // ()
+    constexpr Ver BgmTableOwner = {0x1017a44, 0xb6d180};     // () -> owner of the BGM table at +0x38
+    constexpr Ver BgmFind = {0x101765c, 0xbc3138};           // (table, void** entry, u32 hash) -> bool
+    constexpr Ver BgmSetS32 = {0x1138d48, 0xc900e0};         // (void** entry, u32 property hash, s32 value)
+    constexpr Ver HolderPlay = {0xbbc7c0, 0x6d24a4};         // (holder, const char** key, handle pair*, mode): 0 effect, 1 sound, 2 both; queues the link's calc
+    constexpr Ver HoldFind = {0xa3aa78, 0x4db2c0};           // (XLink user, const char* key, handle*, hold kind, 0): starts key unless the handle still plays it
+    constexpr Ver HoldMark = {0xa3a970, 0x4d9fb0};           // (handle*): queues the instance's calc for this frame
+    constexpr Ver HoldKind = {0x46356e8, 0x3966060};          // GOT: the kind the game's hold call passes
     constexpr uintptr_t ScreenSoundVt = 0x278;         // screen vtable slot: (screen, const char* sound key)
-    constexpr uintptr_t VoiceManager = 0xfa853c;       // () -> the first live entry of the manager list at 0x46a4100 (0 if none)
-    constexpr uintptr_t VoiceStart = 0x1a1b2d0;        // (voices, evtm name, cue, u32 0, const char* "", u32 0); the return value is not used
-    constexpr uintptr_t EmptyString = 0x462e1b8;       // GOT: holds the address of the game's empty string
-    constexpr uintptr_t EventMgr = 0x47258c8;          // global: the event manager
+    constexpr Ver VoiceManager = {0xfa853c, 0x1a30334};       // () -> the first live entry of the manager list at 0x46a4100 (0 if none)
+    constexpr Ver VoiceStart = {0x1a1b2d0, 0x2049288};        // (voices, evtm name, cue, u32 0, const char* "", u32 0); the return value is not used
+    constexpr Ver EmptyString = {0x462e1b8, 0x395db78};       // GOT: holds the address of the game's empty string
+    constexpr Ver EventMgr = {0x47258c8, 0x3ada558};          // global: the event manager
     constexpr uintptr_t EventMetaCount = 0xeb0, EventMetaEntries = 0xeb8, EventMetaList = 0x58;   // list object +0x58 of the event manager: entry count, entry array
-    constexpr uintptr_t MetaLoaderGot = 0x462fe48;     // GOT: holds the address of the loader variable (0x46ba270); its object +0x38 is the metadata manager
+    constexpr Ver MetaLoaderGot = {0x462fe48, 0x395f900};     // GOT: holds the address of the loader variable (0x46ba270); its object +0x38 is the metadata manager
     constexpr uintptr_t MetaLoaderField = 0x38;
-    constexpr uintptr_t MetaLoad = 0x1033270;          // (metadata manager, sead string*) -> the loaded resource, NULL until it is ready
-    constexpr uintptr_t MessageSystem = 0x1dd8204;     // () -> the message system (once-initialised getter)
+    constexpr Ver MetaLoad = {0x1033270, 0xb12f9c};          // (metadata manager, sead string*) -> the loaded resource, NULL until it is ready
+    constexpr Ver MessageSystem = {0x1dd8204, 0x245fec4};     // () -> the message system (once-initialised getter)
     constexpr uintptr_t MetaStartSlot = 0x78;          // metadata entry vtable: start after the bind (vt+0 takes the message system)
 
     // screens
