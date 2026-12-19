@@ -496,7 +496,7 @@ namespace kc::game {
 
     // world
     constexpr uintptr_t WorldMgr = 0x46cdf78;             // WorldMgr global (its value is the manager)
-    constexpr uintptr_t WorldRoot = 0x4696d88;            // terrain world global (value); the terrain manager is world+0x70
+    constexpr Ver WorldRoot = {0x4728850, 0x3add550};     // terrain world global (value); the terrain manager is world+0x70
     constexpr uintptr_t FieldRoot = 0x46b5f80;            // global; +0x128 holds the field state: the locational light, the map field mask
     constexpr uintptr_t MainFieldName = 0x373f3dd;        // "MainField"
     constexpr uintptr_t SetClock = 0x110f958;             // (request, immediate, day, seconds); request = WM+0x98
