@@ -9,6 +9,18 @@ namespace {
     constexpr uintptr_t ActorComponents = 0x228, LogicRoot = 0x180, LogicBoard = 0x30;
     constexpr uintptr_t BoardEnabled = 0x980;
     constexpr uint8_t BoardWritable = 4;
+    constexpr uintptr_t BoolCount = 0x198, BoolData = 0x1a0, BoolQueue = 0x990;
+
+    int32_t BoolIndex(void* board, uint32_t key) { return At<int32_t (*)(void*, uint32_t, int, int)>(game::LogicBoolIndex)(board, key, 1, 0); }
+
+    // 1.4.3 inlines the bool lookup: the key's index, checked against the section's count
+    const uint8_t* BoolValue(void* board, uint32_t key) {
+        if (game::LogicBoolValue) return At<const uint8_t* (*)(void*, uint32_t)>(game::LogicBoolValue)(board, key);
+        const int32_t i = BoolIndex(board, key);
+        if (i < 0 || Field<int32_t>(board, BoolCount) <= i) return nullptr;
+        const uint8_t* data = Field<const uint8_t*>(board, BoolData);
+        return data ? data + i : nullptr;
+    }
 
     // a Logic node reaches its instance board through node+8 (the instance) and instance+0x20
     constexpr uintptr_t NodeInstance = 0x8, InstanceBoard = 0x20;
@@ -93,7 +105,7 @@ bool kc_logic_flag_get_typed(void* owner, int type, const char* name, bool* out)
     if (type != KC_BB_SHARED) return false;
     void* board = kc::LogicBoardOf(owner);
     if (!board) return false;
-    const uint8_t* v = At<const uint8_t* (*)(void*, uint32_t)>(game::LogicBoolValue)(board, kc::Hash(name));
+    const uint8_t* v = kc::BoolValue(board, kc::Hash(name));
     if (!v) return false;
     *out = *v != 0;
     return true;
@@ -111,9 +123,11 @@ bool kc_logic_flag_set_typed(void* owner, int type, const char* name, bool value
     void* board = kc::LogicBoardOf(owner);
     if (!board || !(Field<uint8_t>(board, kc::BoardEnabled) & kc::BoardWritable)) return false;
     const uint32_t key = kc::Hash(name);
-    if (At<int32_t (*)(void*, uint32_t, int, int)>(game::LogicBoolIndex)(board, key, 1, 0) < 0) return false;
+    const int32_t index = kc::BoolIndex(board, key);
+    if (index < 0) return false;
     const uint8_t v = value;
-    At<void (*)(void*, uint32_t, const uint8_t*)>(game::LogicBoolSet)(board, key, &v);
+    if (game::LogicBoolSet) At<void (*)(void*, uint32_t, const uint8_t*)>(game::LogicBoolSet)(board, key, &v);
+    else At<void (*)(void*, int32_t, const uint8_t*)>(game::LogicBoolQueue)(Field<void*>(board, kc::BoolQueue), index, &v);
     return true;
 }
 
@@ -122,6 +136,7 @@ int kc_on_logic_run(kc_plugin* p, kc_logic_fn fn, void* user) {
     if (r != KC_OK || kc::logicRun.count != 1) return r;
     int armed = kc::AddInline(&kc::core, game::LogicRunActor, kc::CoreOrder, kc::LogicRunSite, nullptr);
     if (armed == KC_OK) armed = kc::AddInline(&kc::core, game::LogicRunActorUpdate, kc::CoreOrder, kc::LogicRunSite, nullptr);
+    if (armed == KC_OK && game::build == game::Build::V143) armed = kc::ForceSlotCall(game::ActorUpdateInlined);
     if (armed != KC_OK) kc::logicRun.count = 0;
     return armed;
 }

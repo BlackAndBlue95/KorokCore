@@ -36,7 +36,7 @@ namespace {
     };
     static_assert(offsetof(Entry, factory) == 8 && offsetof(Entry, link) == 0x10);
 
-    constexpr uintptr_t Donors[] = {
+    constexpr game::Ver Donors[] = {
         game::ActionVtable, game::QueryVtable, game::ExecuteVtable, game::SelectorVtable,
         game::HoldVtable, game::TriggerVtable, game::OperateVtable, game::PulseAndVtable, game::PulseOrVtable,
     };
@@ -226,8 +226,8 @@ namespace {
             v[EnterSlot / 8] = reinterpret_cast<void*>(Enter);
             v[UpdateSlot / 8] = reinterpret_cast<void*>(Update);
             v[LeaveSlot / 8] = reinterpret_cast<void*>(Leave);
-            v[ResultSlot / 8] = reinterpret_cast<void*>(game::NodeResult);
-            v[SetupSlot / 8] = reinterpret_cast<void*>(game::NodeSetup);
+            v[ResultSlot / 8] = At<void*>(game::NodeResult);
+            v[SetupSlot / 8] = At<void*>(game::NodeSetup);
             break;
         case KC_NODE_SELECTOR:
             v[ExecuteSlot / 8] = reinterpret_cast<void*>(Pick);

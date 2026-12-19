@@ -1,6 +1,7 @@
 #include <cstring>
 
 #include "core.hpp"
+#include "hash.hpp"
 
 namespace kc {
 namespace {
@@ -132,9 +133,9 @@ namespace {
         }
     }
 
-    // after the actor's animation step: x19 is the step
-    void AnimStepped(kc_regs* r, void*) {
-        void* step = reinterpret_cast<void*>(r->x[19]);
+    // after the actor's animation step; user is the register that holds the step
+    void AnimStepped(kc_regs* r, void* user) {
+        void* step = reinterpret_cast<void*>(r->x[reinterpret_cast<uintptr_t>(user)]);
         void* actor = Field<void*>(step, StepActor);
         void* as = actor ? At<void* (*)(void*)>(game::AsOf)(actor) : nullptr;
         if (as) Scan(actor, as);
@@ -167,12 +168,6 @@ namespace {
 
     bool ValidSlot(void* as, int32_t slot) { return as && slot >= 0 && slot < Field<int32_t>(as, AsSlotCount); }
 
-    uint32_t NameHash(const char* s) {
-        uint32_t h = 0;
-        const char* n = s;
-        At<void (*)(uint32_t*, const char**)>(game::NameHash)(&h, &n);
-        return h;
-    }
 }
 }
 
@@ -296,8 +291,8 @@ bool kc_look_at(void* actor, const float target[3]) {
     if (!arbiter) return false;
     static uint32_t head, variation;
     if (!head) {
-        head = kc::NameHash("Head");
-        variation = kc::NameHash("Default");
+        head = kc::Hash("Head");
+        variation = kc::Hash("Default");
     }
     if (!target) {
         const uint32_t off[3] = {head, 1, 2};
@@ -314,7 +309,7 @@ bool kc_look_update(void* actor, const float target[3]) {
     void* arbiter = table ? Field<void*>(table, kc::LookArbiter) : nullptr;
     if (!arbiter) return false;
     static uint32_t head;
-    if (!head) head = kc::NameHash("Head");
+    if (!head) head = kc::Hash("Head");
     // the look node's own update leaves the variation unset
     kc::LookRequest request = {head, 0, 1, {target[0], target[1], target[2]}, {}, 2};
     At<void (*)(void*, kc::LookRequest*)>(kc::game::LookUpdate)(arbiter, &request);
@@ -322,7 +317,7 @@ bool kc_look_update(void* actor, const float target[3]) {
 }
 
 bool kc_look_ik(void* actor, const char* key, const float target[3]) {
-    void* ik = actor && key && target ? kc::LookIk(actor, kc::NameHash(key)) : nullptr;
+    void* ik = actor && key && target ? kc::LookIk(actor, kc::Hash(key)) : nullptr;
     if (!ik) return false;
     if (!(At<uint32_t (*)(void*)>(kc::game::LookIkRunning)(ik) & 1)) At<void (*)(void*, uint32_t)>(kc::game::LookIkOn)(ik, 1);
     At<void (*)(void*, const float*)>(kc::game::LookIkTarget)(ik, target);
@@ -332,10 +327,11 @@ bool kc_look_ik(void* actor, const char* key, const float target[3]) {
 int kc_on_anim_event(kc_plugin* p, kc_anim_event_fn fn, void* user) {
     int r = kc::On(p, kc::animEvent, 0, fn, user);
     if (r != KC_OK || kc::animEvent.count != 1) return r;
-    if ((r = kc::AddInline(&kc::core, kc::game::AnimStepEnd, kc::CoreOrder, kc::AnimStepped, nullptr)) != KC_OK ||
-        (r = kc_on_actor_deleting(p, kc::EvictActor, nullptr)) != KC_OK) {
-        kc::animEvent.count = 0;
-        return r;
-    }
-    return KC_OK;
+    r = kc::AddInline(&kc::core, kc::game::AnimStepEnd, kc::CoreOrder, kc::AnimStepped,
+                      reinterpret_cast<void*>(uintptr_t(kc::game::AnimStepReg)));
+    if (r == KC_OK && kc::game::AnimStepInlined)
+        r = kc::AddInline(&kc::core, kc::game::AnimStepInlined, kc::CoreOrder, kc::AnimStepped, reinterpret_cast<void*>(19));
+    if (r == KC_OK) r = kc_on_actor_deleting(p, kc::EvictActor, nullptr);
+    if (r != KC_OK) kc::animEvent.count = 0;
+    return r;
 }

@@ -118,18 +118,18 @@ namespace kc::game {
     constexpr const char* TemporarySave = "TemporaryGame.sav";   // file 0 when the game saves outside a slot
 
     // AINB node classes
-    constexpr uintptr_t NodeRegistry = 0x76c224;      // () -> the static list every class registers on
-    constexpr uintptr_t NodeListPush = 0x750854;      // (list, link)
-    constexpr uintptr_t BuildNodeTable = 0x11b6f20;   // the AI module moves the list into its lookup table
-    constexpr uintptr_t NodeKeys = 0x471bc50, NodeFactories = 0x471bc58, NodeCapacity = 0x471bc64;
-    constexpr uintptr_t ActionVtable = 0x44973d8;     // OneShotDeathRequestDeath
-    constexpr uintptr_t QueryVtable = 0x452f6f0;      // QueryGetLife
-    constexpr uintptr_t HeapRoot = 0x462deb0, ThreadHeapSlot = 0x462dee0;   // GOT
-    constexpr uintptr_t ThreadData = 0x2b17ae0, AllocNoHeap = 0x74c150;
-    constexpr uintptr_t NodeActor = 0xe8a138;
-    constexpr uintptr_t BindIn[] = {0x7a6c48, 0x788b1c, 0x7e1170, 0x789514, 0x808218};   // (node, &name, slot, 1, 0)
-    constexpr uintptr_t BindOut[] = {0x752134, 0x7c63d8, 0x7c6130, 0x7c6670, 0x78aef8};  // (node, &name, slot, 1)
-    constexpr uintptr_t OutBool = 0xdfeb08, OutInt = 0xfd0ec4, OutFloat = 0x110b6d0, OutString = 0x116b6d4, OutVec3 = 0xea1284;
+    constexpr Ver NodeRegistry = {0x76c224, 0x21b40};      // () -> the static list every class registers on
+    constexpr Ver NodeListPush = {0x750854, 0xac64};      // (list, link)
+    constexpr Ver BuildNodeTable = {0x11b6f20, 0xcf95b4};   // the AI module moves the list into its lookup table
+    constexpr Ver NodeKeys = {0x471bc50, 0x3ad0768}, NodeFactories = {0x471bc58, 0x3ad0770}, NodeCapacity = {0x471bc64, 0x3ad077c};
+    constexpr Ver ActionVtable = {0x44973d8, 0x37e0260};     // OneShotDeathRequestDeath
+    constexpr Ver QueryVtable = {0x452f6f0, 0x38788c0};      // QueryGetLife
+    constexpr Ver HeapRoot = {0x462deb0, 0x395da80}, ThreadHeapSlot = {0x462dee0, 0x396f7a8};   // GOT
+    constexpr Ver ThreadData = {0x2b17ae0, 0x2bb74c0}, AllocNoHeap = {0x74c150, 0x1510};
+    constexpr Ver NodeActor = {0xe8a138, 0xb58158};
+    constexpr Ver BindIn[] = {{0x7a6c48, 0x28fe0}, {0x788b1c, 0x1cc244}, {0x7e1170, 0x15a20}, {0x789514, 0x23ea64}, {0x808218, 0x1fa7d0}};   // (node, &name, slot, 1, 0)
+    constexpr Ver BindOut[] = {{0x752134, 0x130b0}, {0x7c63d8, 0x19f448}, {0x7c6130, 0x2d420}, {0x7c6670, 0x545650}, {0x78aef8, 0x2d100}};  // (node, &name, slot, 1)
+    constexpr Ver OutBool = {0xdfeb08, 0xaecd98}, OutInt = {0xfd0ec4, 0xb5239c}, OutFloat = {0x110b6d0, 0xb9b818}, OutString = {0x116b6d4, 0xca9714}, OutVec3 = {0xea1284, 0xaece30};
 
     // combat
     constexpr uintptr_t ShotInit = 0x133e520;           // (shot request, type, offset[3], key[12])
@@ -456,25 +456,26 @@ namespace kc::game {
     constexpr Ver PauseMaskErase = {0x7fc9e0, 0x672540};     // (actor, mask id) -> bool
 
     // anim
-    constexpr uintptr_t AnimStepEnd = 0x639f14;        // actor step, after the animation call returns (x19 = step)
-    constexpr uintptr_t AsOf = 0x1082400;              // (actor) -> the AS object
-    constexpr uintptr_t AsSlotCommand = 0xd2881c;      // (AS, slot) -> name of the command playing on slot
-    constexpr uintptr_t AsFrame = 0x1345e1c;           // (AS, slot) -> float
-    constexpr uintptr_t AsLength = 0x6b604c;           // (AS, slot) -> float
-    constexpr uintptr_t AsSetFrame = 0x1122d78;        // (actor, slot, float frame, all slots)
-    constexpr uintptr_t AsSetRate = 0x6c9d7c;          // (AS, slot, float rate)
-    constexpr uintptr_t AsSlotRecord = 0x10dc754;      // (AS, slot) -> event record
-    constexpr uintptr_t HoldType = 0x1320010;          // (record, hold entry) -> event type
-    constexpr uintptr_t TriggerType = 0x1420be4;       // (record, trigger entry) -> event type
-    constexpr uintptr_t ModelOf = 0xbade58;            // (actor) -> the model
-    constexpr uintptr_t BoneIndex = 0x1115664;         // (model, const char**) -> bone << 16 | unit, 0xffff = missing
-    constexpr uintptr_t NameHash = 0x7af32c;           // (u32* out, const char** name)
-    constexpr uintptr_t LookActivate = 0x101ee28;      // (look IK arbiter, request)
-    constexpr uintptr_t LookDeactivate = 0x11b257c;    // (look IK arbiter, {controller, 1, mode})
-    constexpr uintptr_t LookUpdate = 0x1320db4;        // (look IK arbiter, request): moves the target of an active look
-    constexpr uintptr_t LookIkRunning = 0x69dae4;      // (look IK controller) -> bool
-    constexpr uintptr_t LookIkOn = 0x6a171c;           // (look IK controller, 1)
-    constexpr uintptr_t LookIkTarget = 0x69d8b4;       // (look IK controller, const float target[3]), kept at +0x20
+    constexpr Ver AnimStepEnd = {0x639f14, 0x34b260};        // actor step, after the animation call returns (step in AnimStepReg)
+    constexpr Ver AnimStepReg = {19, 8};
+    constexpr Ver AnimStepInlined = {0, 0x423338};     // the same step inlined into another caller (x19)
+    constexpr Ver AsOf = {0x1082400, 0xba8ed0};              // (actor) -> the AS object
+    constexpr Ver AsSlotCommand = {0xd2881c, 0x2ad40c};      // (AS, slot) -> name of the command playing on slot
+    constexpr Ver AsFrame = {0x1345e1c, 0x2934a74};           // (AS, slot) -> float
+    constexpr Ver AsLength = {0x6b604c, 0x29345b0};           // (AS, slot) -> float
+    constexpr Ver AsSetFrame = {0x1122d78, 0xc74e44};        // (actor, slot, float frame, all slots)
+    constexpr Ver AsSetRate = {0x6c9d7c, 0x2934950};          // (AS, slot, float rate)
+    constexpr Ver AsSlotRecord = {0x10dc754, 0x29359d8};      // (AS, slot) -> event record
+    constexpr Ver HoldType = {0x1320010, 0x293b0b0};          // (record, hold entry) -> event type
+    constexpr Ver TriggerType = {0x1420be4, 0x293b090};       // (record, trigger entry) -> event type
+    constexpr Ver ModelOf = {0xbade58, 0xba8854};            // (actor) -> the model
+    constexpr Ver BoneIndex = {0x1115664, 0x1bab10};         // (model, const char**) -> bone << 16 | unit, 0xffff = missing
+    constexpr Ver LookActivate = {0x101ee28, 0x1bae4ac};      // (look IK arbiter, request)
+    constexpr Ver LookDeactivate = {0x11b257c, 0x9694f8};    // (look IK arbiter, {controller, 1, mode})
+    constexpr Ver LookUpdate = {0x1320db4, 0x1bae540};        // (look IK arbiter, request): moves the target of an active look
+    constexpr Ver LookIkRunning = {0x69dae4, 0x29609e4};      // (look IK controller) -> bool
+    constexpr Ver LookIkOn = {0x6a171c, 0x4e74cc};           // (look IK controller, 1)
+    constexpr Ver LookIkTarget = {0x69d8b4, 0x2960938};       // (look IK controller, const float target[3]), kept at +0x20
 
     // actor messages
     constexpr Ver DeliverNormal = {0x12c1454, 0x2b774a8};     // Transceiver calc: receiver->vt+0x20 call, x0 receiver, x1 message
@@ -484,45 +485,48 @@ namespace kc::game {
     constexpr Ver BlockAlloc = {0x9972b0, 0x3e1f70};         // (size, heap, unused) -> block from heap->vt+0x30 with align 8
 
     // nodes
-    constexpr uintptr_t NodeChild = 0x759d70;            // (node, const char** name, required) -> child index, 0xff if none
-    constexpr uintptr_t NodeSwitch = 0x93d098;           // (node, child index): leaves the current child, enters this one
-    constexpr uintptr_t NodeSwitchTo = 0x93d138;         // (node, child index, flag) the switch itself; the player's selectors call it directly
+    constexpr Ver NodeChild = {0x759d70, 0x283c0};            // (node, const char** name, required) -> child index, 0xff if none
+    constexpr Ver NodeSwitch = {0x93d098, 0xcc4a30};           // (node, child index): leaves the current child, enters this one
+    constexpr Ver NodeSwitchInlined = {0, 0xcc4a70};   // 1.4.3: the same switch inlined into NodeSwitch, past its checks
+    constexpr Ver NodeSwitchTo = {0x93d138, 0x244be0};         // (node, child index, flag) the switch itself; the player's selectors call it directly
     constexpr uintptr_t NodeDefinition = 0x98;           // vt offset: (node) -> definition, child count byte at +0x94
-    constexpr uintptr_t NodeResult = 0x27e37f4;          // (node) -> state >> 30, the default result (+0x78)
-    constexpr uintptr_t NodeSetup = 0x75b608;           // the default setup (+0xe8)
-    constexpr uintptr_t ExecuteVtable = 0x4427800;       // ExecuteGenericDummyAction
-    constexpr uintptr_t SelectorVtable = 0x45b46b8;      // SelectorU32
-    constexpr uintptr_t HoldVtable = 0x4381a08;          // NodeBaseHold
-    constexpr uintptr_t TriggerVtable = 0x4381c70;       // NodeBaseTrigger
-    constexpr uintptr_t OperateVtable = 0x4381b40;       // NodeBaseOperate
-    constexpr uintptr_t PulseAndVtable = 0x4382290;      // OperateANDPulse
-    constexpr uintptr_t PulseOrVtable = 0x4382fb8;       // OperateORPulse
-    constexpr uintptr_t BindPointerIn = 0x801b18;        // (node, &name, slot, 1, 0, 0)
-    constexpr uintptr_t BindPointerOut = 0x78aca8;       // (node, &name, slot, 1, 0)
-    constexpr uintptr_t BindImmediate[] = {0x76e110, 0x76dd60, 0x805190, 0x7bbff8, 0xf69420};   // (node, &name, slot, 1, 0): bool, int, float, string, vec3 (def +0x20/+0x24)
-    constexpr uintptr_t ActorLinkVtable = 0x42d6478;     // the 0x48-byte ActorLink of an output
-    constexpr uintptr_t LinkClear = 0x9de880;            // (link)
-    constexpr uintptr_t PointerPublish = 0x129aa24;      // (&slot, value): writes the output's target
+    constexpr Ver NodeResult = {0x27e37f4, 0x22e84};          // (node) -> state >> 30, the default result (+0x78)
+    constexpr Ver NodeSetup = {0x75b608, 0x2e0728};           // the default setup (+0xe8)
+    constexpr Ver ExecuteVtable = {0x4427800, 0x3770628};       // ExecuteGenericDummyAction
+    constexpr Ver SelectorVtable = {0x45b46b8, 0x38fdae8};      // SelectorU32
+    constexpr Ver HoldVtable = {0x4381a08, 0x36c91b8};          // NodeBaseHold
+    constexpr Ver TriggerVtable = {0x4381c70, 0x36c9420};       // NodeBaseTrigger
+    constexpr Ver OperateVtable = {0x4381b40, 0x36c92f0};       // NodeBaseOperate
+    constexpr Ver PulseAndVtable = {0x4382290, 0x36c9a40};      // OperateANDPulse
+    constexpr Ver PulseOrVtable = {0x4382fb8, 0x36ca768};       // OperateORPulse
+    constexpr Ver BindPointerIn = {0x801b18, 0x1bde1c};        // (node, &name, slot, 1, 0, 0)
+    constexpr Ver BindPointerOut = {0x78aca8, 0x2ce50};       // (node, &name, slot, 1, 0)
+    constexpr Ver BindImmediate[] = {{0x76e110, 0x27ee0}, {0x76dd60, 0xbebc}, {0x805190, 0x22900}, {0x7bbff8, 0x225e4}, {0xf69420, 0xae0010}};   // (node, &name, slot, 1, 0): bool, int, float, string, vec3 (def +0x20/+0x24)
+    constexpr Ver ActorLinkVtable = {0x42d6478, 0x361dbf8};     // the 0x48-byte ActorLink of an output
+    constexpr Ver LinkClear = {0x9de880, 0x1aff9c};            // (link)
+    constexpr Ver PointerPublish = {0x129aa24, 0x224c05c};      // (&slot, value): writes the output's target
 
     // brain
-    constexpr uintptr_t BrainVerb = 0xfa6b78;            // (bsa, verb, force, unused)
-    constexpr uintptr_t ActionVerb = 0xa29340;           // (bsa, request[0x60], 1)
+    constexpr Ver BrainVerb = {0xfa6b78, 0xad9844};            // (bsa, verb, force, unused)
+    constexpr Ver ActionVerb = {0xa29340, 0x50ad74};           // (bsa, request[0x60], 1)
     constexpr uint32_t BsaComponent = 20;                // kc_component index of BSARef (0x158)
 
     // blackboard
     // (queue, index, const value*); the queue is board+0x990 and writes need board+0x980 bit 2
-    constexpr uintptr_t BbBoolIndex = 0x1206f38, BbBoolPush = 0x157ac24;
-    constexpr uintptr_t BbS32Index = 0x1742740, BbS32Push = 0x18e211c;
-    constexpr uintptr_t BbF32Index = 0x1334668, BbF32Push = 0x1bc1834;
-    constexpr uintptr_t BbStringIndex = 0x14c2b8c, BbStringPush = 0x1bc23f8;
-    constexpr uintptr_t BbVec3Index = 0x106391c, BbVec3Push = 0x1bc3304;
+    constexpr Ver BbBoolIndex = {0x1206f38, 0xb9f3dc}, BbBoolPush = {0x157ac24, 0x1b1b670};
+    constexpr Ver BbS32Index = {0x1742740, 0xce0858}, BbS32Push = {0x18e211c, 0x1f1a3c0};
+    constexpr Ver BbF32Index = {0x1334668, 0xd66b24}, BbF32Push = {0x1bc1834, 0x223b40c};
+    constexpr Ver BbStringIndex = {0x14c2b8c, 0xd34164}, BbStringPush = {0x1bc23f8, 0x223bacc};
+    constexpr Ver BbVec3Index = {0x106391c, 0xd228d8}, BbVec3Push = {0x1bc3304, 0x223c8b8};
 
     // logic
-    constexpr uintptr_t LogicBoolValue = 0x1193760;     // (board, key) -> const bool* in the board's bool section, or NULL
-    constexpr uintptr_t LogicBoolIndex = 0x106ac08;     // (board, key, 1, 0) -> index of the key in the board's bool section, or -1
-    constexpr uintptr_t LogicBoolSet = 0x16a06bc;       // (board, key, const bool*): queues the write while the board is writable
-    constexpr uintptr_t LogicRunActor = 0x83ae08;       // actor logic update, x0 = actor
-    constexpr uintptr_t LogicRunActorUpdate = 0x9dc7a8; // actor update, x0 = actor
+    constexpr Ver LogicBoolValue = {0x1193760, 0};     // (board, key) -> const bool* in the board's bool section, or NULL
+    constexpr Ver LogicBoolIndex = {0x106ac08, 0x1992564};     // (board, key, 1, 0) -> index of the key in the board's bool section, or -1
+    constexpr Ver LogicBoolSet = {0x16a06bc, 0};       // (board, key, const bool*): queues the write while the board is writable
+    constexpr Ver LogicBoolQueue = {0x157ac24, 0x1b1b670};   // ([board+0x990], index, const bool*): LogicBoolSet's tail, 1.4.3 inlines the rest
+    constexpr Ver LogicRunActor = {0x83ae08, 0x1951200};       // actor logic update, x0 = actor
+    constexpr Ver LogicRunActorUpdate = {0x9dc7a8, 0x194fd7c}; // actor update, x0 = actor
+    constexpr uintptr_t ActorUpdateInlined[2] = {0x2f9ae4, 0x2fb0ac};   // 1.4.3 runs the actor update (vt+0x198) inline behind its slot compare here
 
     // world
     constexpr uintptr_t WorldMgr = 0x46cdf78;             // WorldMgr global (its value is the manager)
