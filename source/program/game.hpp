@@ -40,40 +40,40 @@ namespace kc::game {
     constexpr Ver MutexLock = {0x2b17270, 0x2bb7a60}, MutexUnlock = {0x2b17280, 0x2bb7a70};
 
     // gmd::GameDataMgr; every accessor is (mgr, value or out, hash, index) unless noted
-    constexpr uintptr_t GameDataMgr = 0x4721b98;
-    constexpr uintptr_t GameDataCalc = 0xee96cc;   // module calc; commits the frame's writes under the game lock
-    constexpr uintptr_t GetBool = 0x126dd10, SetBool = 0x126dcb8;
-    constexpr uintptr_t GetInt = 0xdb4598, SetInt = 0x18e9cfc, AddInt = 0x1901e08;
-    constexpr uintptr_t GetUInt = 0x19da89c, SetUInt = 0xe5d2f8;
-    constexpr uintptr_t GetFloat = 0x19d8cf4, SetFloat = 0x199c3f8, AddFloat = 0x199019c;   // set and add: (mgr, hash, index, value)
-    constexpr uintptr_t GetEnum = 0x11f4d88, SetEnum = 0x199c0c0;
-    constexpr uintptr_t GetString32 = 0x19d9d8c, SetString32 = 0x199ce1c;
-    constexpr uintptr_t GetString64 = 0xb66380, SetString64 = 0xb66934;
-    constexpr uintptr_t SetString16 = 0x199ca58;
-    constexpr uintptr_t GetVec2 = 0x19dac88, SetVec2 = 0x199d728;
-    constexpr uintptr_t GetVec3 = 0x19db0ec, SetVec3 = 0x199daec;
+    constexpr Ver GameDataMgr = {0x4721b98, 0x3ad66b0};
+    constexpr Ver GameDataCalc = {0xee96cc, 0xa72abc};   // module calc; commits the frame's writes under the game lock
+    constexpr Ver GetBool = {0x126dd10, 0xc8dd1c}, SetBool = {0x126dcb8, 0x2a9b0c4};
+    constexpr Ver GetInt = {0xdb4598, 0x874828}, SetInt = {0x18e9cfc, 0x2a9ecd8}, AddInt = {0x1901e08, 0x2a9f624};
+    constexpr Ver GetUInt = {0x19da89c, 0x2ab1e5c}, SetUInt = {0xe5d2f8, 0x3d39c8};
+    constexpr Ver GetFloat = {0x19d8cf4, 0x2aa0df0}, SetFloat = {0x199c3f8, 0x2aa1fc0}, AddFloat = {0x199019c, 0x2aa289c};   // set and add: (mgr, hash, index, value)
+    constexpr Ver GetEnum = {0x11f4d88, 0x2aa4268}, SetEnum = {0x199c0c0, 0x2aa5304};
+    constexpr Ver GetString32 = {0x19d9d8c, 0x2aacdac}, SetString32 = {0x199ce1c, 0x2aad7f4};
+    constexpr Ver GetString64 = {0xb66380, 0x3eecb8}, SetString64 = {0xb66934, 0x2aaf430};
+    constexpr Ver SetString16 = {0x199ca58, 0x2aabe40};
+    constexpr Ver GetVec2 = {0x19dac88, 0x2aa716c}, SetVec2 = {0x199d728, 0x2aa7b44};
+    constexpr Ver GetVec3 = {0x19db0ec, 0x2aa8b00}, SetVec3 = {0x199daec, 0x2aa9ad4};
 
     // GameData structs: a ref is {entry, u32 index, u8 valid}; members are reached through their parent's ref
-    constexpr uintptr_t StructFind = 0xddbb04;          // (mgr, ref out, hash) -> bool
-    constexpr uintptr_t StructChild = 0x80e6c4;         // (mgr, ref out, const ref*, hash) -> bool
-    constexpr uintptr_t StructGetInt = 0x882864;        // (mgr, int32* out, ref, hash) -> bool
-    constexpr uintptr_t StructSetInt = 0x80eb0c;        // (mgr, value, ref, hash)
-    constexpr uintptr_t StructAddInt = 0x15d6930;       // (mgr, delta, ref, hash)
-    constexpr uintptr_t StructSetBool = 0x7ab63c;       // (mgr, value, ref, hash)
-    constexpr uintptr_t StructSetFloat = 0x80f584;      // (mgr, ref, hash, float value)
-    constexpr uintptr_t StructSetEnum = 0x80f2f0;       // (mgr, value hash, ref, hash)
-    constexpr uintptr_t StructGetBool = 0xba7238;       // (mgr, bool* out, ref, hash) -> bool
-    constexpr uintptr_t StructGetFloat = 0xa5dc84;      // (mgr, float* out, ref, hash) -> bool
-    constexpr uintptr_t StructGetEnum = 0xbad788;       // (mgr, u32* out, ref, hash) -> bool
-    constexpr uintptr_t StructGetVec3 = 0xbdf940;       // (mgr, float out[3], ref, hash) -> bool
-    constexpr uintptr_t StructMemberCount = 0x11eaf24;  // (mgr, int32* count, parent ref, hash) -> bool; elements of an array member
-    constexpr uintptr_t StructElement = 0x942fe8;       // (mgr, ref out, parent ref, hash, index) -> bool; one element of an array member
-    constexpr uintptr_t StructGetIntElem = 0x92ff20;    // (mgr, int32* out, element ref, hash) -> bool
-    constexpr uintptr_t StructGetStringElem = 0xd44600; // (mgr, const char** out, element ref, hash) -> bool
+    constexpr Ver StructFind = {0xddbb04, 0x3cffe8};          // (mgr, ref out, hash) -> bool
+    constexpr Ver StructChild = {0x80e6c4, 0x16fac0};         // (mgr, ref out, const ref*, hash) -> bool
+    constexpr Ver StructGetInt = {0x882864, 0x19f9d4};        // (mgr, int32* out, ref, hash) -> bool
+    constexpr Ver StructSetInt = {0x80eb0c, 0x16fdcc};        // (mgr, value, ref, hash)
+    constexpr Ver StructAddInt = {0x15d6930, 0x2a9f6f8};       // (mgr, delta, ref, hash)
+    constexpr Ver StructSetBool = {0x7ab63c, 0x923d20};       // (mgr, value, ref, hash)
+    constexpr Ver StructSetFloat = {0x80f584, 0x170490};      // (mgr, ref, hash, float value)
+    constexpr Ver StructSetEnum = {0x80f2f0, 0x170210};       // (mgr, value hash, ref, hash)
+    constexpr Ver StructGetBool = {0xba7238, 0x545ff4};       // (mgr, bool* out, ref, hash) -> bool
+    constexpr Ver StructGetFloat = {0xa5dc84, 0x6e044c};      // (mgr, float* out, ref, hash) -> bool
+    constexpr Ver StructGetEnum = {0xbad788, 0x735698};       // (mgr, u32* out, ref, hash) -> bool
+    constexpr Ver StructGetVec3 = {0xbdf940, 0x5462c0};       // (mgr, float out[3], ref, hash) -> bool
+    constexpr Ver StructMemberCount = {0x11eaf24, 0x9ef600};  // (mgr, int32* count, parent ref, hash) -> bool; elements of an array member
+    constexpr Ver StructElement = {0x942fe8, 0x282ed8};       // (mgr, ref out, parent ref, hash, index) -> bool; one element of an array member
+    constexpr Ver StructGetIntElem = {0x92ff20, 0x710a20};    // (mgr, int32* out, element ref, hash) -> bool
+    constexpr Ver StructGetStringElem = {0xd44600, 0x6e8e88}; // (mgr, const char** out, element ref, hash) -> bool
 
-    constexpr uintptr_t InitWorldSaveData = 0x19b32b0;   // (world mgr), new games only
-    constexpr uintptr_t WorldOnLoad = 0x110f210;         // (world mgr), the end of every save load
-    constexpr uintptr_t PackSaveSlot = 0x241469c;        // (game data mgr, slot), GameData thread
+    constexpr Ver InitWorldSaveData = {0x19b32b0, 0x21cd5c0};   // (world mgr), new games only
+    constexpr Ver WorldOnLoad = {0x110f210, 0xb6b9c0};         // (world mgr), the end of every save load
+    constexpr Ver PackSaveSlot = {0x241469c, 0xd66e40};        // (game data mgr, slot), GameData thread
 
     constexpr uintptr_t ActorInit = 0x7fd750;           // (actor, heap, create arg) -> 1 when the actor is ready
     constexpr uintptr_t ActorRequestDelete = 0x83aa68;  // (actor, reason)

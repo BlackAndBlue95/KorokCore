@@ -16,6 +16,52 @@ namespace {
         return out && Call(fn, out, hash, index);
     }
 
+    // the manager's hash maps: (hash, value) pairs probed on from hash % capacity, a zero hash ending the probe
+    const int32_t* MapFind(void* m, uintptr_t map, uintptr_t capacity, uint32_t hash) {
+        const uint32_t* pairs = Field<const uint32_t*>(m, map);
+        const uint32_t n = Field<uint32_t>(m, capacity);
+        if (!pairs || !n) return nullptr;
+        const uint32_t start = hash % n;
+        uint32_t i = start;
+        do {
+            if (pairs[i * 2] == hash) return reinterpret_cast<const int32_t*>(&pairs[i * 2 + 1]);
+            if (!pairs[i * 2]) return nullptr;
+            i = i + 1 >= n ? 0 : i + 1;
+        } while (i != start);
+        return nullptr;
+    }
+
+    // 1.4.3's String16 lookup, as its setter makes it: an array flag whose length (entry vtable +0x20) takes the
+    // index, else a plain flag
+    constexpr uintptr_t String16Arrays = 0x500, String16ArrayCapacity = 0x50c;
+    constexpr uintptr_t String16Entries = 0x4f8, String16EntryCount = 0x4f0;
+    constexpr uintptr_t String16Plain = 0x4a0, String16PlainCapacity = 0x4ac;
+    constexpr size_t String16EntrySize = 0x60;
+
+    bool HasString16(void* m, uint32_t hash, int index) {
+        if (!hash) return false;
+        const int32_t* e = MapFind(m, String16Arrays, String16ArrayCapacity, hash);
+        if (e && index >= 0) {
+            const int32_t at = uint32_t(*e) < Field<uint32_t>(m, String16EntryCount) ? *e : 0;
+            void* entry = Field<char*>(m, String16Entries) + at * String16EntrySize;
+            if (Virtual<int32_t (*)(void*)>(entry, 0x20)(entry) > index) return true;
+        }
+        return MapFind(m, String16Plain, String16PlainCapacity, hash) != nullptr;
+    }
+
+    // 1.2.1's setters say whether the flag was there; 1.4.3's return nothing, so there the getter of the type is asked
+    // first (get 0: String16, which has no getter)
+    template <typename... A> bool Set(uintptr_t set, uintptr_t get, uint32_t hash, int index, A... a) {
+        void* m = Manager();
+        if (!m) return false;
+        if (game::build != game::Build::V143) return At<uint32_t (*)(void*, A...)>(set)(m, a...) & 1;
+        uint64_t probe[4] = {};
+        if (get ? !(At<uint32_t (*)(void*, void*, uint32_t, int)>(get)(m, probe, hash, index) & 1) : !HasString16(m, hash, index))
+            return false;
+        At<void (*)(void*, A...)>(set)(m, a...);
+        return true;
+    }
+
 
     union Value {
         bool b;
@@ -78,6 +124,7 @@ namespace {
 
 using kc::Call;
 using kc::Get;
+using kc::Set;
 namespace game = kc::game;
 
 uint32_t kc_flag_hash(const char* name) { return name ? kc::Hash(name) : 0; }
@@ -94,20 +141,27 @@ bool kc_flag_get_string(uint32_t hash, int index, const char** out) {
     return Get(game::GetString32, hash, index, out) || Get(game::GetString64, hash, index, out);
 }
 
-bool kc_flag_set_bool(uint32_t hash, int index, bool value) { return Call(game::SetBool, value, hash, index); }
-bool kc_flag_set_int(uint32_t hash, int index, int32_t value) { return Call(game::SetInt, value, hash, index); }
-bool kc_flag_set_uint(uint32_t hash, int index, uint32_t value) { return Call(game::SetUInt, value, hash, index); }
-bool kc_flag_set_float(uint32_t hash, int index, float value) { return Call(game::SetFloat, hash, index, value); }
-bool kc_flag_set_enum(uint32_t hash, int index, uint32_t value) { return Call(game::SetEnum, value, hash, index); }
-bool kc_flag_set_vec2(uint32_t hash, int index, const float value[2]) { return value && Call(game::SetVec2, value, hash, index); }
-bool kc_flag_set_vec3(uint32_t hash, int index, const float value[3]) { return value && Call(game::SetVec3, value, hash, index); }
-bool kc_flag_add_int(uint32_t hash, int index, int32_t delta) { return Call(game::AddInt, delta, hash, index); }
-bool kc_flag_add_float(uint32_t hash, int index, float delta) { return Call(game::AddFloat, hash, index, delta); }
+bool kc_flag_set_bool(uint32_t hash, int index, bool value) { return Set(game::SetBool, game::GetBool, hash, index, value, hash, index); }
+bool kc_flag_set_int(uint32_t hash, int index, int32_t value) { return Set(game::SetInt, game::GetInt, hash, index, value, hash, index); }
+bool kc_flag_set_uint(uint32_t hash, int index, uint32_t value) { return Set(game::SetUInt, game::GetUInt, hash, index, value, hash, index); }
+bool kc_flag_set_float(uint32_t hash, int index, float value) { return Set(game::SetFloat, game::GetFloat, hash, index, hash, index, value); }
+bool kc_flag_set_enum(uint32_t hash, int index, uint32_t value) { return Set(game::SetEnum, game::GetEnum, hash, index, value, hash, index); }
+bool kc_flag_add_int(uint32_t hash, int index, int32_t delta) { return Set(game::AddInt, game::GetInt, hash, index, delta, hash, index); }
+bool kc_flag_add_float(uint32_t hash, int index, float delta) { return Set(game::AddFloat, game::GetFloat, hash, index, hash, index, delta); }
+
+bool kc_flag_set_vec2(uint32_t hash, int index, const float value[2]) {
+    return value && Set(game::SetVec2, game::GetVec2, hash, index, value, hash, index);
+}
+
+bool kc_flag_set_vec3(uint32_t hash, int index, const float value[3]) {
+    return value && Set(game::SetVec3, game::GetVec3, hash, index, value, hash, index);
+}
 
 bool kc_flag_set_string(uint32_t hash, int index, const char* value) {
     if (!value) return false;
     const char* const* v = &value;
-    return Call(game::SetString32, v, hash, index) || Call(game::SetString64, v, hash, index) || Call(game::SetString16, v, hash, index);
+    return Set(game::SetString32, game::GetString32, hash, index, v, hash, index) ||
+           Set(game::SetString64, game::GetString64, hash, index, v, hash, index) || Set(game::SetString16, 0, hash, index, v, hash, index);
 }
 
 int kc_flag_watch(kc_plugin* p, kc_flag_type type, uint32_t hash, int index, kc_flag_fn fn, void* user) {
