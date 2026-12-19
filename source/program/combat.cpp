@@ -1,6 +1,7 @@
 #include <cstring>
 
 #include "core.hpp"
+#include "hash.hpp"
 
 using kc::At;
 using kc::Field;
@@ -20,6 +21,21 @@ namespace {
     constexpr uint64_t ShotHeaderValue = 0x10000000a;
     constexpr uint8_t ShotFlagBits = 0x14;
     constexpr uintptr_t WeakPointCountOffset = 0x20, WeakPointListOffset = 0x28, WeakPointEntrySize = 0x20;
+
+    // the shooter's reserve request: the shootable's key, its value list, where it starts; the shot request reuses it
+    constexpr size_t ReserveSize = 0x19c0;
+    constexpr uintptr_t ReserveDefaultAt = 0x8, ReserveIds = 0x10, ReservePos = 0x1930, ReserveRotationAt = 0x193c;
+    constexpr uintptr_t ReserveTail = 0x1960, ReserveOn = 0x1970;
+    constexpr uintptr_t ValueList = 0x18, ValueCap = 0x0, ValueItems = 0x8, ValueCount = 0x10, ValueFirst = 0x30;
+    constexpr uintptr_t ValueSize = 0xc8, ValueName = 0x8, ValueNameCap = 0x10, ValueNameAt = 0x14;
+    constexpr uint32_t ValueNameBytes = 0x80;
+    constexpr uint64_t ReserveIdsValue = 0xffffffff00000000, ReserveTail0 = 0x000000127fc00000, ReserveTail1 = 0x3f80000000000001;
+    constexpr size_t RotationSize = 0x24;
+    // the cannon's launch: the shot leaves from the reserved position
+    constexpr uint64_t CannonHeader = 0x10000000e;
+    constexpr uintptr_t CannonZero = 0x1930, CannonScale = 0x1934;
+    constexpr uint8_t CannonFlagBits = 0x16;
+    static_assert(ReserveSize >= ShotSize && ValueFirst + KC_SHOT_PARAMS * ValueSize == ReservePos);
 
     constexpr uint32_t AIScheduleRef = 8;
     constexpr uintptr_t AIInfoOffset = 0x88, AINodeOffset = 0x8;
@@ -210,6 +226,40 @@ namespace {
         std::memcpy(req + ShotOffset, offset, 12);
         std::memcpy(req + ShotKey, key, 12);
     }
+
+    // the game's default reserve request; 1.4.3 builds it inline, and this does the same
+    void ReserveInit(uint8_t* req) {
+        if (game::ReserveInit) return At<void (*)(void*)>(game::ReserveInit)(req);
+        std::memset(req, 0, ReserveSize);
+        Field<uint32_t>(req, 0) = 0xffffffff;
+        Field<const void*>(req, ReserveDefaultAt) = At<const void*>(game::ReserveDefault);
+        Field<uint64_t>(req, ReserveIds) = ReserveIdsValue;
+        uint8_t* list = req + ValueList;
+        Field<uint32_t>(list, ValueCap) = KC_SHOT_PARAMS;
+        Field<uint8_t*>(list, ValueItems) = req + ValueFirst;
+        for (uint32_t i = 0; i < KC_SHOT_PARAMS; i++) {
+            uint8_t* v = req + ValueFirst + i * ValueSize;
+            Field<char*>(v, ValueName) = reinterpret_cast<char*>(v + ValueNameAt);
+            Field<uint32_t>(v, ValueNameCap) = ValueNameBytes;
+        }
+        std::memcpy(req + ReserveRotationAt, At<const void*>(game::ReserveRotation), RotationSize);
+        Field<uint64_t>(req, ReserveTail) = ReserveTail0;
+        Field<uint64_t>(req, ReserveTail + 8) = ReserveTail1;
+        Field<uint16_t>(req, ReserveOn) = 1;
+    }
+
+    void ReserveValue(uint8_t* req, const kc_shot_param& p) {
+        uint8_t* list = req + ValueList;
+        const char* name = p.name;
+        const game::Ver set = p.type == KC_PARAM_VEC3 ? game::ReserveVec3 : game::ReserveFloat;
+        if (game::build == game::Build::V143) {
+            At<void (*)(void*, const char**, const float*)>(set)(list, &name, p.value);
+            return;
+        }
+        uint32_t& count = Field<uint32_t>(list, ValueCount);
+        At<void (*)(void*, uint32_t, const char**, const float*)>(set)(list, count, &name, p.value);
+        count++;
+    }
 }
 }
 
@@ -221,6 +271,27 @@ bool kc_attack_shot(void* actor, uint32_t type, const float offset[3], const kc_
     *reinterpret_cast<uint64_t*>(req + kc::ShotHeader) = kc::ShotHeaderValue;
     req[kc::ShotFlags] = static_cast<uint8_t>(req[kc::ShotFlags] | kc::ShotFlagBits);
     return At<bool (*)(void*, const void*)>(kc::game::ShotSend)(shooter, req);
+}
+
+bool kc_shoot(void* actor, const char* shootable, const float pos[3], const kc_shot_param* params, uint32_t count) {
+    void* shooter = actor ? kc_component(actor, kc::ShooterRef) : nullptr;
+    if (!shooter || !shootable || !*shootable || !pos || (count && !params) || count > KC_SHOT_PARAMS) return false;
+    for (uint32_t i = 0; i < count; i++)
+        if (!params[i].name || (params[i].type != KC_PARAM_FLOAT && params[i].type != KC_PARAM_VEC3)) return false;
+    const uint32_t key = kc::Hash(shootable);
+    alignas(16) uint8_t req[kc::ReserveSize];
+    kc::ReserveInit(req);
+    Field<uint32_t>(req, 0) = key;
+    std::memcpy(req + kc::ReservePos, pos, 12);
+    for (uint32_t i = 0; i < count; i++) kc::ReserveValue(req, params[i]);
+    if (At<int32_t (*)(void*, void*)>(game::ShotReserve)(shooter, req) < 0) return false;
+    const kc_shot_key none = {};
+    kc::ShotInit(req, key, pos, &none);
+    Field<uint64_t>(req, kc::ShotHeader) = kc::CannonHeader;
+    Field<uint32_t>(req, kc::CannonZero) = 0;
+    Field<float>(req, kc::CannonScale) = 1.0f;
+    req[kc::ShotFlags] = static_cast<uint8_t>(req[kc::ShotFlags] | kc::CannonFlagBits);
+    return At<bool (*)(void*, const void*)>(game::ShotSend)(shooter, req);
 }
 
 bool kc_bow_release(void* player, float speed) {

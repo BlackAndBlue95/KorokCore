@@ -139,6 +139,11 @@ namespace kc::game {
     constexpr Ver ShotInit = {0x133e520, 0};           // (shot request, type, offset[3], key[12])
     constexpr Ver ShotCtor = {0, 0x1b809ec}, ShotVtable = {0, 0x361e9a8};   // 1.4.3 inlines ShotInit: the default request, then the shot's vtable
     constexpr Ver ShotSend = {0x133e5c4, 0x1bfbaa4};           // (shooter comp, shot request) -> bool
+    constexpr Ver ShotReserve = {0x85b2ac, 0x1bf8df4};         // (shooter comp, reserve request) -> s32, below 0 until one is ready
+    constexpr Ver ReserveInit = {0x133e434, 0};                // (reserve request) the default request; 1.4.3 inlines it
+    constexpr Ver ReserveDefault = {0, 0x2d027d8}, ReserveRotation = {0, 0x2d02770};   // 1.4.3: what its inlined default copies in
+    // a value on the reserve request's list; 1.2.1 (list, index, const char** name, const T*), 1.4.3 drops the index and adds at the count
+    constexpr Ver ReserveVec3 = {0xf5637c, 0x1b213e4}, ReserveFloat = {0x133e6b4, 0x186ff28};
     constexpr Ver AttackSensor = {0x6b6834, 0x1bf20cc};        // (sensor comp, attack request)
     constexpr Ver ShotLaunch = {0x16490d0, 0x1bfbc44};         // (shooter comp, launch record, shot request, pos, flag, dir)
     constexpr Ver BowRelease = {0x6abcfc, 0x1b6f068};          // (equipment user, const float* speed)

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../kc.h"
+#include "nodes.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -36,6 +37,21 @@ KC_API bool kc_attack(void *actor, const kc_attack_req *req);
 // fire a shot from the actor's shooter, as the game's shooter node does; offset is the 3-float offset of the shot;
 // false if no shooter
 KC_API bool kc_attack_shot(void *actor, uint32_t type, const float offset[3], const kc_shot_key *key);
+// a value the shot actor is made with, by the name its parameters use ("Obj_CannonBall_InitVel")
+typedef struct {
+    const char *name;
+    kc_param_type type;   // KC_PARAM_FLOAT (value[0]) or KC_PARAM_VEC3
+    float value[3];
+} kc_shot_param;
+
+#define KC_SHOT_PARAMS 32   // the most values one kc_shoot takes
+
+// fire an actor by name from the actor's shooter at a world position, as the game's cannons do: the shooter reserves
+// one made with params, and launches it once one is ready. The name has to be in the shooter's ShooterParam
+// (ShootableActorSettings). The first call for a name usually makes it and returns false, so call again on later
+// frames. False without a shooter, for a name it does not list, a bad param or more than KC_SHOT_PARAMS, and while
+// none is ready.
+KC_API bool kc_shoot(void *actor, const char *shootable, const float pos[3], const kc_shot_param *params, uint32_t count);
 // each shot the game launches
 KC_API int kc_on_shot(kc_plugin *p, kc_shot_fn fn, void *user);
 // release a drawn bow at speed; false unless the player has a bow drawn
