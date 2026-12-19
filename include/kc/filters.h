@@ -40,6 +40,20 @@ typedef bool (*kc_anim_filter_fn)(void *actor, const char **command, float *rate
 
 KC_API int kc_filter_anim(kc_plugin *p, int order, kc_anim_filter_fn fn, void *user);
 
+// the ride rules the game reads from the rider's RiderParam, and the stick ride's tilt limit
+typedef enum {
+    KC_RIDE_BREAKABLE,         // IsConstraintsBreakable: the rider is tied on with a link that can break
+    KC_RIDE_MESSAGE_GET_OFF,   // IsAutoGetOffByRidableMessage: a get-off message from the ridden actor ends the ride
+    KC_RIDE_TILT_FAIL,         // the player's stick ride fails: the player tilted past the game's limit
+} kc_ride_rule;
+
+// value is the game's (or the previous filter's) answer; return the one to use. ridden is NULL when the rider's link
+// to it is empty.
+typedef bool (*kc_ride_filter_fn)(void *rider, void *ridden, kc_ride_rule rule, bool value, void *user);
+
+// each time the game tests one of the rules, on the rider's update thread; filters run in order
+KC_API int kc_filter_ride(kc_plugin *p, int order, kc_ride_filter_fn fn, void *user);
+
 // a placement entry of a Banc Actors list, as the game parses it; the accessors below read and write it
 typedef void (*kc_placement_fn)(void *entry, void *user);
 

@@ -217,6 +217,12 @@ namespace kc::game {
     constexpr Ver RiderRiding = {0xa0ef00, 0x619514};         // (rider comp) -> bool; state 1 and the ridden actor's link resolves
     constexpr Ver RiderOrder = {0x10eee0c, 0xc29848};         // (rider comp): sends the order bits of +0xf8, target +0x10c and gear +0x118
     constexpr Ver HorseGearSpeed = {0xd07944, 0x26c7bc};      // (horse comp, gear) -> m/s from HorseGearSpeeds row +0x34; gear 0 gives 0
+    // the rider update's RiderParam tests, w8 the flag and x19 the rider comp; taken when the flag is set
+    constexpr Ver RideTieTest = {0x6717f8, 0x468600}, RideTieSet = {0x671d30, 0x468fbc};         // IsConstraintsBreakable
+    constexpr Ver RideTieRidden = {0x28, 0x38};                                                 // below fp: the actor being ridden
+    constexpr Ver RideMessageTest = {0x67126c, 0x468000}, RideMessageSet = {0x671c8c, 0x4689d8}; // IsAutoGetOffByRidableMessage
+    // ExecutePlayerManipulate update, x20 the player: the stick ride fails when the tilt s0 passes the limit s1
+    constexpr Ver StickTiltTest = {0x1d6a370, 0x23f594c}, StickTiltKeep = {0x1d6a37c, 0x23f5958};
 
     // resources
     constexpr Ver ResourceRequest = {0x7b7070, 0x850b60};     // (mgr, req, const char** name, info) -> u32 status; name is the built request

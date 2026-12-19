@@ -332,3 +332,79 @@ bool kc_talked_set(void* actor, bool talked) {
     TalkedWrite(schedule);
     return true;
 }
+
+namespace kc {
+namespace {
+    constexpr uintptr_t RiderOwner = 0x18, RiderLink = 0x20;
+
+    constinit Callbacks<kc_ride_filter_fn> rides;
+
+    struct RideQuery {
+        void* rider;
+        kc_ride_rule rule;
+        bool value;
+        bool asked;
+    };
+
+    bool AskRide(void* rider, void* ridden, kc_ride_rule rule, bool value) {
+        const uint32_t n = rides.Size();
+        const auto* e = rides.Items();
+        for (uint32_t i = 0; i < n; i++) value = e[i].fn(rider, ridden, rule, value, e[i].user);
+        return value;
+    }
+
+    void AskLinked(void* ridden, void* q) {
+        RideQuery& r = *static_cast<RideQuery*>(q);
+        r.value = AskRide(r.rider, ridden, r.rule, r.value);
+        r.asked = true;
+    }
+
+    uintptr_t RideTie(kc_regs* r, uintptr_t site, void*) {
+        bool set = static_cast<uint8_t>(r->x[8]) != 0;
+        if (rides.Size()) {
+            void* rider = Field<void*>(reinterpret_cast<void*>(r->x[19]), RiderOwner);
+            void* ridden = *reinterpret_cast<void**>(r->x[29] - game::RideTieRidden);
+            set = AskRide(rider, ridden, KC_RIDE_BREAKABLE, set);
+        }
+        return set ? site + (game::RideTieSet - game::RideTieTest) : site + 4;
+    }
+
+    uintptr_t RideMessage(kc_regs* r, uintptr_t site, void*) {
+        bool set = static_cast<uint8_t>(r->x[8]) != 0;
+        if (rides.Size()) {
+            char* comp = reinterpret_cast<char*>(r->x[19]);
+            RideQuery q = {Field<void*>(comp, RiderOwner), KC_RIDE_MESSAGE_GET_OFF, set, false};
+            kc_with_link(comp + RiderLink, AskLinked, &q);
+            set = q.asked ? q.value : AskRide(q.rider, nullptr, q.rule, set);
+        }
+        return set ? site + (game::RideMessageSet - game::RideMessageTest) : site + 4;
+    }
+
+    // fcmp s1, s0 then b.pl: the ride goes on unless the limit is below the tilt
+    uintptr_t StickTilt(kc_regs* r, uintptr_t site, void*) {
+        bool fail = r->v[1].s[0] < r->v[0].s[0];
+        if (rides.Size()) {
+            RideQuery q = {reinterpret_cast<void*>(r->x[20]), KC_RIDE_TILT_FAIL, fail, false};
+            kc_with_ridden(q.rider, AskLinked, &q);
+            fail = q.asked ? q.value : AskRide(q.rider, nullptr, q.rule, fail);
+        }
+        return fail ? site + 4 : site + (game::StickTiltKeep - game::StickTiltTest);
+    }
+
+    int ArmRides() {
+        static constinit int armed = -1;
+        if (armed >= 0) return armed;
+        armed = AddBranch(&core, game::RideTieTest, RideTie, nullptr);
+        if (armed == KC_OK) armed = AddBranch(&core, game::RideMessageTest, RideMessage, nullptr);
+        if (armed == KC_OK) armed = AddBranch(&core, game::StickTiltTest, StickTilt, nullptr);
+        return armed;
+    }
+}
+}
+
+int kc_filter_ride(kc_plugin* p, int order, kc_ride_filter_fn fn, void* user) {
+    if (!p || !fn) return KC_EARGS;
+    if (kc::Closed()) return KC_ECLOSED;
+    const int r = kc::ArmRides();
+    return r == KC_OK ? kc::rides.Add(order, fn, user) : r;
+}
