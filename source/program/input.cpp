@@ -73,10 +73,7 @@ namespace {
     }
 
     // after the game's read, so the next read's previous-held word is the masked one and pressed/released stay consistent
-    uint64_t (*CalcNext)(void*);
-    uint64_t Calc(void* c) {
-        const uint64_t r = CalcNext(c);
-        if (c != kc_controller()) return r;
+    void Calculated(void* c) {
         kc_pad real;
         Read(c, &real);
         Publish(real);
@@ -96,12 +93,25 @@ namespace {
                 if (const uint32_t to = remap[i][b].load(std::memory_order_relaxed)) MoveBits(c, 1u << b, 1u << (to - 1));
         }
         for (auto& slot : presses) Inject(c, slot);
+    }
+
+    uint64_t (*CalcNext)(void*);
+    uint64_t Calc(void* c) {
+        const uint64_t r = CalcNext(c);
+        if (c == kc_controller()) Calculated(c);
         return r;
+    }
+
+    void (*MgrCalcNext)(void*);
+    void MgrCalc(void* mgr) {
+        MgrCalcNext(mgr);
+        if (void* c = kc_controller()) Calculated(c);
     }
 
     // the player's controls read the controller's three words; the reads are KorokCore's from the first filter on
     struct ButtonRead {
-        uintptr_t site, field;
+        game::Ver site;
+        uintptr_t field;
         uint32_t kind, reg;
     };
     constexpr ButtonRead ButtonReads[] = {
@@ -109,6 +119,9 @@ namespace {
         {game::MapHeld, Held, KC_BUTTONS_HELD, 9},
         {game::MapReleased, Released, KC_BUTTONS_RELEASED, 8},
     };
+    // 1.4.3's words, in the order above, and where the replaced tbnz on pressed bit 0 goes
+    constexpr uint32_t MapReadRegs[] = {10, 9, 8};
+    constexpr uintptr_t MapReadsTaken = 0x378;
     constinit Callbacks<kc_buttons_fn> filters;
 
     uintptr_t MapRead(kc_regs* r, uintptr_t site, void* user) {
@@ -122,6 +135,19 @@ namespace {
         return site + 4;
     }
 
+    uintptr_t MapReads(kc_regs* r, uintptr_t site, void*) {
+        if (r->x[0] & 1) {
+            kc_pad pad;
+            Read(reinterpret_cast<void*>(r->x[20]), &pad);
+            for (size_t i = 0; i < sizeof MapReadRegs / sizeof MapReadRegs[0]; i++) {
+                uint32_t word = static_cast<uint32_t>(r->x[MapReadRegs[i]]);
+                filters.RunWhile(&word, ButtonReads[i].kind, &pad);
+                r->x[MapReadRegs[i]] = word;
+            }
+        }
+        return r->x[10] & 1 ? site + MapReadsTaken : site + 4;
+    }
+
     int Claim(kc_plugin* p, std::atomic<uint32_t>* claims, uint32_t value) {
         if (!p) return KC_EARGS;
         claims[p->index].store(value, std::memory_order_relaxed);
@@ -132,7 +158,10 @@ namespace {
 void ClaimCoreButtons(uint32_t mask) { coreButtons.store(mask, std::memory_order_relaxed); }
 
 void StartInput() {
-    AddFunc(&core, game::ControllerCalc, CoreOrder, reinterpret_cast<void*>(Calc), reinterpret_cast<void**>(&CalcNext));
+    if (game::ControllerMgrCalc)
+        AddFunc(&core, game::ControllerMgrCalc, CoreOrder, reinterpret_cast<void*>(MgrCalc), reinterpret_cast<void**>(&MgrCalcNext));
+    else
+        AddFunc(&core, game::ControllerCalc, CoreOrder, reinterpret_cast<void*>(Calc), reinterpret_cast<void**>(&CalcNext));
 }
 }
 
@@ -180,8 +209,12 @@ bool kc_input_press(uint32_t buttons, uint32_t frames) {
 int kc_on_buttons(kc_plugin* p, int order, kc_buttons_fn fn, void* user) {
     int r = kc::On(p, kc::filters, order, fn, user);
     if (r != KC_OK || kc::filters.count != 1) return r;
-    for (const auto& read : kc::ButtonReads)
-        if ((r = kc::AddBranch(&kc::core, read.site, kc::MapRead, const_cast<kc::ButtonRead*>(&read))) != KC_OK) break;
+    if (kc::game::MapReads) {
+        r = kc::AddBranch(&kc::core, kc::game::MapReads, kc::MapReads, nullptr);
+    } else {
+        for (const auto& read : kc::ButtonReads)
+            if ((r = kc::AddBranch(&kc::core, read.site, kc::MapRead, const_cast<kc::ButtonRead*>(&read))) != KC_OK) break;
+    }
     // reads already taken pass the word through while there are no filters
     if (r != KC_OK) kc::filters.count = 0;
     return r;

@@ -93,6 +93,16 @@ namespace {
         if (durability.count && record) durability.Run(Field<void*>(life, LifeOwner), Field<int32_t>(record, LifeValue));
         return r;
     }
+
+    // a slot holds something while its actor link is valid; 1.4.3 has no wrapper, and out-of-range slots read slot 0
+    constexpr uintptr_t EquipSlots = 0x20, EquipSlotSize = 0x18;
+    constexpr uint32_t EquipSlotCount = 8;
+
+    bool Occupied(void* equip, uint32_t slot) {
+        if (game::build != game::Build::V143) return At<bool (*)(void*, uint32_t)>(game::EquipOccupied)(equip, slot);
+        void* link = static_cast<char*>(equip) + EquipSlots + (slot < EquipSlotCount ? slot : 0) * EquipSlotSize;
+        return At<uint32_t (*)(void*)>(game::LinkValid)(link) & 1;
+    }
 }
 }
 
@@ -155,7 +165,7 @@ bool kc_equip_create(void* actor, uint32_t slot, const char* name, uint32_t stat
 
 bool kc_drop_equipment(void* actor, uint32_t slot, const kc_drop_params* params) {
     void* equip = kc_component(actor, kc::EquipUserRef);
-    if (!equip || !params || !At<bool (*)(void*, uint32_t)>(game::EquipOccupied)(equip, slot)) return false;
+    if (!equip || !params || !kc::Occupied(equip, slot)) return false;
 
     void* root = *At<void**>(game::DropRateRoot);
     void* a = root ? Field<void*>(root, 0xc8) : nullptr;

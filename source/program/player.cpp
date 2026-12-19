@@ -14,7 +14,7 @@ namespace {
     constexpr uintptr_t ChildCount = 0x94;          // selector node: the child link count (byte)
     constexpr uintptr_t PlayerHolder = 0x228;
     constexpr uintptr_t PlayerSlot = 0x3a8;         // holder slot of the player component
-    constexpr uintptr_t StaminaBlock = 0x1388;
+    constexpr game::Ver StaminaBlock = {0x1388, 0x1390};
     constexpr uintptr_t TemperatureValue = 0x14c;
     constexpr uintptr_t LockWord = 0x28;
     constexpr uintptr_t BuffDisabled = 0x1a8;
@@ -150,7 +150,7 @@ bool kc_buff_flag(void* actor, uint32_t bit) {
     const kc::Sret sret = At<kc::Sret (*)(void*)>(game::BuffList)(static_cast<char*>(weapon) + 0x20);
     void* list = sret.a;
     if (!list) return false;
-    void* object = At<void* (*)(void**)>(game::BuffGet)(&list);
+    void* object = At<void* (*)(void*)>(game::BuffRef)(list);
     if (!object) return false;
     return At<uint32_t (*)(void**, uint32_t)>(game::BuffBit)(&object, bit) & 1;
 }

@@ -33,8 +33,10 @@ namespace kc::game {
     constexpr Ver VfrStep = {0xec98cc, 0x1b0834};
     constexpr Ver PadManager = {0x462ff90, 0x3960150};   // GOT
     constexpr Ver ControllerCalc = {0x2a2dda8, 0x27d341c};   // sead::Controller::calc (controller)
+    constexpr Ver ControllerMgrCalc = {0, 0x479c20};   // sead::ControllerMgr::calc (manager); 1.4.3 inlines each controller's calc in it
     // the player's button mapper (0x1d30cbc) reads player 1's controller (x20): ldr w8,[x20,#8] / ldr w9,[x20,#0x114] / ldr w8,[x20,#0xc]
-    constexpr uintptr_t MapPressed = 0x1d30d78, MapHeld = 0x1d30db4, MapReleased = 0x1d30dec;
+    constexpr Ver MapPressed = {0x1d30d78, 0}, MapHeld = {0x1d30db4, 0}, MapReleased = {0x1d30dec, 0};
+    constexpr Ver MapReads = {0, 0xf23e44};       // 1.4.3 reads all three at once (x10, x9, x8), gated on w0 bit 0
     constexpr Ver HasTag = {0x1232db4, 0x2af55c0};
     constexpr Ver LinkValid = {0x9ee828, 0x1b2f20}, LinkLock = {0xb583e0, 0x45efd4};
     constexpr Ver MutexLock = {0x2b17270, 0x2bb7a60}, MutexUnlock = {0x2b17280, 0x2bb7a70};
@@ -156,29 +158,28 @@ namespace kc::game {
     constexpr Ver AiRedirectArgB = {0xdd59c0, 0x1877638};      // () -> static object, the argument of the second battle redirect
 
     // equipment
-    constexpr uintptr_t EquipSlot = 0x15d22e0;          // (slot value) -> internal slot, 0 when not a slot
-    constexpr uintptr_t EquipOccupied = 0xcaf228;       // (equip comp, slot) -> bool
-    constexpr uintptr_t EquipCreate = 0xd40ea4;         // (equip comp, slot, &name, state, -1, -1, &attach, 1, effType, effValue, 0, -1)
-    constexpr uintptr_t NameBase = 0x7af0b4;            // (name buffer, const char** source), base name
-    constexpr uintptr_t WeaponType = 0x102a018;         // (&weapon comp) -> weapon type
-    constexpr uintptr_t ArmorSeriesIndex = 0xb7cec8;    // (&armor comp) -> series index
-    constexpr uintptr_t ArmorSeriesNames = 0x4311390;   // const char* table indexed by armor series (0 None .. 45 ThunderHelm)
-    constexpr uintptr_t EquipDrop = 0x1342dac;          // (equip comp, DropRequest*, slot, 0, weapon flag, 0)
-    constexpr uintptr_t DropVectors = 0x16ce490;        // (equip comp, slot, float* velocity, float* angular), scales both by 0.3 for kind 3 equipment
-    constexpr uintptr_t DropMemoryUnlink = 0x1709ec0;   // (actor, slot), releases the memory equipment for slots 0, 3, 4
-    constexpr uintptr_t DropRateRoot = 0x471dcb0;       // its +0xc8 +0xc0 +0x70 float is the drop rate
-    constexpr uintptr_t DropSlowScale = 0x3811cd0;      // float 0.6, the drop scale when the rate is below 1
-    constexpr uintptr_t DropSpinScale = 0x3812720;      // float -0.5236, the spin factor of a drop
-    constexpr uintptr_t DurabilityNotify = 0xf13628;    // (life comp), stores a new durability
-    constexpr uintptr_t LifeSave = 0x64bf28;            // (life comp) saves counters tied to game data; the life update calls it every frame
+    constexpr Ver EquipSlot = {0x15d22e0, 0x1c93c60};          // (slot value) -> internal slot, 0 when not a slot
+    constexpr Ver EquipOccupied = {0xcaf228, 0};       // (equip comp, slot) -> bool
+    constexpr Ver EquipCreate = {0xd40ea4, 0xaf100c};         // (equip comp, slot, &name, state, -1, -1, &attach, 1, effType, effValue, 0, -1)
+    constexpr Ver NameBase = {0x7af0b4, 0x511d40};            // (name buffer, const char** source), base name
+    constexpr Ver WeaponType = {0x102a018, 0x1b0fdc4};         // (&weapon comp) -> weapon type
+    constexpr Ver ArmorSeriesIndex = {0xb7cec8, 0x49d690};    // (&armor comp) -> series index
+    constexpr Ver ArmorSeriesNames = {0x4311390, 0x3658870};   // const char* table indexed by armor series (0 None .. 45 ThunderHelm)
+    constexpr Ver EquipDrop = {0x1342dac, 0x1b738e4};          // (equip comp, DropRequest*, slot, 0, weapon flag, 0)
+    constexpr Ver DropVectors = {0x16ce490, 0x1c95530};        // (equip comp, slot, float* velocity, float* angular), scales both by 0.3 for kind 3 equipment
+    constexpr Ver DropMemoryUnlink = {0x1709ec0, 0x1ce23c0};   // (actor, slot), releases the memory equipment for slots 0, 3, 4
+    constexpr Ver DropRateRoot = {0x471dcb0, 0x3ad27c8};       // its +0xc8 +0xc0 +0x70 float is the drop rate
+    constexpr Ver DropSlowScale = {0x3811cd0, 0x2d016cc};      // float 0.6, the drop scale when the rate is below 1
+    constexpr Ver DropSpinScale = {0x3812720, 0x2d02104};      // float -0.5236, the spin factor of a drop
+    constexpr Ver DurabilityNotify = {0xf13628, 0xae5f80};    // (life comp), stores a new durability
 
     // items
-    constexpr uintptr_t GameFlagS32 = 0xf39b90;         // (mgr, int32* out, hash) -> bool
-    constexpr uintptr_t PouchCategory = 0xd4499c;       // (pouch mgr, category) -> 16-byte category ref
-    constexpr uintptr_t PouchActive = 0x1a7a010;        // (pouch mgr, int32* category, int32* index)
-    constexpr uintptr_t ShopComp = 0x1b1d748;           // (actor) -> shop comp
-    constexpr uintptr_t ShopGoodName = 0xe89efc;        // (good, const char** name) -> bool; NUL-terminates the good's name
-    constexpr uintptr_t ShopPrice = 0x156f510;          // (good) -> s32 price
+    constexpr Ver GameFlagS32 = {0xf39b90, 0xce5d18};         // (mgr, int32* out, hash) -> bool
+    constexpr Ver PouchCategory = {0xd4499c, 0xd61a80};       // (pouch mgr, category) -> 16-byte category ref
+    constexpr Ver PouchActive = {0x1a7a010, 0x20c0750};        // (pouch mgr, int32* category, int32* index)
+    constexpr Ver ShopComp = {0x1b1d748, 0x194f75c};           // (actor) -> shop comp
+    constexpr Ver ShopGoodName = {0xe89efc, 0xb35970};        // (good, const char** name) -> bool; NUL-terminates the good's name
+    constexpr Ver ShopPrice = {0x156f510, 0x1bfe790};          // (good) -> s32 price
 
     // npcs
     constexpr uintptr_t EventEndBranch = 0xcfefc4;      // inline in the event-finished branch; x19 = the event sequence
@@ -333,8 +334,8 @@ namespace kc::game {
     constexpr uintptr_t LayoutLoaderSlot = 0x3f0;      // registry field the archive loader is kept in
 
     // rumble
-    constexpr uintptr_t RumbleModuleVar = 0x462ee90;   // GOT: holds the address of the rumble module variable (0x4727978)
-    constexpr uintptr_t RumblePlay = 0x1374e3c;        // (module, const char** name, 0, -1, 1, float seconds, float gain)
+    constexpr Ver RumbleModuleVar = {0x462ee90, 0x395ec30};   // GOT: holds the address of the rumble module variable (0x4727978)
+    constexpr Ver RumblePlay = {0x1374e3c, 0x2b6bb6c};        // (module, const char** name, 0, -1, 1, float seconds, float gain)
 
     // settings: the Options screen (UISystemOptionScreen) and its rows
     constexpr uintptr_t OptionsVtable = 0x43e9d70;
@@ -584,25 +585,24 @@ namespace kc::game {
     constexpr uintptr_t LayerTagsReady = 0x4698f18;       // byte, acquire-loaded before the table is read
 
     // player
-    constexpr uintptr_t MainChooser = 0x217c41c;      // player AI chooser; x0 = the selector node it runs for
-    constexpr uintptr_t MainSelectorVtable = 0x45aa4b8;   // SelectorPlayerSchedulerMain
-    constexpr uintptr_t SpecialPowerVtable = 0x45ae918;   // SelectorPlayerSpecialPower
-    constexpr uintptr_t StaminaAdd = 0x1202684;       // (player comp, float delta)
-    constexpr uintptr_t StaminaSet = 0x1f1fe58;       // (player comp + 0x1388, message)
-    constexpr uintptr_t WeaponComp = 0x13ab39c;       // (actor) -> weapon component, holder + 0x508
-    constexpr uintptr_t BuffList = 0x6cb510;          // (weapon + 0x20, sret result)
-    constexpr uintptr_t BuffGet = 0x132c154;          // (&ptr) -> object
-    constexpr uintptr_t BuffBit = 0x132c190;          // (&object, bit) -> bool
-    constexpr uintptr_t BuffRef = 0x1d86a80;          // (actor) -> buff ref, holder + 0x160
-    constexpr uintptr_t PlayerWarp = 0x14d5880;       // (actor, float m[12])
-    constexpr uintptr_t FlurryStart = 0x1d66cb4;      // ExecutePlayerJustAvoidAttack enter (node)
-    constexpr uintptr_t FlurryEnd = 0x1d67774;        // ExecutePlayerJustAvoidAttack leave (node)
-    constexpr uintptr_t SlowMotion = 0x1725044;       // (player comp, u32* reason, float scale, flag)
-    constexpr uintptr_t SlowMotionEnd = 0x1d2d91c;    // (player comp)
-    constexpr uintptr_t SlowMotionIs = 0x1721abc;     // (player comp, u32* reason) -> bool; the reason now running, once a start is taken up
-    constexpr uintptr_t RestartPos = 0x156d948;       // (&player slot) -> float[3]
-    constexpr uintptr_t RestartYaw = 0x156d97c;       // (&player slot) -> float yaw
-    constexpr uintptr_t Temperature = 0x6de6e4;       // (actor) -> world info, holder + 0x518
+    constexpr Ver MainChooser = {0x217c41c, 0x32570};      // player AI chooser; x0 = the selector node it runs for
+    constexpr Ver MainSelectorVtable = {0x45aa4b8, 0x38f3908};   // SelectorPlayerSchedulerMain
+    constexpr Ver SpecialPowerVtable = {0x45ae918, 0x38f7d68};   // SelectorPlayerSpecialPower
+    constexpr Ver StaminaAdd = {0x1202684, 0x1bd10f0};       // (player comp, float delta)
+    constexpr Ver StaminaSet = {0x1f1fe58, 0x1cd9afc};       // (player comp + StaminaBlock, message)
+    constexpr Ver WeaponComp = {0x13ab39c, 0x1951648};       // (actor) -> weapon component, holder + 0x508
+    constexpr Ver BuffList = {0x6cb510, 0x5fe3b0};          // (weapon + 0x20, sret result)
+    constexpr Ver BuffBit = {0x132c190, 0x1b0861c};          // (&object, bit) -> bool
+    constexpr Ver BuffRef = {0x1d86a80, 0x194f7d4};          // (actor) -> buff ref, holder + 0x160
+    constexpr Ver PlayerWarp = {0x14d5880, 0x1a45eb0};       // (actor, float m[12])
+    constexpr Ver FlurryStart = {0x1d66cb4, 0x23f25e0};      // ExecutePlayerJustAvoidAttack enter (node)
+    constexpr Ver FlurryEnd = {0x1d67774, 0x23f2d8c};        // ExecutePlayerJustAvoidAttack leave (node)
+    constexpr Ver SlowMotion = {0x1725044, 0x1bd0ec0};       // (player comp, u32* reason, float scale, flag)
+    constexpr Ver SlowMotionEnd = {0x1d2d91c, 0x1bd0ef0};    // (player comp)
+    constexpr Ver SlowMotionIs = {0x1721abc, 0x1bd0044};     // (player comp, u32* reason) -> bool; the reason now running, once a start is taken up
+    constexpr Ver RestartPos = {0x156d948, 0x1b0cb90};       // (&player slot) -> float[3]
+    constexpr Ver RestartYaw = {0x156d97c, 0x1b0cbec};       // (&player slot) -> float yaw
+    constexpr Ver Temperature = {0x6de6e4, 0x4f8d60};       // (actor) -> world info, holder + 0x518
 
     // abilities
     constexpr Ver Receiver = {0x11e5534, 0x194f69c};         // (actor) -> special power receiver, holder + 0x480
