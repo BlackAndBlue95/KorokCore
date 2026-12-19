@@ -48,6 +48,8 @@ CFLAGS	:=	-g -Wall -Werror -O3 \
 CFLAGS	+=	$(INCLUDE) -D__SWITCH__ -D__RTLD_6XX__
 
 CFLAGS	+= $(EXL_CFLAGS) -I"$(DEVKITPRO)/libnx/include" -I$(ROOT_SOURCE) $(addprefix -I,$(MODULES))
+# file names in asserts and debug info start at the project, not the folder it was built in
+CFLAGS	+= -ffile-prefix-map=$(TOPDIR)/=
 
 CXXFLAGS	:= $(CFLAGS) $(EXL_CXXFLAGS) -fno-rtti -fno-exceptions -fno-asynchronous-unwind-tables -fno-unwind-tables -std=gnu++23
 
