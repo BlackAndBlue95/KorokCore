@@ -13,8 +13,9 @@ Plugins build with `plugin/plugin.mk`; see the top of that file and `include/kc.
 
 ## Changes
 
-- Test what you change in game, on TotK 1.2.1.
-- Game addresses are offsets into main for 1.2.1. Name them in `source/program/game.hpp` with a comment on what they are.
+- Test what you change in game, on both TotK 1.2.1 and 1.4.3.
+- Game addresses are offsets into main, one for each build. Name them in `source/program/game.hpp` as a `Ver` with a
+  comment on what they are.
 - Keep to the style around you. Comments are a line, two at most.
 - One change per commit, with a short subject in the imperative ("Add kc_foo", not "Added kc_foo").
 - A new kc_ call goes in `include/kc.h` or `include/kc/`, with a comment saying what it does, which thread it runs on and

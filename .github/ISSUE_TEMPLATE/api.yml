@@ -12,4 +12,4 @@ body:
     id: game
     attributes:
       label: What you know about the game's side
-      description: Functions, offsets in main (1.2.1), struct fields. Leave it empty if you don't know.
+      description: Functions, offsets in main (say whether 1.2.1 or 1.4.3), struct fields. Leave it empty if you don't know.

@@ -12,7 +12,7 @@ body:
     id: system
     attributes:
       label: Where the game runs
-      description: Switch with its Atmosphère version, or the emulator and its version. The game must be 1.2.1.
+      description: Switch with its Atmosphère version, or the emulator and its version. The game must be 1.2.1 or 1.4.3; say which.
     validations:
       required: true
   - type: textarea

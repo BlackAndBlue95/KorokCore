@@ -53,4 +53,4 @@ jobs:
           gh release delete dev --cleanup-tag --yes || true
           gh release create dev korokcore-dev.zip korokcore.elf --prerelease --target "$GITHUB_SHA" \
             --title "dev (${GITHUB_SHA::7})" \
-            --notes "Built from $GITHUB_SHA for TotK 1.2.1. A development build: expect breakage."
+            --notes "Built from $GITHUB_SHA for TotK 1.2.1 and 1.4.3. A development build: expect breakage."
