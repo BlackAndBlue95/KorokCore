@@ -12,9 +12,9 @@ next: false
   <img class="on-dark" src="/logo-dark.svg" alt="" width="648" height="162">
 </h1>
 
-KorokCore loads plugins into The Legend of Zelda: Tears of the Kingdom, version 1.2.1. A plugin is a small `.nro`
-file that ships inside an ordinary romfs mod. KorokCore starts it once the game has mounted its files and gives it 572
-functions for the game's actors, saves, controls, camera, Options screen and more.
+KorokCore loads plugins into The Legend of Zelda: Tears of the Kingdom, versions 1.2.1 and 1.4.3. A plugin is a small
+`.nro` file that ships inside an ordinary romfs mod. KorokCore starts it once the game has mounted its files and
+gives it 576 functions for the game's actors, saves, controls, camera, Options screen and more.
 
 ## Playing
 

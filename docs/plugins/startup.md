@@ -9,8 +9,8 @@ game's own code, and runs its `exl_main` before the game's `nnMain`. From there,
 
 1. The hook system, and a hook on the game's `nnMain` for the log. The SDK can't open files yet at this point, so log
    lines are held in memory and written out when `nnMain` starts.
-2. The version check. KorokCore reads the game's build id and logs it. Unless it is 1.2.1's, nothing below is armed
-   and the game runs untouched.
+2. The version check. KorokCore reads the game's build id and logs it. Unless it is 1.2.1's or 1.4.3's, nothing below
+   is armed and the game runs untouched.
 3. Its own hooks, among them the module list, input, the player, saves, and the plugin loader's hook on the game's
    file mount.
 4. If the version matched, all of those hooks are written into the game's code.

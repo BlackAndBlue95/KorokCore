@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-A plugin loader and modding API for The Legend of Zelda: Tears of the Kingdom 1.2.1.
+A plugin loader and modding API for The Legend of Zelda: Tears of the Kingdom 1.2.1 and 1.4.3.
 
 The [docs](https://blackandblue95.github.io/KorokCore/) cover installing it, writing a plugin and every call in the API.
 

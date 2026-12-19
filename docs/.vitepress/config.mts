@@ -15,7 +15,7 @@ function editLink({ filePath }: { filePath: string }) {
 export default defineConfig({
   lang: 'en-GB',
   title: 'KorokCore',
-  description: 'A plugin loader and modding API for The Legend of Zelda: Tears of the Kingdom 1.2.1.',
+  description: 'A plugin loader and modding API for The Legend of Zelda: Tears of the Kingdom 1.2.1 and 1.4.3.',
   base: '/KorokCore/',
   cleanUrls: true,
   head: [['link', { rel: 'icon', type: 'image/svg+xml', href: '/KorokCore/leaf.svg' }]],

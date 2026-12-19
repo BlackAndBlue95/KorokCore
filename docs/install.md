@@ -3,7 +3,7 @@
 KorokCore is two files, `subsdk2` and `main.npdm`. Both go in the game's `exefs` folder. Plugins are separate: each mod
 that uses KorokCore brings its own `.nro` files in its romfs, under `korokcore/plugins/`.
 
-You need Tears of the Kingdom with the 1.2.1 update. On any other version KorokCore starts, writes one line to its log
+You need Tears of the Kingdom with the 1.2.1 or the 1.4.3 update. On any other version KorokCore starts, writes one line to its log
 and does nothing else, so the game runs as if it weren't there.
 
 ## Getting the files
