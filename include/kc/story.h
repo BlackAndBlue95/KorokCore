@@ -89,9 +89,9 @@ KC_API int kc_on_quest_step(kc_plugin *p, kc_quest_fn fn, void *user);
 // Loading, pauses and the way back to the title.
 // hold (on) or release a named pause (the game's pause table, keyed by the name's hash); false for a NULL name
 KC_API bool kc_pause(const char *name, bool on);
-// true while the game shows a loading screen
+// true while the game's loading screen (LoadingFade_00) is up
 KC_API bool kc_is_loading(void);
-// the loading pause starts or ends, on the game thread
+// the loading screen comes up or goes away, seen as the game steps it
 typedef void (*kc_loading_fn)(void *user);
 KC_API int kc_on_loading_start(kc_plugin *p, kc_loading_fn fn, void *user);
 KC_API int kc_on_loading_end(kc_plugin *p, kc_loading_fn fn, void *user);

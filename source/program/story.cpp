@@ -25,10 +25,11 @@ namespace {
     constexpr uint16_t EventCameraBit = 0x80;
     constexpr int32_t CameraIds = 32;
 
-    // the pause table: a count, then 0x20-byte entries with the pause kind at +8 and its hold count at +0x1c
-    constexpr uintptr_t PauseCount = 0, PauseEntries = 8, PauseKind = 8, PauseHolds = 0x1c;
-    constexpr size_t PauseEntrySize = 0x20;
-    constexpr uint32_t LoadingPause = Hash("LoadingPause");
+    // a screen's open (1) or close (-1) request, which its step takes, and its state; 2 is open
+    constexpr uintptr_t ScreenRequest = 0x16d, ScreenState = 0x16e;
+    constexpr uint8_t ScreenIsOpen = 2;
+    // the screen manager's screens by name index: a count, then the array, null where a screen is not loaded
+    constexpr uintptr_t ScreenCount = 8, ScreenItems = 0x10;
 
     // the shrine-name query node: the output buffer and its size, then the IsSmallDungeon and SmallDungeonName
     // bind slots, which the query writes through
@@ -144,18 +145,51 @@ namespace {
         if (ev) ends.Run(Field<const char*>(ev, EventName), ev, Field<uint64_t>(ev, EventFlags));
     }
 
-    uint64_t (*PauseAddNext)(uint32_t);
-    uint64_t PauseAdd(uint32_t hash) {
-        const uint64_t r = PauseAddNext(hash);
-        if (hash == LoadingPause) loadingStart.Run();
+    // the game's own test for a fade screen being up: open, and no close request waiting
+    bool ScreenUp(void* screen) {
+        return screen && Field<uint8_t>(screen, ScreenState) == ScreenIsOpen && Field<int8_t>(screen, ScreenRequest) >= 0;
+    }
+
+    // the loading screen, by its class in the manager's array: only reads, so any thread may ask
+    void* LoadingScreen() {
+        static constinit std::atomic<uint32_t> last;
+        void* mgr = Global(game::ScreenMgr);
+        void** items = mgr ? Field<void**>(mgr, ScreenItems) : nullptr;
+        if (!items) return nullptr;
+        const uint32_t count = Field<uint32_t>(mgr, ScreenCount);
+        void* const vtable = At<void*>(game::LoadingScreenVtable);
+        const auto loading = [&](uint32_t i) { return items[i] && *static_cast<void**>(items[i]) == vtable; };
+        const uint32_t i = last.load(std::memory_order_relaxed);
+        if (i < count && loading(i)) return items[i];
+        for (uint32_t j = 0; j < count; j++) {
+            if (!loading(j)) continue;
+            last.store(j, std::memory_order_relaxed);
+            return items[j];
+        }
+        return nullptr;
+    }
+
+    // the step takes each request and moves the state, so the loading screen's edges show after it
+    constinit bool loading;
+    uint64_t (*StepScreenNext)(void*);
+    uint64_t StepScreen(void* screen) {
+        const uint64_t r = StepScreenNext(screen);
+        if (*static_cast<void**>(screen) != At<void*>(game::LoadingScreenVtable)) return r;
+        const bool up = ScreenUp(screen);
+        if (up != loading) {
+            loading = up;
+            if (up) loadingStart.Run();
+            else loadingEnd.Run();
+        }
         return r;
     }
 
-    uint64_t (*PauseReleaseNext)(uint32_t);
-    uint64_t PauseRelease(uint32_t hash) {
-        const uint64_t r = PauseReleaseNext(hash);
-        if (hash == LoadingPause) loadingEnd.Run();
-        return r;
+    int OnLoading(const kc_plugin* p, Callbacks<kc_loading_fn>& list, kc_loading_fn fn, void* user) {
+        static constinit int armed = -1;
+        if (!p || !fn) return KC_EARGS;
+        if (Closed()) return KC_ECLOSED;
+        if (armed < 0) armed = AddFunc(&core, game::ScreenStep, CoreOrder, Fn(StepScreen), Next(&StepScreenNext));
+        return armed == KC_OK ? list.Add(0, fn, user) : armed;
     }
 
     uint64_t (*QuestWriteNext)(void*, uint32_t, uint32_t, uint32_t, uint32_t);
@@ -314,25 +348,11 @@ bool kc_pause(const char* name, bool on) {
     return true;
 }
 
-bool kc_is_loading(void) {
-    void* table = kc::Global(game::PauseTable);
-    if (!table) return false;
-    const uint32_t count = Field<uint32_t>(table, kc::PauseCount);
-    uint8_t* entries = Field<uint8_t*>(table, kc::PauseEntries);
-    for (uint32_t i = 0; entries && i < count; i++) {
-        uint8_t* e = entries + i * kc::PauseEntrySize;
-        if (Field<uint32_t>(e, kc::PauseKind) == kc::LoadingPause) return Field<int32_t>(e, kc::PauseHolds) > 0;
-    }
-    return false;
-}
+bool kc_is_loading(void) { return kc::ScreenUp(kc::LoadingScreen()); }
 
-int kc_on_loading_start(kc_plugin* p, kc_loading_fn fn, void* user) {
-    return kc::On(p, kc::loadingStart, 0, fn, user, game::PauseAdd, Fn(kc::PauseAdd), Next(&kc::PauseAddNext));
-}
+int kc_on_loading_start(kc_plugin* p, kc_loading_fn fn, void* user) { return kc::OnLoading(p, kc::loadingStart, fn, user); }
 
-int kc_on_loading_end(kc_plugin* p, kc_loading_fn fn, void* user) {
-    return kc::On(p, kc::loadingEnd, 0, fn, user, game::PauseRelease, Fn(kc::PauseRelease), Next(&kc::PauseReleaseNext));
-}
+int kc_on_loading_end(kc_plugin* p, kc_loading_fn fn, void* user) { return kc::OnLoading(p, kc::loadingEnd, fn, user); }
 
 bool kc_title_open(bool on) {
     void* screens = kc::Global(game::ScreenMgr);

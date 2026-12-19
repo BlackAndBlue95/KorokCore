@@ -90,6 +90,8 @@ namespace kc::game {
     constexpr Ver ScreenClose = {0x2a6908c, 0xaab0};        // every screen's vt+0x30 (screen, mode)
     constexpr Ver ScreenUpdate = {0x11e5d68, 0x217b838};       // vt+0x2a8 of 81 screen classes; calls the screen's own vt+0x2b0
     constexpr Ver ScreenUpdateCall = {0x2b00bd4, 0x2b79930};   // vt+0x128 of the same classes, calls vt+0x2a8; 1.4.3 inlines ScreenUpdate there
+    constexpr Ver ScreenStep = {0xad13e8, 0x1fb4c0};           // vt+0x88 of 82 screen classes: takes the request at +0x16d, moves the state at +0x16e
+    constexpr Ver LoadingScreenVtable = {0x43e1d40, 0x372aa08};   // UILoadingFadeScreen, the LoadingFade_00 screen
     constexpr Ver ScreenMgr = {0x471ae40, 0x3acf960};
     constexpr Ver PouchAdd = {0xce0eec, 0x20986b0};            // (pouch, const char** name, x2, category, count, ...) -> taken; stack arguments too
     constexpr Ver Pouch = {0x46cbc98, 0x3a81678};
