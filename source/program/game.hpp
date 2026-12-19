@@ -109,9 +109,10 @@ namespace kc::game {
 
     // Saves: gmd::SaveDataMgr runs file commands on its own thread. GameDataMgr+0xcc8 lists the save files,
     // 0x80 bytes each, the path format first; file 0 is slot_%02d/progress.sav (GameDataList MetaData.SaveDirectory).
-    constexpr uintptr_t SaveDataMgr = 0x4721b88;
-    constexpr uintptr_t SaveCommand = 0x123baa0;        // the thread's handler (mgr, ?, FourCC, ...)
-    constexpr uintptr_t SaveFile = 0x123c128;           // (device, const SaveArg*) -> bool, from the 'writ' command
+    constexpr Ver SaveDataMgr = {0x4721b88, 0x3ad66a0};
+    constexpr Ver SaveCommand = {0x123baa0, 0xd968b0};        // the thread's handler (mgr, ?, FourCC, ...)
+    constexpr Ver SaveFile = {0x123c128, 0};           // (device, const SaveArg*) -> bool, from the 'writ' command
+    constexpr Ver SaveWritten = {0, 0xd96ee0};         // 1.4.3 inlines SaveFile: tbnz w0 on its result
     constexpr uintptr_t SaveFiles = 0xcc8, SaveFileCount = 0xcc0;
     constexpr const char* TemporarySave = "TemporaryGame.sav";   // file 0 when the game saves outside a slot
 
@@ -663,12 +664,12 @@ namespace kc::game {
     constexpr uintptr_t BancSwitch = 0x116b864;         // the banc change entry
 
     // save calls
-    constexpr uintptr_t SaveMgr = 0x46cbcf8;            // global: the save manager
-    constexpr uintptr_t SaveSlot = 0x173028c;           // (save mgr) -> latest slot, -1 none
-    constexpr uintptr_t SaveTo = 0x172f358;             // (autosave system, slot)
-    constexpr uintptr_t SystemAt = 0x1139bc0;           // (system scene, index) -> system object
+    constexpr Ver SaveMgr = {0x46cbcf8, 0x3a816d8};            // global: the save manager
+    constexpr Ver SaveSlot = {0x173028c, 0x20c5254};           // (save mgr) -> latest slot, -1 none
+    constexpr Ver SaveTo = {0x172f358, 0x1f8ee48};             // (autosave system, slot)
+    constexpr Ver SystemAt = {0x1139bc0, 0};           // (system scene, index) -> system object
     constexpr uintptr_t AutoSaveSystem = 0xa;           // the AutoSaveMgr's system index
-    constexpr uintptr_t AutoSave = 0x103e84c;           // (AutoSaveMgr, kind)
+    constexpr Ver AutoSave = {0x103e84c, 0x1f8ed24};           // (AutoSaveMgr, kind)
     constexpr uintptr_t GameDataResetPending = 0xcb8;   // GameDataMgr field: reset type bits
 
     // map

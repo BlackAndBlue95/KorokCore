@@ -21,9 +21,13 @@ namespace {
     constexpr uint32_t Read = 0x72656164;   // 'read'
 
     // SaveDataMgr's file device, and what its thread hands it
-    constexpr uintptr_t Device = 0x70, OwnDevice = 0x8, Mounted = 0x58, Path = 0xb0, Busy = 0x2d8;
+    // 1.2.1 embeds its own device at OwnDevice, 1.4.3 points to it from there
+    constexpr game::Ver Device = {0x70, 0x78}, Path = {0xb0, 0xb8}, Busy = {0x2d8, 0x2e0};
+    constexpr uintptr_t OwnDevice = 0x8, Mounted = 0x58;
     constexpr uint32_t ShuttingDown = 0x40;
-    constexpr uintptr_t LoadSlot = 0x58, SizeSlot = 0xb0;
+    constexpr uintptr_t LoadSlot = 0x58, SizeSlot = 0xb0, WriteSlot = 0x60;
+    // 1.4.3's inlined write: the branch on its result jumps WrittenTaken on, the game's SaveArg at sp + WrittenArg
+    constexpr uintptr_t WrittenTaken = 0x50, WrittenArg = 0x118;
 
     struct SaveArg {
         const char* path;
@@ -152,8 +156,8 @@ namespace {
     }
 
     void* DeviceOf(void* mgr) {
-        void* device = Field<void*>(mgr, Device);
-        return device ? device : static_cast<char*>(mgr) + OwnDevice;
+        if (void* device = Field<void*>(mgr, Device)) return device;
+        return game::build == game::Build::V143 ? Field<void*>(mgr, OwnDevice) : static_cast<char*>(mgr) + OwnDevice;
     }
 
     // before the game reads its file 0: read ours from the same folder, once, the way the thread reads
@@ -198,26 +202,38 @@ namespace {
     }
 
     // after the game writes its file 0, and before its write command ends, so the same commit takes ours
+    void WriteOwn(void* device, const char* written, uint64_t (*write)(void*, const SaveArg*)) {
+        char path[0x100];
+        if (!OwnPath(written, path, sizeof(path))) return;
+        // without memory for the sections, a file of none still replaces the last one beside this save
+        alignas(8) uint8_t none[Header];
+        uint8_t* out = sections.Size() ? static_cast<uint8_t*>(GameAlloc(8, KC_SAVE_MAX)) : nullptr;
+        if (sections.Size() && !out) kc_log("korokcore: no memory to save the plugins' sections in %s", path);
+        const SaveArg own = {path, out ? out : none, out ? Pack(out, KC_SAVE_MAX) : Pack(none, Header), 0};
+        if (!(write(device, &own) & 1)) kc_log("korokcore: could not write %s", path);
+        GameFree(out);
+    }
+
     uint64_t (*WriteNext)(void*, const SaveArg*);
     uint64_t Write(void* device, const SaveArg* arg) {
         const uint64_t r = WriteNext(device, arg);
-        char path[0x100];
-        if ((r & 1) && OwnPath(arg->path, path, sizeof(path))) {
-            // without memory for the sections, a file of none still replaces the last one beside this save
-            alignas(8) uint8_t none[Header];
-            uint8_t* out = sections.Size() ? static_cast<uint8_t*>(GameAlloc(8, KC_SAVE_MAX)) : nullptr;
-            if (sections.Size() && !out) kc_log("korokcore: no memory to save the plugins' sections in %s", path);
-            const SaveArg own = {path, out ? out : none, out ? Pack(out, KC_SAVE_MAX) : Pack(none, Header), 0};
-            if (!(WriteNext(device, &own) & 1)) kc_log("korokcore: could not write %s", path);
-            GameFree(out);
-        }
+        if (r & 1) WriteOwn(device, arg->path, WriteNext);
         return r;
+    }
+
+    // 1.4.3: the branch on the write's result, with the device in x20
+    uintptr_t Written(kc_regs* r, uintptr_t site, void*) {
+        if (!(r->x[0] & 1)) return site + 4;
+        void* device = reinterpret_cast<void*>(r->x[20]);
+        WriteOwn(device, reinterpret_cast<const SaveArg*>(r->sp + WrittenArg)->path, Virtual<uint64_t (*)(void*, const SaveArg*)>(device, WriteSlot));
+        return site + WrittenTaken;
     }
 }
 
 void StartSaves() {
     AddFunc(&core, game::SaveCommand, CoreOrder, reinterpret_cast<void*>(Command), reinterpret_cast<void**>(&CommandNext));
-    AddFunc(&core, game::SaveFile, CoreOrder, reinterpret_cast<void*>(Write), reinterpret_cast<void**>(&WriteNext));
+    if (game::SaveWritten) AddBranch(&core, game::SaveWritten, Written, nullptr);
+    else AddFunc(&core, game::SaveFile, CoreOrder, reinterpret_cast<void*>(Write), reinterpret_cast<void**>(&WriteNext));
 }
 
 void RestoreSaved(bool fresh) {
@@ -265,6 +281,7 @@ namespace {
     // save and autosave requests go to the autosave system, as the game's save node sends them
     void* AutoSaves() {
         void* scene = kc::Global(kc::game::SystemScene);
+        if (kc::game::build == kc::game::Build::V143) return kc::Typed(kc::SceneSystem(scene, kc::game::AutoSaveSystem), kc::game::SaveSystemKey);
         return scene ? kc::At<void* (*)(void*, uint32_t)>(kc::game::SystemAt)(scene, kc::game::AutoSaveSystem) : nullptr;
     }
 }
