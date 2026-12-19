@@ -40,6 +40,9 @@ korok_branch_entry:
     stp x14, x15, [sp, #0x70]
     ldp x0, x1, [sp, #0x100]
     stp x0, x1, [sp, #0x80]
+    // the flags may be live at the site; x17's slot is free once copied
+    mrs x0, nzcv
+    str x0, [sp, #0x108]
     stp x18, x19, [sp, #0x90]
     stp x20, x21, [sp, #0xa0]
     stp x22, x23, [sp, #0xb0]
@@ -94,6 +97,8 @@ korok_branch_entry:
     ldp x10, x11, [sp, #0x50]
     ldp x12, x13, [sp, #0x60]
     ldp x14, x15, [sp, #0x70]
+    ldr x16, [sp, #0x108]
+    msr nzcv, x16
     ldr x16, [sp, #0x80]
     ldp x18, x19, [sp, #0x90]
     ldp x20, x21, [sp, #0xa0]
