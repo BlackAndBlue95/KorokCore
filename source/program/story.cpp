@@ -196,7 +196,10 @@ namespace {
         for (uint32_t i = 0; i < count; i++) {
             const char* key = args[i].key;
             if (args[i].vec) {
-                At<void (*)(void*, uint32_t, const char**, const float*)>(game::EventArgVec3Set)(request, i, &key, args[i].vec);
+                if (game::build == game::Build::V143)
+                    At<void (*)(void*, const char**, const float*)>(game::EventArgVec3Set)(request, &key, args[i].vec);
+                else
+                    At<void (*)(void*, uint32_t, const char**, const float*)>(game::EventArgVec3Set)(request, i, &key, args[i].vec);
                 Field<uint32_t>(request, RequestCursor) = i + 1;
             } else {
                 const char* value = args[i].text;
