@@ -2,8 +2,18 @@
 
 #include <cstdint>
 
-// TotK 1.2.1, main-relative
+// TotK 1.2.1 and 1.4.3, main-relative
 namespace kc::game {
+    enum class Build : uint8_t { V121, V143 };
+    inline constinit Build build = Build::V121;   // set once by StartVersion, before anything reads a Ver
+
+    // a value for each supported build; 0 where that build has no such thing
+    struct Ver {
+        uintptr_t v121, v143;
+        constexpr Ver(uintptr_t both) : v121(both), v143(both) {}
+        constexpr Ver(uintptr_t a, uintptr_t b) : v121(a), v143(b) {}
+        operator uintptr_t() const { return build == Build::V143 ? v143 : v121; }
+    };
     constexpr uintptr_t BuildModuleList = 0x11ca430;   // module config vt+0x20 (config, heap, list)
     constexpr uintptr_t BuildFrameGraph = 0xf86358;    // module config vt+0x28 (config, heap, list, graph)
     constexpr uintptr_t AddJob = 0xf86ec0;             // (graph, desc)
