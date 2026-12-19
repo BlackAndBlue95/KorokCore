@@ -14,6 +14,10 @@ namespace {
     constexpr uint32_t MapScreen = Hash("AppMap_00");
     constexpr uintptr_t ScreenQueue = 0xb0;
 
+    // the emphasized type and name the map object keeps, and the layout part that shows the type
+    constexpr uintptr_t MapObject = 0x210, EmphasizeType = 0x1078, EmphasizeName = 0x107c;
+    constexpr uintptr_t ScreenLayout = 0x160, LayoutPart = 0x98, PartType = 0x14, LayoutDirty = 0x88;
+
     // the field root's state holds the map's field mask
     constexpr uintptr_t FieldState = 0x128, FieldMask = 0xa58;
 
@@ -131,8 +135,16 @@ bool kc_map_pin_remove(int32_t slot) {
 bool kc_map_emphasize(int32_t type, const char* name) {
     void* screen = kc::Screen();
     if (!screen) return false;
-    const char* text = name ? name : "";
-    At<void (*)(void*, int32_t, const char**)>(game::MapEmphasize)(screen, type, &text);
+    // as the game's own emphasize does (1.4.3 inlines it into its callers)
+    void* map = Field<void*>(screen, kc::MapObject);
+    Field<int32_t>(map, kc::EmphasizeType) = type;
+    Field<uint32_t>(map, kc::EmphasizeName) = kc::Hash(name ? name : "");
+    void* layout = Field<void*>(Field<void*>(screen, kc::ScreenLayout), 8);
+    void* part = Field<void*>(layout, kc::LayoutPart);
+    if (Field<int32_t>(part, kc::PartType) != type) {
+        Field<int32_t>(part, kc::PartType) = type;
+        Field<uint64_t>(layout, kc::LayoutDirty) |= 0x20;
+    }
     return true;
 }
 

@@ -18,7 +18,9 @@ bool kc_location_name(const char** out) {
     if (!systems || Field<uint32_t>(systems, kc::SystemCount) <= game::LocationSystem) return false;
     void* entries = Field<void*>(systems, kc::Systems);
     void* system = entries ? Field<void*>(entries, game::LocationSystem * sizeof(void*)) : nullptr;
-    void* ui = system ? At<void* (*)(void*)>(game::LocationUi)(system) : nullptr;
+    void* ui = nullptr;
+    if (game::build == game::Build::V143) ui = kc::Typed(system, game::LocationUiKey);
+    else if (system) ui = At<void* (*)(void*)>(game::LocationUi)(system);
     if (!ui) return false;
     void* record = At<void* (*)(void*)>(game::LocationName)(ui);
     const char* name = record ? *static_cast<const char**>(record) : nullptr;

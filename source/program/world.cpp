@@ -17,7 +17,8 @@ namespace {
     constexpr uint64_t TemperatureSet = 0x10000;
     constexpr uintptr_t ClockBloodMoonSlot = 0xf0, ClockAreaSlot = 0x298, ClockAreaNameSlot = 0x338;
     constexpr uintptr_t WorldSceneCount = 0x2c0, WorldScenes = 0x2c8;
-    constexpr uintptr_t SceneTerrain = 0x70, TerrainLayerCount = 0x540, TerrainNames = 0x568, NameList = 8;
+    constexpr uintptr_t SceneTerrain = 0x70, NameList = 8;
+    constexpr game::Ver TerrainLayerCount = {0x540, 0x5b8}, TerrainNames = {0x568, 0x5e0};
     constexpr size_t MaterialPrefix = 2;
     constexpr uintptr_t InfoMiasma = 0x28, MiasmaRefs = 0x164, MiasmaRequirement = 0x150;
     constexpr uintptr_t FieldState = 0x128, LightObject = 0xa38;

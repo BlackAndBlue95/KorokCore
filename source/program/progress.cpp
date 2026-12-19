@@ -1,3 +1,5 @@
+#include <cstring>
+
 #include "core.hpp"
 #include "hash.hpp"
 
@@ -13,8 +15,20 @@ namespace {
 
     constexpr uintptr_t LightrootList = 0x1f0;   // the CheckPoint list ref inside the Lightroot owner
 
+    // a BYML array or dictionary's element count: the 24 bits after the type byte of its header
+    int32_t ContainerCount(const Node& n) {
+        const uint8_t type = n.array;
+        if (type != 0xc0 && type != 0xc1 && type != 0xc4 && type != 0xc8 && (type & 0xe0) != 0x20) return 0;
+        const uint8_t* file = static_cast<const uint8_t*>(n.entry);
+        uint32_t header;
+        memcpy(&header, file + uint32_t(n.index), sizeof(header));
+        if (file[0] == 'B' && file[1] == 'Y') return int32_t(__builtin_bswap32(header) & 0xffffff);
+        return int32_t(header >> 8);
+    }
+
     // the adventure list the UI manager holds, and the log entries on its screen
-    constexpr uintptr_t AdventureList = 0x588, AdventureScreen = 0x18;
+    constexpr game::Ver AdventureList = {0x588, 0x5d0};
+    constexpr uintptr_t AdventureScreen = 0x18;
     constexpr uintptr_t AdventureCount = 0x80, AdventureEntries = 0x88;
     constexpr size_t AdventureEntrySize = 0xf8;
     constexpr uintptr_t EntryOpenCondition = 0x4;   // int32: OpenCondition
@@ -118,7 +132,7 @@ bool kc_lightroot_count(int32_t* opened, int32_t* total) {
     kc::Node list = {};
     if (!(At<uint32_t (*)(void*, kc::Node*, const char*)>(game::BymlChild)(owner + kc::LightrootList, &list, "CheckPoint") & 1)) return false;
     *opened = open;
-    *total = At<int32_t (*)(kc::Node*)>(game::BymlCount)(&list);
+    *total = kc::ContainerCount(list);
     return true;
 }
 
@@ -150,7 +164,11 @@ bool kc_tear_count(int32_t* count) {
 }
 
 bool kc_korok_counts(uint32_t* hidden, uint32_t* carried) {
-    return hidden && carried && (At<uint32_t (*)(uint32_t*, uint32_t*)>(game::KorokCounts)(hidden, carried) & 1);
+    if (!hidden || !carried) return false;
+    // 1.4.3 adds two optional outputs and a kind filter, -1 for all
+    if (game::build == game::Build::V143)
+        return At<uint32_t (*)(uint32_t*, uint32_t*, void*, void*, int32_t)>(game::KorokCounts)(hidden, carried, nullptr, nullptr, -1) & 1;
+    return At<uint32_t (*)(uint32_t*, uint32_t*)>(game::KorokCounts)(hidden, carried) & 1;
 }
 
 bool kc_adventure_unlock(int32_t index) {

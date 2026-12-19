@@ -534,35 +534,35 @@ namespace kc::game {
     constexpr uintptr_t ActorUpdateInlined[2] = {0x2f9ae4, 0x2fb0ac};   // 1.4.3 runs the actor update (vt+0x198) inline behind its slot compare here
 
     // world
-    constexpr uintptr_t WorldMgr = 0x46cdf78;             // WorldMgr global (its value is the manager)
+    constexpr Ver WorldMgr = {0x46cdf78, 0x3a83968};             // WorldMgr global (its value is the manager)
     constexpr Ver WorldRoot = {0x4728850, 0x3add550};     // terrain world global (value); the terrain manager is world+0x70
-    constexpr uintptr_t FieldRoot = 0x46b5f80;            // global; +0x128 holds the field state: the locational light, the map field mask
-    constexpr uintptr_t MainFieldName = 0x373f3dd;        // "MainField"
-    constexpr uintptr_t SetClock = 0x110f958;             // (request, immediate, day, seconds); request = WM+0x98
-    constexpr uintptr_t SetWeather = 0x1e0d604;           // (wm, weather, now)
-    constexpr uintptr_t WeatherQuery = 0x1f9f078;         // (world info) -> weather
-    constexpr uintptr_t WmReady = 0x1333114;              // (wm) -> bool
-    constexpr uintptr_t BloodyMoonStart = 0x1f41774;      // (wm)
-    constexpr uintptr_t SetWind = 0x18fafc0;              // (wm, azimuth, elevation, speed), under the WM lock
-    constexpr uintptr_t LayerAt = 0xd23780;               // (pos, 1) -> 0 surface, 1 sky, 2 depths
-    constexpr uintptr_t FieldScene = 0x1669ed4;           // (world, pos, 1, 0, 300.0f) -> scene
-    constexpr uintptr_t SceneGround = 0x7fe7c0;           // (float* out, xz, scene, -1, 0, 1, 0) -> status
-    constexpr uintptr_t SceneCell = 0x7ff2a8;             // (u32* cell, xz, scene, -1) -> status
-    constexpr uintptr_t TerrainLayerIndex = 0x1334ea8;    // (u32* out, scene, layer) -> bool
-    constexpr uintptr_t NamedScene = 0x1334bac;           // (unused, const char* const* name) -> scene
-    constexpr uintptr_t SceneWater = 0xce8c94;            // (float out[2], xz, scene, -1, 0) -> status
-    constexpr uintptr_t GloomLevel = 0x17282b0;           // (condition component) -> level
-    constexpr uintptr_t ChemIgnite = 0xa070f4;            // (chemical, kind, index)
-    constexpr uintptr_t ChemExtinguish = 0x9f64c0;        // (chemical, kind, index)
-    constexpr uintptr_t ChemDetonate = 0x158b304;         // (chemical, reason, -1, const float* nan)
-    constexpr uintptr_t ChemDry = 0x14c9d24;              // (chemical)
-    constexpr uintptr_t ChemStrike = 0x15694ec;           // (chemical, 2, 0)
-    constexpr uintptr_t LightRequest = 0x189eb98;         // (light object, &request)
-    constexpr uintptr_t MiasmaCheck = 0x1565bf0;          // (condition word) -> byte pointer
-    constexpr uintptr_t MiasmaLevel = 0xadea54;           // (world info) -> level
-    constexpr uintptr_t ReleaseRef = 0x8f323c;            // (&holder)
-    constexpr uintptr_t EnvPalette = 0x18f9fc0;           // (wm, palette, time table, speed, apply, priority)
-    constexpr uintptr_t LocationBanner = 0x159291c;       // (ui, name, needOpen, overrideCave, distSq)
+    constexpr Ver FieldRoot = {0x46b5f80, 0x3a6b2c0};            // global; +0x128 holds the field state: the locational light, the map field mask
+    constexpr Ver MainFieldName = {0x373f3dd, 0x2cb07ba};        // "MainField"
+    constexpr Ver SetClock = {0x110f958, 0xb6bff8};             // (request, immediate, day, seconds); request = WM+0x98
+    constexpr Ver SetWeather = {0x1e0d604, 0x21d0798};           // (wm, weather, now)
+    constexpr Ver WeatherQuery = {0x1f9f078, 0x1c2fd1c};         // (world info) -> weather
+    constexpr Ver WmReady = {0x1333114, 0x21cd370};              // (wm) -> bool
+    constexpr Ver BloodyMoonStart = {0x1f41774, 0x21cd650};      // (wm)
+    constexpr Ver SetWind = {0x18fafc0, 0x21ce908};              // (wm, azimuth, elevation, speed), under the WM lock
+    constexpr Ver LayerAt = {0xd23780, 0x401ad0};               // (pos, 1) -> 0 surface, 1 sky, 2 depths
+    constexpr Ver FieldScene = {0x1669ed4, 0x2b7332c};           // (world, pos, 1, 0, 300.0f) -> scene
+    constexpr Ver SceneGround = {0x7fe7c0, 0x5db4c0};           // (float* out, xz, scene, -1, 0, 1, 0) -> status
+    constexpr Ver SceneCell = {0x7ff2a8, 0x1f7a80};             // (u32* cell, xz, scene, -1) -> status
+    constexpr Ver TerrainLayerIndex = {0x1334ea8, 0x2ac87d0};    // (u32* out, scene, layer) -> bool
+    constexpr Ver NamedScene = {0x1334bac, 0x2b7325c};           // (unused, const char* const* name) -> scene
+    constexpr Ver SceneWater = {0xce8c94, 0x67ff00};            // (float out[2], xz, scene, -1, 0) -> status
+    constexpr Ver GloomLevel = {0x17282b0, 0x1b3e32c};           // (condition component) -> level
+    constexpr Ver ChemIgnite = {0xa070f4, 0x1b34a44};            // (chemical, kind, index)
+    constexpr Ver ChemExtinguish = {0x9f64c0, 0xb2b804};        // (chemical, kind, index)
+    constexpr Ver ChemDetonate = {0x158b304, 0x1b34b0c};         // (chemical, reason, -1, const float* nan)
+    constexpr Ver ChemDry = {0x14c9d24, 0x1b35038};              // (chemical)
+    constexpr Ver ChemStrike = {0x15694ec, 0x1b2f944};           // (chemical, 2, 0)
+    constexpr Ver LightRequest = {0x189eb98, 0x1ed52d4};         // (light object, &request)
+    constexpr Ver MiasmaCheck = {0x1565bf0, 0xe183f8};          // (condition word) -> byte pointer
+    constexpr Ver MiasmaLevel = {0xadea54, 0x1c3060c};           // (world info) -> level
+    constexpr Ver ReleaseRef = {0x8f323c, 0x2133b8};            // (&holder)
+    constexpr Ver EnvPalette = {0x18f9fc0, 0x21ce3e0};           // (wm, palette, time table, speed, apply, priority)
+    constexpr Ver LocationBanner = {0x159291c, 0x1fb77b4};       // (ui, name, needOpen, overrideCave, distSq)
     constexpr uintptr_t ActorComponent = 0x228;           // actor -> component
     constexpr uintptr_t ActorCondition = 0x1a8;           // component -> condition (gloom)
     constexpr uintptr_t ActorChemical = 0x180;            // component -> chemical
@@ -573,11 +573,11 @@ namespace kc::game {
     constexpr uintptr_t WmTimeScale = 0x2c04;             // WM+0x2c04: multiplier on the frame delta that drives the clock (1.0)
 
     // world places
-    constexpr uintptr_t SystemScene = 0x4728538;       // global (value): the scene that holds the system array
-    constexpr uintptr_t SceneSystems = 0xcdc904;       // (scene) -> the system array at +0x1e8, by thread
+    constexpr Ver SystemScene = {0x4728538, 0x3add238};       // global (value): the scene that holds the system array
+    constexpr Ver SceneSystems = {0xcdc904, 0xaebdb4};       // (scene) -> the system array at +0x1e8, by thread
     constexpr uint32_t LocationSystem = 7;             // array index of the location manager (count >= 8)
-    constexpr uintptr_t LocationUi = 0x194d2b0;        // (array entry) -> the location UI, dyncast or null
-    constexpr uintptr_t LocationName = 0x172f6b8;      // (location UI) -> name record; the first word is the char*
+    constexpr Ver LocationUi = {0x194d2b0, 0};        // (array entry) -> the location UI, dyncast or null
+    constexpr Ver LocationName = {0x172f6b8, 0x1fb7758};      // (location UI) -> name record; the first word is the char*
 
     // render layers
     constexpr uintptr_t Fog = 0x11e5cb0;                  // (wm, speed, density, y density, near, far)
@@ -696,24 +696,22 @@ namespace kc::game {
     constexpr uintptr_t GameDataResetPending = 0xcb8;   // GameDataMgr field: reset type bits
 
     // map
-    constexpr uintptr_t MapScreenFind = 0x1085a18;      // (screen mgr, hash) -> screen, NULL unless it is of the map screen's kind
-    constexpr uintptr_t MapEmphasize = 0x1afa2ac;       // (map screen, type, const char** name)
-    constexpr uintptr_t MapShow = 0x1afc5ec;            // (map screen, const float center[3], zoom, icon, navi, challenge)
-    constexpr uintptr_t MapIconInit = 0x1da5540;        // (record at icon + 0x20) the map icon record's init
-    constexpr uintptr_t MapRevealDepths = 0x1f0363c;    // (field mask) sets the depths bit at +0x3680
-    constexpr uintptr_t MapRevealClear = 0x103de88;     // (field mask) clears the flag at +0x353c
-    constexpr uintptr_t MapRevealRest = 0x103dea4;      // (field mask) the rest of the reveal-all step
+    constexpr Ver MapScreenFind = {0x1085a18, 0xcde80c};      // (screen mgr, hash) -> screen, NULL unless it is of the map screen's kind
+    constexpr Ver MapShow = {0x1afc5ec, 0x215c8a0};            // (map screen, const float center[3], zoom, icon, navi, challenge)
+    constexpr Ver MapIconInit = {0x1da5540, 0x2086610};        // (record at icon + 0x20) the map icon record's init
+    constexpr Ver MapRevealDepths = {0x1f0363c, 0x1ee3984};    // (field mask) sets the depths bit at +0x3680
+    constexpr Ver MapRevealClear = {0x103de88, 0xb54c14};     // (field mask) clears the flag at +0x353c
+    constexpr Ver MapRevealRest = {0x103dea4, 0xb54c30};      // (field mask) the rest of the reveal-all step
 
     // progress
-    constexpr uintptr_t LightrootOwner = 0x469d380;     // global: the object holding the CheckPoint list ref at +0x1f0
-    constexpr uintptr_t LightrootCount = 0xe5c320;      // () -> open count over the CheckPoint list, -1 when the data is missing
-    constexpr uintptr_t BymlChild = 0x75aa4c;           // (node ref, child ref*, name) -> bool, named child of a BYML node
-    constexpr uintptr_t BymlCount = 0x6feb2c;           // (node ref) -> element count
-    constexpr uintptr_t StructGetBoolRef = 0x92a3e4;    // (mgr, bool* out, ref, hash) -> bool; the adventure log's got read
-    constexpr uintptr_t StructGetBoolElem = 0x6fe6b4;   // (mgr, bool* out, ref, hash) -> bool; a bool member or an array element of it
-    constexpr uintptr_t StructGetEnumElem = 0xf4bf20;   // (mgr, u32* out, ref, hash) -> bool; the enum member's value hash
-    constexpr uintptr_t KorokCounts = 0x1af8760;        // (out hidden, out carried) -> bool
-    constexpr uintptr_t AdventureRefresh = 0x1a3fe90;   // (adventure list screen, index, mode 0) refresh after an unlock
+    constexpr Ver LightrootOwner = {0x469d380, 0x3a52798};     // global: the object holding the CheckPoint list ref at +0x1f0
+    constexpr Ver LightrootCount = {0xe5c320, 0x3d06d0};      // () -> open count over the CheckPoint list, -1 when the data is missing
+    constexpr Ver BymlChild = {0x75aa4c, 0x5111a0};           // (node ref, child ref*, name) -> bool, named child of a BYML node
+    constexpr Ver StructGetBoolRef = {0x92a3e4, 0x1b02f8};    // (mgr, bool* out, ref, hash) -> bool; the adventure log's got read
+    constexpr Ver StructGetBoolElem = {0x6fe6b4, 0x9eee70};   // (mgr, bool* out, ref, hash) -> bool; a bool member or an array element of it
+    constexpr Ver StructGetEnumElem = {0xf4bf20, 0x980288};   // (mgr, u32* out, ref, hash) -> bool; the enum member's value hash
+    constexpr Ver KorokCounts = {0x1af8760, 0x3d1950};        // (out hidden, out carried) -> bool
+    constexpr Ver AdventureRefresh = {0x1a3fe90, 0x2072f04};   // (adventure list screen, index, mode 0) refresh after an unlock
 
     // camera
     constexpr uintptr_t CameraCopy = 0xa6ce94;          // camera manager calc, before its copy to the render camera (x19 = manager component)
