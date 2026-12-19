@@ -1,9 +1,12 @@
 #include <array>
+#include <atomic>
 #include <cstring>
 #include <utility>
 
 #include "core.hpp"
 #include "hash.hpp"
+#include "nn/os.hpp"
+#include <lib/util/sys/modules.hpp>
 
 namespace kc {
 namespace {
@@ -256,6 +259,112 @@ namespace {
                 kc_log("korokcore: node class %s clashes with one of the game's; the game's wins", c.name);
     }
 
+    constexpr size_t MaxWraps = 64, MaxWrapped = 32;
+    constexpr uintptr_t MethodSlots[] = {EnterSlot, UpdateSlot, LeaveSlot, ExecuteSlot};
+    static_assert(sizeof(MethodSlots) / sizeof(MethodSlots[0]) == KC_NODE_ON_EXECUTE + 1);
+
+    struct Wrap {
+        uint32_t cls;
+        uintptr_t slot;
+        int order;
+        kc_node_method_fn fn;
+        kc_node_method_fn* next;
+    };
+
+    // a class with wraps: the game's table makes its nodes through Wrapping<I> until the first node arms them
+    enum : uint32_t { Waiting, Arming, Armed };
+    struct Wrapped {
+        uint32_t key;
+        const char* category;
+        const char* name;
+        void* (*factory)(void*);
+        std::atomic<uint32_t> state;
+    };
+
+    constinit Wrap wraps[MaxWraps];
+    constinit size_t wrapCount;
+    constinit Wrapped wrapped[MaxWrapped];
+    constinit size_t wrappedCount;
+
+    bool InText(uintptr_t a) {
+        const exl::util::Range& text = exl::util::GetMainModuleInfo().m_Text;
+        return a >= text.m_Start && a < text.GetEnd();
+    }
+
+    // the game's vtables sit in its data, which is writable; text and rodata are not
+    bool Writable(const void* vt) {
+        const auto& m = exl::util::GetMainModuleInfo();
+        const auto a = reinterpret_cast<uintptr_t>(vt);
+        return a < m.m_Text.m_Start || a >= m.m_Rodata.GetEnd();
+    }
+
+    // a class's vtable is shared by all its nodes, so the wraps go into it once, before the first node is used
+    void Arm(Wrapped& w, uint32_t cls, void* node) {
+        uint32_t expected = Waiting;
+        if (!w.state.compare_exchange_strong(expected, Arming, std::memory_order_acquire)) {
+            while (w.state.load(std::memory_order_acquire) != Armed) nn::os::YieldThread();
+            return;
+        }
+        void** vt = *static_cast<void***>(node);
+        const bool ours = ClassOf(node) != nullptr;
+        for (uintptr_t slot : MethodSlots) {
+            Wrap* chain[MaxWraps];
+            size_t n = 0;
+            for (size_t i = 0; i < wrapCount; i++)
+                if (wraps[i].cls == cls && wraps[i].slot == slot) chain[n++] = &wraps[i];
+            if (!n) continue;
+            void* method = vt[slot / 8];
+            if (!ours && (!Writable(vt) || !InText(reinterpret_cast<uintptr_t>(method)))) {
+                kc_log("korokcore: node class %s has no method at %#lx to wrap", w.name, slot);
+                continue;
+            }
+            for (size_t i = 1; i < n; i++)
+                for (size_t j = i; j > 0 && chain[j - 1]->order > chain[j]->order; j--) std::swap(chain[j - 1], chain[j]);
+            for (size_t i = 0; i < n; i++) *chain[i]->next = i + 1 < n ? chain[i + 1]->fn : reinterpret_cast<kc_node_method_fn>(method);
+            __atomic_store_n(&vt[slot / 8], reinterpret_cast<void*>(chain[0]->fn), __ATOMIC_RELEASE);
+        }
+        w.state.store(Armed, std::memory_order_release);
+    }
+
+    template <size_t I> void* Wrapping(void* heap) {
+        Wrapped& w = wrapped[I];
+        void* node = w.factory(heap);
+        if (node && w.state.load(std::memory_order_acquire) != Armed) Arm(w, I, node);
+        return node;
+    }
+
+    template <size_t... I> constexpr std::array<void* (*)(void*), sizeof...(I)> MakeWrappers(std::index_sequence<I...>) {
+        return {{&Wrapping<I>...}};
+    }
+    constexpr auto wrappers = MakeWrappers(std::make_index_sequence<MaxWrapped>());
+
+    // the table index of a key, or the capacity when the game has no such class
+    uint32_t Find(uint32_t key) {
+        const uint32_t* keys = *At<uint32_t**>(game::NodeKeys);
+        const uint32_t cap = *At<uint32_t*>(game::NodeCapacity);
+        uint32_t i = 0;
+        while (keys && i < cap && keys[i] != key) i++;
+        return keys ? i : UINT32_MAX;
+    }
+
+    // after each table build: the wrapped classes' entries go through their wrappers
+    void Redirect() {
+        void** factories = *At<void***>(game::NodeFactories);
+        const uint32_t cap = *At<uint32_t*>(game::NodeCapacity);
+        for (size_t c = 0; factories && c < wrappedCount; c++) {
+            Wrapped& w = wrapped[c];
+            const uint32_t i = Find(w.key);
+            if (i >= cap) {
+                kc_log("korokcore: no node class %s/%s to wrap", w.category, w.name);
+                continue;
+            }
+            void* wrapper = reinterpret_cast<void*>(wrappers[c]);
+            if (factories[i] == wrapper) continue;
+            w.factory = reinterpret_cast<void* (*)(void*)>(factories[i]);
+            factories[i] = wrapper;
+        }
+    }
+
     // the classes go on the list just before the AI module builds its table from it, and only once: a link is pushed one time
     constinit bool pushed;
     uint64_t (*BuildTableNext)(void*, void*, void*, void*);
@@ -271,6 +380,15 @@ namespace {
         const uint64_t r = BuildTableNext(a, b, c, d);
         kc_log("korokcore: %zu node classes in a table of %u", classCount, *At<uint32_t*>(game::NodeCapacity));
         for (size_t i = 0; i < classCount; i++) Check(*classes[i]);
+        Redirect();
+        return r;
+    }
+
+    constinit bool tableHooked;
+    int HookTable() {
+        if (tableHooked) return KC_OK;
+        const int r = AddFunc(&core, game::BuildNodeTable, CoreOrder, reinterpret_cast<void*>(BuildTable), reinterpret_cast<void**>(&BuildTableNext));
+        tableHooked = r == KC_OK;
         return r;
     }
 
@@ -303,10 +421,7 @@ namespace {
         for (size_t i = 0; i < classCount; i++)
             if (!strcmp(classes[i]->name, name) && !strcmp(classes[i]->category, category)) return KC_ECONFLICT;
         if (classCount == MaxClasses) return KC_EFULL;
-        if (!classCount) {
-            const int r = AddFunc(&core, game::BuildNodeTable, CoreOrder, reinterpret_cast<void*>(BuildTable), reinterpret_cast<void**>(&BuildTableNext));
-            if (r != KC_OK) return r;
-        }
+        if (const int r = HookTable(); r != KC_OK) return r;
         NodeClass* c = Make<NodeClass>();
         if (!c) return KC_EFULL;
         c->name = name;
@@ -316,6 +431,24 @@ namespace {
         c->def = *def;
         c->user = user;
         classes[classCount++] = c;
+        return KC_OK;
+    }
+
+    int AddWrap(kc_plugin* p, const char* category, const char* name, kc_node_method method, int order, kc_node_method_fn fn, kc_node_method_fn* next) {
+        if (!p || !category || !name || !fn || !next || uint32_t(method) > KC_NODE_ON_EXECUTE) return KC_EARGS;
+        if (Closed()) return KC_ECLOSED;
+        const uint32_t key = Hash(name) + Hash(category);
+        size_t c = 0;
+        while (c < wrappedCount && wrapped[c].key != key) c++;
+        if (wrapCount == MaxWraps || (c == wrappedCount && wrappedCount == MaxWrapped)) return KC_EFULL;
+        if (const int r = HookTable(); r != KC_OK) return r;
+        if (c == wrappedCount) {
+            wrapped[c].key = key;
+            wrapped[c].category = category;
+            wrapped[c].name = name;
+            wrappedCount++;
+        }
+        wraps[wrapCount++] = {uint32_t(c), MethodSlots[method], order, fn, next};
         return KC_OK;
     }
 }
@@ -335,6 +468,15 @@ int kc_node_class_def(kc_plugin* p, const char* category, const char* name, kc_n
     static constexpr kc_node_def none = {};
     if (!def && (kind == KC_NODE_PULSE_AND || kind == KC_NODE_PULSE_OR)) def = &none;
     return kc::Register(p, category, name, kind, state_size, def, user);
+}
+
+int kc_node_wrap(kc_plugin* p, const char* category, const char* name, kc_node_method method, int order, kc_node_method_fn fn, kc_node_method_fn* next) {
+    return kc::AddWrap(p, category, name, method, order, fn, next);
+}
+
+bool kc_node_class_exists(const char* category, const char* name) {
+    if (!category || !name) return false;
+    return kc::Find(kc::Hash(name) + kc::Hash(category)) < *At<uint32_t*>(game::NodeCapacity);
 }
 
 void kc_node_input(void* node, int slot, kc_param_type type, const char* name) {

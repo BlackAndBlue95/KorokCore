@@ -71,6 +71,25 @@ KC_API int kc_node_class(kc_plugin *p, const char *name, kc_node_kind kind, uint
 // registers a class of any kind in category "AI", "Logic" or "Sequence"; def may be NULL for the pulse kinds.
 // Returns KC_EARGS for a kind without its required callback (execute, update or select).
 KC_API int kc_node_class_def(kc_plugin *p, const char *category, const char *name, kc_node_kind kind, uint32_t state_size, const kc_node_def *def, void *user);
+
+// the methods of a node class that kc_node_wrap can take
+typedef enum {
+    KC_NODE_ON_ENTER,     // an EXECUTE node starts
+    KC_NODE_ON_UPDATE,    // each frame while it runs
+    KC_NODE_ON_LEAVE,     // it stops
+    KC_NODE_ON_EXECUTE,   // an action, query or selector runs; a logic node's execute
+} kc_node_method;
+
+typedef void (*kc_node_method_fn)(void *node, void *ctx);
+
+// Wraps one method of a node class, the game's or a plugin's, by the category and name the AI files use ("AI",
+// "ExecutePlayerCalcStick"). fn runs in place of the method for every node of the class and calls *next to run the
+// rest: wraps with a higher order, then the class's own method. KorokCore finds the class when the game makes its
+// first node of it, so the wrap holds from that node on. A name the game does not have, or a class without the method,
+// is logged at that point and left alone. order: lower runs first, outside the others.
+KC_API int kc_node_wrap(kc_plugin *p, const char *category, const char *name, kc_node_method method, int order, kc_node_method_fn fn, kc_node_method_fn *next);
+// whether the game's class table has a class by that name; false until the AI module builds the table
+KC_API bool kc_node_class_exists(const char *category, const char *name);
 // from bind: name is the parameter's name in the AI file
 KC_API void kc_node_input(void *node, int slot, kc_param_type type, const char *name);
 KC_API void kc_node_output(void *node, int slot, kc_param_type type, const char *name);
