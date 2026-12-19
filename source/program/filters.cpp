@@ -75,9 +75,51 @@ namespace {
         return CreateNext(mgr, kind, &rewritten, ctx, out, flag);
     }
 
+    // the walk's frame at its create: registers, sp offset of the entry's name, x29 offsets below
+    struct WalkFrame {
+        uint8_t mgr, kind;
+        uint16_t entryName;
+        uint16_t nameSlot, ctx, out, text;
+        bool callsWhenSet;
+    };
+    constexpr WalkFrame Walk121 = {21, 15, 0x138, 0x28, 0xa8, 0x30, 0xf8, true};
+    constexpr WalkFrame Walk143 = {27, 21, 0x130, 0x50, 0xd8, 0xdc, 0, false};
+    constexpr size_t TextSize = 0x40, TextData = 0xc;
+
+    // 1.2.1 inlines the create for path names, 1.4.3 for plain names; both are sent to the call
+    uintptr_t WalkCreate(kc_regs* r, uintptr_t site, void*) {
+        const WalkFrame& f = game::build == game::Build::V143 ? Walk143 : Walk121;
+        const bool plain = static_cast<uint8_t>(r->x[8]) != 0;
+        if (plain == f.callsWhenSet) return site + (game::WalkCreateBlock - game::WalkCreateTest);
+        if (spawns.count == 0) return site + 4;
+
+        const uintptr_t fp = r->x[29];
+        const char* const* entry = reinterpret_cast<const char* const*>(r->sp + f.entryName);
+        const char* name = *entry;
+        if (!plain) {
+            // the game's own call keeps what follows the last '\', in a 64-byte string in this frame
+            char* text = reinterpret_cast<char*>(fp - f.text);
+            char* data = text + TextData;
+            *reinterpret_cast<char**>(text) = data;
+            *reinterpret_cast<int32_t*>(text + 8) = TextSize;
+            data[0] = data[TextSize - 1] = 0;
+            At<void (*)(void*, const char* const*)>(game::PathBaseName)(text, entry);
+            data[TextSize - 1] = 0;
+            name = data;
+        }
+        *reinterpret_cast<const char**>(fp - f.nameSlot) = name;
+        r->x[0] = r->x[f.mgr];
+        r->x[1] = static_cast<uint32_t>(r->x[f.kind]);
+        r->x[2] = fp - f.nameSlot;
+        r->x[3] = fp - f.ctx;
+        r->x[4] = fp - f.out;
+        r->x[5] = 0;
+        return site + (game::WalkCreateCall - game::WalkCreateTest);
+    }
+
     constexpr size_t Tags = 6;
     constexpr kc_spawn_source TagSource[Tags] = {KC_SPAWN_PLACEMENT, KC_SPAWN_DROP, KC_SPAWN_EQUIPMENT, KC_SPAWN_ATTACHMENT, KC_SPAWN_CONNECTED, KC_SPAWN_CONNECTED};
-    constexpr uintptr_t TagSite[Tags] = {game::PlacementWalk, game::DropCreate, game::EquipmentUserCreate, game::AttachmentCreate, game::ConnectedCreate, game::ConnectedCreateSync};
+    constexpr game::Ver TagSite[Tags] = {game::PlacementWalk, game::DropCreate, game::EquipmentUserCreate, game::AttachmentCreate, game::ConnectedCreate, game::ConnectedCreateSync};
     constinit void* tagNext[Tags];
     constexpr size_t TagStubSize = 8;
 
@@ -87,6 +129,7 @@ namespace {
             armed = AddFunc(&core, game::ActorSlotCreate, CoreOrder, reinterpret_cast<void*>(Create), reinterpret_cast<void**>(&CreateNext));
             for (size_t i = 0; armed == KC_OK && i < Tags; i++)
                 armed = AddFunc(&core, TagSite[i], CoreOrder, korok_tag_stubs + i * TagStubSize, &tagNext[i]);
+            if (armed == KC_OK) armed = AddBranch(&core, game::WalkCreateTest, WalkCreate, nullptr);
         }
         return armed;
     }
