@@ -18,7 +18,9 @@ extern "C" void nnMain();
 
 namespace kc {
 namespace {
-    constexpr char Root[] = "sd:/korokcore";
+    // the SD card under a name of our own: other code mods mount it as "sd", and a name can only be mounted once
+    constexpr char MountName[] = "korokcore";
+    constexpr char Root[] = "korokcore:/korokcore";
     constexpr size_t PathSize = 0x300;   // the SDK's path limit
     constexpr char ConfigName[] = "config.txt";
     constexpr char LogName[] = "korokcore.log";
@@ -38,7 +40,7 @@ namespace {
         while (mountBusy.test_and_set(std::memory_order_acquire)) {}
         if (!mountTried) {
             mountTried = true;
-            mounted = nn::fs::MountSdCard("sd") == 0;
+            mounted = nn::fs::MountSdCard(MountName) == 0;
             if (mounted) nn::fs::CreateDirectory(Root);
         }
         const bool ok = mounted;
