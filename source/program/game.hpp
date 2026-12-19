@@ -182,37 +182,39 @@ namespace kc::game {
     constexpr Ver ShopPrice = {0x156f510, 0x1bfe790};          // (good) -> s32 price
 
     // npcs
-    constexpr uintptr_t EventEndBranch = 0xcfefc4;      // inline in the event-finished branch; x19 = the event sequence
-    constexpr uintptr_t BsaPush = 0xc6f540;             // (bsa comp, const uint32* message), ring push
-    constexpr uintptr_t BsaStates = 0x1568f60;          // (bsa comp*) -> its state record: the five current states at +0x84, flag masks at +0x4e0
-    constexpr uintptr_t BsaFlag = 0x132f960;            // (bsa comp*, bit) -> bool; any current state has the flag bit
-    constexpr uintptr_t SageParam = 0x1011428;          // (actor) -> sage common param comp
-    constexpr uintptr_t SageParamItem = 0x113b3bc;      // (sage param comp) -> object with the u32 sage type at +0xc4
-    constexpr uintptr_t RiderComp = 0x1152394;          // (actor) -> rider comp (comp 107)
-    constexpr uintptr_t ActorLinkVt = 0x42d6468;        // ActorLink class data; its vtable is this + 0x10
-    constexpr uintptr_t ActorLinkSet = 0x809ecc;        // (link, actor, u32 flag) -> bool; fills the link from the actor, flag 0 registers nothing
-    constexpr uintptr_t ActorLinkRelease = 0x76eb88;    // (link), ends the link's hold on its actor
-    constexpr uintptr_t Mount = 0x80a274;               // (rider comp, ActorLink*, u32 kind, u32 seat) -> bool; kind 0 does nothing
-    constexpr uintptr_t Dismount = 0x8096a8;            // (rider comp, u64 mode, bool flag) -> bool; mode is used as u32
-    constexpr uintptr_t AffiliationComp = 0xfa8004;     // (actor) -> affiliation comp (comp 7); its s32 at +0x28 is the type
-    constexpr uintptr_t SystemItem = 0x11dc374;         // (*SystemScene, index) -> system item; item 22 is the sage manager
-    constexpr uintptr_t SageWarp = 0x1965ef0;           // (sage mgr, float x, float z), warps the sages
-    constexpr uintptr_t SageWarpSoul = 0x19655d4;       // (sage mgr, float x, float z), warps the soul
-    constexpr uintptr_t SageFormationStep = 0x1964228;  // (sage mgr), one step for each of the five sage entries
-    constexpr uintptr_t SageBrakeAway = 0x1f0622c;      // (sage mgr, u32 type)
-    constexpr uintptr_t ItemNameIndex = 0x10c7840;      // (u32* out, const char** name) -> bool; index in the game's item name table
-    constexpr uintptr_t SageSoulHashes = 0x3828fb0;     // u32[20]: the GameData member hash of item index - 6
-    constexpr uintptr_t TalkedOwnerComp = 0x686048;     // (actor) -> the comp at actor+0x228 +0x88, the talked write's target
-    constexpr uintptr_t TalkedBusy = 0x10abb24;         // (comp, u64 0) -> bool; true while the comp is busy
-    constexpr uintptr_t TalkedWrite = 0x1579334;        // (mgr, bool talked, ref, u32 actor id), writes the HaveTalked bool
-    constexpr uintptr_t HorseOfItem = 0x15becd0;        // (system item 21) -> the horse comp
-    constexpr uintptr_t HorseRegister = 0x197ff00;      // (horse comp, ActorLink* or null, u32 flag)
-    constexpr uintptr_t HorseRegistered = 0x1995a54;    // (horse comp, ActorLink*) -> bool; the link is the registered horse
-    constexpr uintptr_t HorseFamiliarity = 0x197ec54;   // (horse comp) -> float familiarity, -1 when unknown
-    constexpr uintptr_t SeatRiderState = 0xb5e46c;      // (ridable comp, s32 seat) -> the seat's rider state, 0 when empty
-    constexpr uintptr_t RiderRiding = 0xa0ef00;         // (rider comp) -> bool; state 1 and the ridden actor's link resolves
-    constexpr uintptr_t RiderOrder = 0x10eee0c;         // (rider comp): sends the order bits of +0xf8, target +0x10c and gear +0x118
-    constexpr uintptr_t HorseGearSpeed = 0xd07944;      // (horse comp, gear) -> m/s from HorseGearSpeeds row +0x34; gear 0 gives 0
+    constexpr Ver EventEndBranch = {0xcfefc4, 0x753cbc};      // inline in the event-finished branch; x19 = the event sequence
+    constexpr Ver BsaPush = {0xc6f540, 0x504518};             // (bsa comp, const uint32* message), ring push
+    constexpr Ver BsaStates = {0x1568f60, 0};          // (bsa comp*) -> its state record: the five current states at +0x84, flag masks at +0x4e0
+    constexpr Ver BsaFlag = {0x132f960, 0x1b083e8};            // (bsa comp*, bit) -> bool; any current state has the flag bit
+    constexpr Ver SageParam = {0x1011428, 0xaed150};          // (actor) -> sage common param comp
+    constexpr Ver SageParamItem = {0x113b3bc, 0xb9ef80};      // (sage param comp) -> the u32 sage type; 1.4.3: a pointer to it
+    constexpr Ver RiderComp = {0x1152394, 0xd3c7e8};          // (actor) -> rider comp (comp 107)
+    constexpr Ver ActorLinkVt = {0x42d6468, 0x361dbe8};        // ActorLink class data; its vtable is this + 0x10
+    constexpr Ver ActorLinkSet = {0x809ecc, 0x155ec};        // (link, actor, u32 flag) -> bool; fills the link from the actor, flag 0 registers nothing
+    constexpr Ver ActorLinkRelease = {0x76eb88, 0xdb8584};    // (link), ends the link's hold on its actor
+    constexpr Ver Mount = {0x80a274, 0x502e60};               // (rider comp, ActorLink*, u32 kind, u32 seat) -> bool; kind 0 does nothing
+    constexpr Ver Dismount = {0x8096a8, 0xc448c8};            // (rider comp, u64 mode, bool flag) -> bool; mode is used as u32
+    constexpr Ver AffiliationComp = {0xfa8004, 0x194f834};     // (actor) -> affiliation comp (comp 7); its s32 at +0x28 is the type
+    constexpr Ver SystemItem = {0x11dc374, 0};         // (*SystemScene, index) -> system item; item 22 is the sage manager
+    constexpr Ver SageWarp = {0x1965ef0, 0x1fa0b50};           // (sage mgr, float x, float z), warps the sages
+    constexpr Ver SageWarpSoul = {0x19655d4, 0x1fa01f0};       // (sage mgr, float x, float z), warps the soul
+    constexpr Ver SageFormationStep = {0x1964228, 0x1f9eb80};  // (sage mgr), one step for each of the five sage entries
+    constexpr Ver SageBrakeAway = {0x1f0622c, 0x1f98a4c};      // (sage mgr, u32 type)
+    constexpr Ver ItemNames = {0x4633c98, 0x39644d8};   // the item name table's object; names from ItemNamesAt
+    constexpr Ver ItemNamesAt = {0x1d0, 0x1e8};
+    constexpr Ver ItemNameCount = {31, 33};
+    constexpr Ver SageSoulHashes = {0x3828fb0, 0x2d18d38};     // u32[20]: the GameData member hash of item index - 6
+    constexpr Ver TalkedOwnerComp = {0x686048, 0xbcfde4};     // (actor) -> the comp at actor+0x228 +0x88, the talked write's target
+    constexpr Ver TalkedBusy = {0x10abb24, 0xd46804};         // (comp, u64 0) -> bool; true while the comp is busy
+    constexpr Ver TalkedWrite = {0x1579334, 0x2a9ba18};        // (mgr, bool talked, ref, u32 actor id), writes the HaveTalked bool
+    constexpr Ver HorseOfItem = {0x15becd0, 0};        // (system item 21) -> the horse comp
+    constexpr Ver HorseRegister = {0x197ff00, 0x1fc0998};      // (horse comp, ActorLink* or null, u32 flag)
+    constexpr Ver HorseRegistered = {0x1995a54, 0x1fc0d8c};    // (horse comp, ActorLink*) -> bool; the link is the registered horse
+    constexpr Ver HorseFamiliarity = {0x197ec54, 0x1fbf680};   // (horse comp) -> float familiarity, -1 when unknown
+    constexpr Ver SeatRiderState = {0xb5e46c, 0x954e30};      // (ridable comp, s32 seat) -> the seat's rider state, 0 when empty
+    constexpr Ver RiderRiding = {0xa0ef00, 0x619514};         // (rider comp) -> bool; state 1 and the ridden actor's link resolves
+    constexpr Ver RiderOrder = {0x10eee0c, 0xc29848};         // (rider comp): sends the order bits of +0xf8, target +0x10c and gear +0x118
+    constexpr Ver HorseGearSpeed = {0xd07944, 0x26c7bc};      // (horse comp, gear) -> m/s from HorseGearSpeeds row +0x34; gear 0 gives 0
 
     // resources
     constexpr Ver ResourceRequest = {0x7b7070, 0x850b60};     // (mgr, req, const char** name, info) -> u32 status; name is the built request

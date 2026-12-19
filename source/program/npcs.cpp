@@ -14,7 +14,6 @@ namespace {
     constexpr uintptr_t HandleLink = 0x8;
     constexpr uint32_t AISchedule = 8;
     constexpr uint32_t SageUnsummonMessage = 0x22771b19;
-    constexpr uintptr_t SageTypeOffset = 0xc4;
     constexpr uintptr_t TalkedByte = 0x104;
     constexpr uint8_t TalkedBusyBit = 1u << 0;
     constexpr uint8_t TalkedBit = 1u << 3;
@@ -67,8 +66,10 @@ int32_t kc_sage_type(void* actor) {
     if (!actor) return -1;
     void* param = At<void* (*)(void*)>(kc::game::SageParam)(actor);
     if (!param) return -1;
-    void* item = At<void* (*)(void*)>(kc::game::SageParamItem)(param);
-    return item ? static_cast<int32_t>(Field<uint32_t>(item, kc::SageTypeOffset)) : -1;
+    // 1.2.1 returns the type, 1.4.3 a pointer to it
+    if (kc::game::build != kc::game::Build::V143) return static_cast<int32_t>(At<uint32_t (*)(void*)>(kc::game::SageParamItem)(param));
+    const uint32_t* type = At<const uint32_t* (*)(void*)>(kc::game::SageParamItem)(param);
+    return type ? static_cast<int32_t>(*type) : -1;
 }
 
 namespace {
@@ -80,6 +81,7 @@ namespace {
 
     void* SageMgr() {
         void* scene = *At<void**>(game::SystemScene);
+        if (game::build == game::Build::V143) return kc::Typed(kc::SceneSystem(scene, SageItem), game::SageMgrKey);
         return scene ? At<void* (*)(void*, uint32_t)>(game::SystemItem)(scene, SageItem) : nullptr;
     }
 }
@@ -129,13 +131,26 @@ namespace {
     constexpr uintptr_t PlayerDataCount = 0x50;
     constexpr uintptr_t PlayerDataItems = 0x58;
     constexpr uintptr_t HorseItemOffset = HorseSystemItem * 8;
+
+    // the game's item name table, searched as its own lookup does: by pointer, then by text
+    bool ItemNameIndex(const char* name, uint32_t* out) {
+        void* table = kc::Global(game::ItemNames);
+        if (!table) return false;
+        const char* const* names = &Field<const char*>(table, game::ItemNamesAt);
+        for (uint32_t i = 0; i < game::ItemNameCount; i++) {
+            if (names[i] && (names[i] == name || !strcmp(names[i], name))) {
+                *out = i;
+                return true;
+            }
+        }
+        return false;
+    }
 }
 
 bool kc_sage_summon(const char* name) {
     if (!name) return false;
     uint32_t item = 0;
-    const char* key = name;
-    if (!At<bool (*)(uint32_t*, const char**)>(game::ItemNameIndex)(&item, &key)) return false;
+    if (!ItemNameIndex(name, &item)) return false;
     if (item < SageSoulFirstItem || item > SageSoulLastItem || !(SageSoulItems & (1u << item))) return false;
     void* gmd = kc::GameMgr();
     if (!gmd) return false;
@@ -176,7 +191,9 @@ bool kc_dismount(void* rider, uint32_t mode, bool flag) {
 
 bool kc_bsa_states(void* actor, uint32_t out[KC_BSA_STATES]) {
     void* bsa = kc_component(actor, kc::BsaRef);
-    void* record = bsa && out ? At<void* (*)(void**)>(game::BsaStates)(&bsa) : nullptr;
+    void* record = nullptr;
+    if (bsa && out)
+        record = game::build == game::Build::V143 ? kc::Typed(bsa, game::BsaKey) : At<void* (*)(void**)>(game::BsaStates)(&bsa);
     if (!record) return false;
     memcpy(out, static_cast<char*>(record) + kc::BsaCurrent, KC_BSA_STATES * sizeof(uint32_t));
     return true;
@@ -232,6 +249,7 @@ namespace {
         if (!data || Field<int32_t>(data, PlayerDataCount) < static_cast<int32_t>(HorseSystemItem + 1)) return nullptr;
         void* items = Field<void*>(data, PlayerDataItems);
         void* item = items ? Field<void*>(items, HorseItemOffset) : nullptr;
+        if (game::build == game::Build::V143) return kc::Typed(item, game::HorseKey);
         return item ? At<void* (*)(void*)>(game::HorseOfItem)(item) : nullptr;
     }
 }
