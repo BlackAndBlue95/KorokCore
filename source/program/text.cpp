@@ -8,7 +8,7 @@ namespace {
     // the lookup's result: the message's UTF-16 text, its length in units, then its index in the file
     constexpr size_t TextResultBytes = 0x20;
     constexpr uintptr_t TextResultValue = 0x0, TextResultLength = 0x8;
-    constexpr uintptr_t TipsManager = 0x5b0, SimpleInfoManager = 0x5c8;
+    constexpr game::Ver TipsManager = {0x5b0, 0x5f8}, SimpleInfoManager = {0x5c8, 0x610};
     constexpr size_t DialogStringBytes = 0x80;
     // the previous pick: on the dialog screen once it has loaded, else on the dialog manager
     constexpr uintptr_t ScreenPreviousChoice = 0x6a0, ManagerPreviousChoice = 0xc;

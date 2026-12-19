@@ -118,6 +118,25 @@ namespace {
         return r;
     }
 
+    // 1.4.3 runs ScreenUpdate inline here when the screen's vt+0x2a8 is ScreenUpdate itself
+    constexpr size_t ScreenUpdateSlot = 0x2a8 / 8;
+    uint64_t (*UpdateScreenCallNext)(void*);
+    uint64_t UpdateScreenCall(void* screen) {
+        const bool inlined = (*static_cast<void* const* const*>(screen))[ScreenUpdateSlot] == At<void*>(game::ScreenUpdate);
+        const uint64_t r = UpdateScreenCallNext(screen);
+        if (inlined) screenUpdate.Run(screen);
+        return r;
+    }
+
+    int ArmScreenUpdate() {
+        static constinit int armed = -1;
+        if (armed >= 0) return armed;
+        armed = AddFunc(&core, game::ScreenUpdate, CoreOrder, reinterpret_cast<void*>(UpdateScreen), reinterpret_cast<void**>(&UpdateScreenNext));
+        if (armed == KC_OK && game::build == game::Build::V143)
+            armed = AddFunc(&core, game::ScreenUpdateCall, CoreOrder, reinterpret_cast<void*>(UpdateScreenCall), reinterpret_cast<void**>(&UpdateScreenCallNext));
+        return armed;
+    }
+
     uint64_t (*NewGameNext)(void*);
     uint64_t NewGame(void* world) {
         const uint64_t r = NewGameNext(world);
@@ -213,5 +232,8 @@ int kc_on_pouch_add(kc_plugin* p, kc_item_fn fn, void* user) {
 }
 
 int kc_on_screen_update(kc_plugin* p, kc_screen_update_fn fn, void* user) {
-    return kc::On(p, kc::screenUpdate, 0, fn, user, game::ScreenUpdate, Fn(kc::UpdateScreen), Next(&kc::UpdateScreenNext));
+    if (!p || !fn) return KC_EARGS;
+    if (kc::Closed()) return KC_ECLOSED;
+    const int r = kc::ArmScreenUpdate();
+    return r == KC_OK ? kc::screenUpdate.Add(0, fn, user) : r;
 }

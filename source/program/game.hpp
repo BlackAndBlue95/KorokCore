@@ -319,20 +319,20 @@ namespace kc::game {
     constexpr uintptr_t MetaStartSlot = 0x78;          // metadata entry vtable: start after the bind (vt+0 takes the message system)
 
     // screens
-    constexpr uintptr_t UiMgr = 0x46cd480;             // global: the UI manager
-    constexpr uintptr_t ScreenLoad = 0xec8714;         // (UI manager, u32 hash) -> screen
-    constexpr uintptr_t ScreenUnload = 0x1145f8c;      // (UI manager, u32 hash)
-    constexpr uintptr_t CtrlGuideScreen = 0x11eb06c;   // (registry, u32 hash) -> screen
-    constexpr uintptr_t ScreenWindow = 0x194f448;      // (registry, u32 hash) -> screen
-    constexpr uintptr_t ActionGuideSetType = 0x1ad5084; // (screen, int type)
-    constexpr uintptr_t DoCommandScreen = 0x19a4aec;   // (registry, u32 hash) -> screen
-    constexpr uintptr_t PaneText = 0xb519b0;           // (layout, const char* pane, text*, bool, 0)
-    constexpr uintptr_t LayoutLoaderGot = 0x46399c0;   // GOT: holds the address of a variable (0x4728b00) that holds the loader object
+    constexpr Ver UiMgr = {0x46cd480, 0x3a82e70};             // global: the UI manager
+    constexpr Ver ScreenLoad = {0xec8714, 0xd37ff0};         // (UI manager, u32 hash) -> screen
+    constexpr Ver ScreenUnload = {0x1145f8c, 0xc68f9c};      // (UI manager, u32 hash)
+    constexpr Ver CtrlGuideScreen = {0x11eb06c, 0xd65dd8};   // (registry, u32 hash) -> screen
+    constexpr Ver ScreenWindow = {0x194f448, 0x1f8899c};      // (registry, u32 hash) -> screen
+    constexpr Ver ActionGuideSetType = {0x1ad5084, 0x212e1c4}; // (screen, int type)
+    constexpr Ver DoCommandScreen = {0x19a4aec, 0x1fe537c};   // (registry, u32 hash) -> screen
+    constexpr Ver PaneText = {0xb519b0, 0xba1730};           // (layout, const char* pane, text*, bool, 0)
+    constexpr Ver LayoutLoaderGot = {0x46399c0, 0x396aa10};   // GOT: holds the address of a variable (0x4728b00) that holds the loader object
     constexpr uintptr_t LayoutLoaderField = 0x190;     // loader object field, the archive call's second argument
-    constexpr uintptr_t LayoutArchiveLoad = 0x11e03a8; // (registry+0x3f0, loader field, 0x460e2c8, const char** category, 1, *GOT)
-    constexpr uintptr_t LayoutArchiveTag = 0x460e2c8;  // the third argument: an address, not a GOT slot
-    constexpr uintptr_t LayoutArchiveGot = 0x462e0f0;  // GOT: the sixth argument
-    constexpr uintptr_t LayoutArchiveDone = 0x1033e94; // (registry+0x3f0) -> bool
+    constexpr Ver LayoutArchiveLoad = {0x11e03a8, 0xd3ec9c}; // (registry+0x3f0, loader field, 0x460e2c8, const char** category, 1, *GOT)
+    constexpr Ver LayoutArchiveTag = {0x460e2c8, 0x3956188};  // the third argument: an address, not a GOT slot
+    constexpr Ver LayoutArchiveGot = {0x462e0f0, 0x395db70};  // GOT: the sixth argument
+    constexpr Ver LayoutArchiveDone = {0x1033e94, 0xb9ba44}; // (registry+0x3f0) -> bool
     constexpr uintptr_t LayoutLoaderSlot = 0x3f0;      // registry field the archive loader is kept in
 
     // rumble
@@ -340,32 +340,32 @@ namespace kc::game {
     constexpr Ver RumblePlay = {0x1374e3c, 0x2b6bb6c};        // (module, const char** name, 0, -1, 1, float seconds, float gain)
 
     // settings: the Options screen (UISystemOptionScreen) and its rows
-    constexpr uintptr_t OptionsVtable = 0x43e9d70;
-    constexpr uintptr_t OptionsDestroy = 0x1b274f8;       // vt+0x0 (screen): the destructor, also called by the deleting one
-    constexpr uintptr_t OptionsBuild = 0x1b27584;         // vt+0x2a0 (screen, heap): a row for each shown table entry
-    constexpr uintptr_t OptionsLayout = 0x1b27d34;        // (screen): adds each listed row's stacked offset to its y; scroll to 0
-    constexpr uintptr_t OptionsSetup = 0x1b280d0;         // vt+0x2c0 (screen): rows read their values; the amiibo button takes focus
-    constexpr uintptr_t OptionsUpdate = 0x1b283f8;        // vt+0x2b0 (screen)
-    constexpr uintptr_t OptionsFocus = 0x1b28ba4;         // vt+0x168 (screen, button): the cursor moved to button
-    constexpr uintptr_t OptionsCaption = 0x1b28258;       // (screen, id): the caption box shows message "%04d" of id
-    constexpr uintptr_t FocusButton = 0x12338b0;          // (screen, button) -> bool: puts the screen's cursor on button
-    constexpr uintptr_t AmiiboButton = 0x1ad2bd4;         // (amiibo row) -> its button
-    constexpr uintptr_t ToggleInit = 0x1ad36f0;           // (row, table entry): label, then the state from the entry's flag
-    constexpr uintptr_t ToggleDecide = 0x1ad382c;         // (row, button): a press flipped button; writes its state to the flag
-    constexpr uintptr_t ToggleButton = 0x1ad37f0;         // (row) -> its button
-    constexpr uintptr_t ToggleShow = 0x1ad2ba4;           // (button, bool): sets the button's state and look
-    constexpr uintptr_t ChoiceInit = 0x1ad2f20;           // (row, table entry): label, index from the flag, arrows, value text
-    constexpr uintptr_t ChoiceStep = 0x1ad3430;           // (row, bool back): one option along, written to the flag
-    constexpr uintptr_t ChoiceDecide = 0x1ad3230;         // (row, button): A on button; the next option, wrapping, to the flag
-    constexpr uintptr_t ChoiceButton = 0x1ad3224;         // (row) -> its button
-    constexpr uintptr_t ChoiceText = 0x1ad3168;           // (row): value text, message "10%02d_%02d" of id and index
-    constexpr uintptr_t ChoiceArrow = 0x1ad3148;          // (arrow, bool hide): the row's right arrow at +0x30, left at +0x38
-    constexpr uintptr_t OptionsShownCount = 0x1a50f68;    // (table) -> entries whose show flag is set
-    constexpr uintptr_t OptionsShownAt = 0x1a50ff4;       // (table, i) -> the i-th of those
-    constexpr uintptr_t PartFind = 0x70156c;              // (layout, name) -> the part of that name, or NULL
-    constexpr uintptr_t PartClone = 0x6fef9c;             // (part, template part, name, 0): the rows' clones of a template
-    constexpr uintptr_t PaneAppend = 0x700480;            // (parent pane, pane)
-    constexpr uintptr_t HeapNew = 0x7fa8f0;               // (size, heap, align): operator new
+    constexpr Ver OptionsVtable = {0x43e9d70, 0x3732970};
+    constexpr Ver OptionsDestroy = {0x1b274f8, 0x218ba60};       // vt+0x0 (screen): the destructor, also called by the deleting one
+    constexpr Ver OptionsBuild = {0x1b27584, 0x218bb10};         // vt+0x2a0 (screen, heap): a row for each shown table entry
+    constexpr Ver OptionsLayout = {0x1b27d34, 0x218c2c4};        // (screen): adds each listed row's stacked offset to its y; scroll to 0
+    constexpr Ver OptionsSetup = {0x1b280d0, 0x218c5c0};         // vt+0x2c0 (screen): rows read their values; the amiibo button takes focus
+    constexpr Ver OptionsUpdate = {0x1b283f8, 0x218c8ec};        // vt+0x2b0 (screen)
+    constexpr Ver OptionsFocus = {0x1b28ba4, 0x218d0cc};         // vt+0x168 (screen, button): the cursor moved to button
+    constexpr Ver OptionsCaption = {0x1b28258, 0x218c748};       // (screen, id): the caption box shows message "%04d" of id
+    constexpr Ver FocusButton = {0x12338b0, 0xd3e47c};          // (screen, button) -> bool: puts the screen's cursor on button
+    constexpr Ver AmiiboButton = {0x1ad2bd4, 0x212bb64};         // (amiibo row) -> its button
+    constexpr Ver ToggleInit = {0x1ad36f0, 0x212c6ac};           // (row, table entry): label, then the state from the entry's flag
+    constexpr Ver ToggleDecide = {0x1ad382c, 0x212c818};         // (row, button): a press flipped button; writes its state to the flag
+    constexpr Ver ToggleButton = {0x1ad37f0, 0x212c7ac};         // (row) -> its button
+    constexpr Ver ToggleShow = {0x1ad2ba4, 0x28f8850};           // (button, bool): sets the button's state and look
+    constexpr Ver ChoiceInit = {0x1ad2f20, 0x212bf04};           // (row, table entry): label, index from the flag, arrows, value text
+    constexpr Ver ChoiceStep = {0x1ad3430, 0x212c3e0};           // (row, bool back): one option along, written to the flag
+    constexpr Ver ChoiceDecide = {0x1ad3230, 0x212c1e0};         // (row, button): A on button; the next option, wrapping, to the flag
+    constexpr Ver ChoiceButton = {0x1ad3224, 0x212c1d0};         // (row) -> its button
+    constexpr Ver ChoiceText = {0x1ad3168, 0x212c0e8};           // (row): value text, message "10%02d_%02d" of id and index
+    constexpr Ver ChoiceArrow = {0x1ad3148, 0x21071fc};          // (arrow, bool hide): the row's right arrow at +0x30, left at +0x38
+    constexpr Ver OptionsShownCount = {0x1a50f68, 0x2089c14};    // (table) -> entries whose show flag is set
+    constexpr Ver OptionsShownAt = {0x1a50ff4, 0x2089cb4};       // (table, i) -> the i-th of those
+    constexpr Ver PartFind = {0x70156c, 0x406acc};              // (layout, name) -> the part of that name, or NULL
+    constexpr Ver PartClone = {0x6fef9c, 0x402848};             // (part, template part, name, 0): the rows' clones of a template
+    constexpr Ver PaneAppend = {0x700480, 0x406094};            // (parent pane, pane)
+    constexpr Ver HeapNew = {0x7fa8f0, 0x6a920};               // (size, heap, align): operator new
 
     // physics
     constexpr Ver CctBody = {0x1346e94, 0x2b49040};             // (actor) -> the character body, NULL when it has none

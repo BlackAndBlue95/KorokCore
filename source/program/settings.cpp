@@ -67,7 +67,7 @@ namespace {
     constexpr uint32_t QuietFrames = 2;
 
     // the game's option table, at the UI manager's +0x5a0
-    constexpr uintptr_t UiOptions = 0x5a0;
+    constexpr game::Ver UiOptions = {0x5a0, 0x5e8};
     constexpr size_t MaxEntries = 96;
 
     enum RowKind : uint32_t { RowToggle, RowChoice, RowAmiibo, RowSeparator };
@@ -130,7 +130,7 @@ namespace {
     constexpr uintptr_t PaneMaterial = 0x58;      // vtable (pane, index) -> its material
     constexpr uintptr_t MaterialTexMaps = 0x18, TexMapTexture = 0x8;
     constexpr size_t HandleSize = 0x28;
-    constexpr uintptr_t UiTextureOwner = 0xb08;    // the UI manager's: what its texture loads pass in their args
+    constexpr game::Ver UiTextureOwner = {0xb08, 0xb50};    // the UI manager's: what its texture loads pass in their args
 
     // resource load args as the game's UI fills them for its textures
     struct LoadArgs {
@@ -665,7 +665,7 @@ namespace {
         if (!At<bool (*)(void*)>(game::ResourceLoaded)(h) || !At<bool (*)(void*, void*)>(game::ResourceReady)(h, nullptr)) return;
         void* resource = At<void* (*)(void*)>(game::ResourceOf)(h);
         if (!resource) return;
-        resource = At<void* (*)(void*)>(game::AsTexture)(resource);
+        resource = game::build == game::Build::V143 ? Typed(resource, game::TextureKey) : At<void* (*)(void*)>(game::AsTexture)(resource);
         if (!resource) {
             v.logo = LogoMissing;
             kc_log("korokcore: the logo is not a texture");
